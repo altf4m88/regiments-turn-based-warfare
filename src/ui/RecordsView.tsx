@@ -4,7 +4,7 @@ import { NATIONS, RULES_VERSION } from '../game/engine';
 import { BattleRecord, GeneralInfo, armyOf, exportBattles, importBattles, storeBattles } from '../game/history';
 import { buildLeaderboard } from '../game/leaderboard';
 import { GameMode } from '../game/types';
-import { ARMY_COLOR } from './StrengthChart';
+import { LineKey } from './LineKey';
 import { ProviderIcon } from './ProviderIcon';
 import { AI_PROVIDERS } from '../ai/models';
 import { REASON_TEXT } from './BattleReport';
@@ -16,11 +16,11 @@ const MODE_NAME: Record<GameMode, string> = { ai: 'AI vs AI', versus: 'Human vs 
 type Tab = 'leaderboard' | 'h2h' | 'history';
 type ModeFilter = 'all' | GameMode;
 
-const General = ({ who, sub = true, wrap = false }: { who: GeneralInfo; sub?: boolean; wrap?: boolean }) => (
+const General = ({ who, sub = true, wrap = false, end = false }: { who: GeneralInfo; sub?: boolean; wrap?: boolean; end?: boolean }) => (
   <span className="min-w-0">
     <span className={'block font-bold ' + (wrap ? 'break-words' : 'truncate')}>{who.kind === 'human' ? (who.label === 'You' ? 'You' : 'Human') : who.label}</span>
     {sub && (
-      <span className="flex items-center gap-1 text-[9px] uppercase text-[#141414]/55">
+      <span className={'flex items-center gap-1 text-[9px] uppercase text-[#141414]/55' + (end ? ' justify-end' : '')}>
         <ProviderIcon provider={who.provider} model={who.model} size={10} />
         {who.kind === 'human' ? 'Human player' : `AI · ${who.provider ? AI_PROVIDERS[who.provider].label : 'unknown provider'}`}
       </span>
@@ -214,7 +214,7 @@ export function RecordsView({ records, onChange, onClose, onPlayMap }: {
                   const swept = (n: number) => paired && <span className="block text-[9px] font-mono uppercase text-[#141414]/55 mt-0.5">swept {n} map{n === 1 ? '' : 's'}</span>;
                   return (
                     <li key={`${h.a}|${h.b}`} className="py-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-xs">
-                      <span className="text-right min-w-0"><General who={h.aWho} wrap />{swept(h.aSweeps)}</span>
+                      <span className="text-right min-w-0"><General who={h.aWho} wrap end />{swept(h.aSweeps)}</span>
                       <span className="text-center font-mono">
                         <span className="block text-xl font-bold tabular-nums">{h.aWins}–{h.bWins}</span>
                         <span className="block text-[9px] uppercase text-[#141414]/55 max-w-[7rem] sm:max-w-none">
@@ -252,7 +252,7 @@ export function RecordsView({ records, onChange, onClose, onPlayMap }: {
                     </div>
                     {[1, 2].map(p => (
                       <div key={p} className="flex items-baseline gap-1.5">
-                        <svg width="12" height="4" aria-hidden className="shrink-0"><line x1="1" y1="2" x2="11" y2="2" stroke={ARMY_COLOR[b.sides[p].nation]} strokeWidth="2.5" strokeLinecap="round" /></svg>
+                        <LineKey nation={b.sides[p].nation} width={12} />
                         <span className="min-w-0">
                           <span className="font-bold uppercase">P{p} {NATIONS[b.sides[p].nation].adjective}</span>{' '}
                           {armyOf(b, p) && <span className="uppercase text-[#141414]/60">{armyOf(b, p)} </span>}
@@ -289,7 +289,7 @@ export function RecordsView({ records, onChange, onClose, onPlayMap }: {
                       {[1, 2].map(p => (
                         <td key={p} className="py-2 pr-3 min-w-[9rem]">
                           <span className="flex items-center gap-1.5">
-                            <svg width="12" height="4" aria-hidden className="shrink-0"><line x1="1" y1="2" x2="11" y2="2" stroke={ARMY_COLOR[b.sides[p].nation]} strokeWidth="2.5" strokeLinecap="round" /></svg>
+                            <LineKey nation={b.sides[p].nation} width={12} />
                             <span className="uppercase font-bold">{NATIONS[b.sides[p].nation].adjective}</span>
                           </span>
                           {armyOf(b, p) && <span className="block text-[9px] uppercase text-[#141414]/60">{armyOf(b, p)}</span>}

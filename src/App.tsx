@@ -80,6 +80,7 @@ import { ArmyPicker } from './ui/ArmyPicker';
 import { PortraitEditor } from './ui/PortraitEditor';
 import { useCustomPortraits } from './ui/customPortraits';
 import { ProviderIcon } from './ui/ProviderIcon';
+import { TEAM } from './ui/teamColors';
 
 // The 3D battlefield (three.js) is code-split so the 2D view stays light.
 const BattlefieldView = lazy(() => import('./three/BattlefieldView'));
@@ -87,38 +88,15 @@ const BattlefieldView = lazy(() => import('./three/BattlefieldView'));
 /** The model menu's entry for typing in any OpenRouter model ID. */
 const CUSTOM_MODEL = '__custom';
 
-/** Team colours follow the army: British red, French blue, Prussian black, Russian green. Literal class names so Tailwind keeps them. */
-const SIDE_UI: Record<Nation, {
-  text: string; textSoft: string; bubble: string; chip: string; unit: string;
-  ring40: string; ring60: string; ring80: string; archive: string; pick: string;
-}> = {
-  british: {
-    text: 'text-red-700', textSoft: 'text-red-600', bubble: 'text-red-900 border-red-900', chip: 'bg-red-100',
-    unit: 'bg-red-600 border-red-900 text-white', ring40: 'border-red-500/40', ring60: 'border-red-500/60',
-    ring80: 'border-red-500/80', archive: 'border-red-500 bg-red-50/50', pick: 'border-red-700 bg-red-50 text-red-900',
-  },
-  french: {
-    text: 'text-blue-700', textSoft: 'text-blue-600', bubble: 'text-blue-900 border-blue-900', chip: 'bg-blue-100',
-    unit: 'bg-blue-600 border-blue-900 text-white', ring40: 'border-blue-500/40', ring60: 'border-blue-500/60',
-    ring80: 'border-blue-500/80', archive: 'border-blue-500 bg-blue-50/50', pick: 'border-blue-700 bg-blue-50 text-blue-900',
-  },
-  prussian: {
-    text: 'text-zinc-900', textSoft: 'text-zinc-700', bubble: 'text-zinc-900 border-zinc-900', chip: 'bg-zinc-300',
-    unit: 'bg-zinc-800 border-black text-white', ring40: 'border-zinc-800/40', ring60: 'border-zinc-800/60',
-    ring80: 'border-zinc-800/80', archive: 'border-zinc-700 bg-zinc-100/50', pick: 'border-zinc-800 bg-zinc-100 text-zinc-900',
-  },
-  russian: {
-    text: 'text-green-800', textSoft: 'text-green-700', bubble: 'text-green-900 border-green-900', chip: 'bg-green-100',
-    unit: 'bg-green-700 border-green-950 text-white', ring40: 'border-green-700/40', ring60: 'border-green-700/60',
-    ring80: 'border-green-700/80', archive: 'border-green-600 bg-green-50/50', pick: 'border-green-700 bg-green-50 text-green-900',
-  },
-};
-
 const NATION_BLURB: Record<Nation, string> = {
   british: 'Redcoats · Foot Guards · Rifles · Royal Marines · Rocket Troop',
   french: 'Imperial blue · Old and Young Guard · Voltigeurs · Hussards · Polish Lancers',
   prussian: 'Prussian blue · Guard Grenadiers · Death\'s Head Hussars · Landwehr · Volunteer Jäger',
   russian: 'Dark green · Pavlovsky Grenadiers · Yegers · Akhtyrka Hussars · Don Cossacks · Position Battery',
+  austrian: 'White coats · Hungarian Grenadiers · Jäger · Hessen-Homburg Hussars · O\'Reilly\'s Chevauxlegers',
+  polish: 'The Duchy of Warsaw in navy and crimson · Grenadiers · Voltigeurs · 10th Hussars · Mounted Chasseurs',
+  spanish: 'White coats of 1808 · Provincial Grenadiers · Volunteers of Catalonia · María Luisa Hussars · King\'s Dragoons',
+  rhenish: 'The Confederation of the Rhine: Bavarian blue · Saxon Life Guard and Hussars · Light battalions · Chevaulegers',
 };
 
 /** How each army's generals sound in character, for the switch in AI settings. */
@@ -127,6 +105,10 @@ const VOICE_HINT: Record<Nation, string> = {
   french: 'French marshal (mon Dieu !)',
   prussian: 'Prussian general (vorwärts, Kinder!)',
   russian: 'Russian general (vperyod, rebyata!)',
+  austrian: 'Austrian general (es lebe der Kaiser!)',
+  polish: 'Polish general (naprzód, wiara!)',
+  spanish: 'Spanish general (¡a ellos!)',
+  rhenish: 'Bavarian general (auf geht\'s!)',
 };
 
 /** The two armies chosen last time in this browser; the British against the French at first. */
@@ -506,7 +488,7 @@ const AiConfigModal = ({
             const levels = thinkingLevelsFor(ai.info);
             return (
             <div key={playerNum} className="space-y-4 p-4 border border-[#141414]/20 bg-white/50">
-              <h3 className={cn("font-bold uppercase text-sm border-b border-[#141414] pb-2", SIDE_UI[nations[playerNum]].text)}>
+              <h3 className={cn("font-bold uppercase text-sm border-b border-[#141414] pb-2", TEAM[nations[playerNum]].text)}>
                 Player {playerNum} · {NATIONS[nations[playerNum]].adjective}{versus && ' · AI general'}
                 {commanders?.[playerNum] && (
                   <span className="flex items-center gap-2.5 mt-1.5 normal-case">
@@ -808,7 +790,7 @@ export default function App() {
   const [aiPaused, setAiPaused] = useState(false);
   // An AI turn that failed (no key, an API error): it waits for a retry rather than looping.
   const [aiStalled, setAiStalled] = useState(false);
-  const side = (player: number) => SIDE_UI[nationOf(gameState, player)];
+  const side = (player: number) => TEAM[nationOf(gameState, player)];
 
   useEffect(() => {
     try {
@@ -2218,7 +2200,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                               title={taken ? `Player ${3 - player} commands the ${NATIONS[k].people}: choose them to swap sides` : `Command the ${NATIONS[k].people}`}
                               className={cn(
                                 "py-2 border-2 flex flex-col items-center gap-1.5 transition-colors",
-                                n === k ? SIDE_UI[k].pick : "border-[#141414]/15 hover:border-[#141414]/60"
+                                n === k ? TEAM[k].pick : "border-[#141414]/15 hover:border-[#141414]/60"
                               )}
                             >
                               <NationFlag nation={k} className={taken ? 'opacity-40' : undefined} />
@@ -2477,7 +2459,8 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
               className="flex items-center gap-2 px-3 py-1 bg-[#141414] text-[#E4E3E0] text-[10px] font-bold uppercase tracking-widest animate-pulse"
             >
               <Cpu size={12} className="animate-spin" /> 
-              AI Player {gameState.currentPlayer} is processing...
+              {/* On narrower screens only the icon, so the buttons at the end stay on screen. */}
+              <span className="sr-only min-[1400px]:not-sr-only">AI Player {gameState.currentPlayer} is processing...</span>
             </motion.div>
           )}
           <div className="flex border border-[#141414]" role="group" aria-label="Battlefield view">
@@ -3035,7 +3018,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
 
                         <div className="absolute bottom-0 left-0 w-full h-1 bg-black/20">
                           <div 
-                            className="h-full bg-white" 
+                            className="h-full bg-current" 
                             style={{ width: `${(unit.men / unit.maxMen) * 100}%` }} 
                           />
                         </div>

@@ -3,13 +3,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Minus, X } from 'lucide-react';
 import { modelName, resolveAiModel } from '../ai/models';
 import { commanderOf, nationOf } from '../game/engine';
-import { GameState, MonologueEntry, Nation } from '../game/types';
+import { GameState, MonologueEntry } from '../game/types';
 import { CommanderPortrait } from './CommanderPortrait';
 import { Markdown, plainText } from './Markdown';
 import { ProviderIcon } from './ProviderIcon';
-
-const EDGE: Record<Nation, string> = { british: 'border-red-700', french: 'border-blue-700', prussian: 'border-zinc-800', russian: 'border-green-700' };
-const NAME: Record<Nation, string> = { british: 'text-red-800', french: 'text-blue-800', prussian: 'text-zinc-900', russian: 'text-green-800' };
+import { TEAM } from './teamColors';
 
 /**
  * The latest AI dispatch as a speech bubble from its general, floating over the top-right
@@ -44,11 +42,11 @@ export function DispatchBubble({ state, entry, minimized, onMinimize, onClose, c
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           onClick={() => { setReadAt(entry.timestamp); onMinimize(false); }}
-          className={'absolute z-[60] flex items-center gap-2 pl-1 pr-3 py-1 bg-white/95 border-2 shadow-lg text-[10px] font-bold uppercase tracking-wider ' + EDGE[nation] + ' ' + className}
+          className={'absolute z-[60] flex items-center gap-2 pl-1 pr-3 py-1 bg-white/95 border-2 shadow-lg text-[10px] font-bold uppercase tracking-wider ' + TEAM[nation].edge + ' ' + className}
           aria-label={`Show ${commander}'s dispatch`}
         >
           <CommanderPortrait name={commander} nation={nation} size={26} />
-          <span className={NAME[nation]}>{commander}'s dispatch</span>
+          <span className={TEAM[nation].dark}>{commander}'s dispatch</span>
           {unread && <span className="w-2 h-2 rounded-full bg-current animate-pulse" aria-label="new" />}
         </motion.button>
       ) : (
@@ -64,7 +62,7 @@ export function DispatchBubble({ state, entry, minimized, onMinimize, onClose, c
           <div className="flex items-end gap-2.5 pl-1">
             <CommanderPortrait name={commander} nation={nation} size={52} className="relative z-10 shadow-lg" />
             <div className="flex-1 min-w-0 mb-1 leading-tight bg-white/90 px-2 py-1 shadow-sm">
-              <p className={'font-serif italic font-bold text-sm truncate ' + NAME[nation]}>{commander}</p>
+              <p className={'font-serif italic font-bold text-sm truncate ' + TEAM[nation].dark}>{commander}</p>
               <p className="flex items-center gap-1 text-[9px] font-mono uppercase text-[#141414]/70">
                 <ProviderIcon provider={ai?.provider} model={ai?.model} size={10} /> {config ? modelName(config) : 'AI general'} · turn {entry.turn}
               </p>
@@ -79,8 +77,8 @@ export function DispatchBubble({ state, entry, minimized, onMinimize, onClose, c
             </div>
           </div>
           {/* The speech bubble, its tail rising to the portrait. */}
-          <div className={'relative mt-2 bg-white/95 backdrop-blur-sm border-2 shadow-xl ' + EDGE[nation]}>
-            <span className={'absolute -top-[9px] left-6 w-4 h-4 rotate-45 bg-white border-l-2 border-t-2 ' + EDGE[nation]} aria-hidden />
+          <div className={'relative mt-2 bg-white/95 backdrop-blur-sm border-2 shadow-xl ' + TEAM[nation].edge}>
+            <span className={'absolute -top-[9px] left-6 w-4 h-4 rotate-45 bg-white border-l-2 border-t-2 ' + TEAM[nation].edge} aria-hidden />
             <div className="relative px-4 pt-3 pb-1">
               {expanded ? (
                 <Markdown text={entry.text} className="max-h-[45vh] overflow-y-auto space-y-1.5 font-serif italic text-[13px] leading-relaxed text-[#141414]" />

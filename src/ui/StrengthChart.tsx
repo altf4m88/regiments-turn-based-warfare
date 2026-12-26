@@ -1,9 +1,7 @@
 import { KeyboardEvent, PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { NATIONS, nationOf, snapshot } from '../game/engine';
-import { GameState, Nation, TurnSnapshot } from '../game/types';
-
-/** Army colours (the same red and blue as the map), checked for colour-blind separation on white. */
-export const ARMY_COLOR: Record<Nation, string> = { british: '#dc2626', french: '#2563eb', prussian: '#27272a', russian: '#15803d' };
+import { GameState, TurnSnapshot } from '../game/types';
+import { LineDot, LineKey, lineStrokes } from './LineKey';
 
 const H = 210;
 const M = { left: 44, right: 58, top: 14, bottom: 26 };
@@ -54,7 +52,7 @@ export function StrengthChart({ state }: { state: GameState }) {
   const every = Math.max(1, Math.ceil(turnEnds.length / 10));
   const xTicks = turnEnds.filter((_, k) => k % every === 0);
 
-  const sides = [1, 2].map(p => ({ player: p, nation: nationOf(state, p), color: ARMY_COLOR[nationOf(state, p)] }));
+  const sides = [1, 2].map(p => ({ player: p, nation: nationOf(state, p) }));
   const path = (p: number) => points.map((pt, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(pt.men[p]).toFixed(1)}`).join('');
 
   // End labels only when they will not collide; the legend and readout carry the values otherwise.
@@ -85,7 +83,7 @@ export function StrengthChart({ state }: { state: GameState }) {
       <div className="flex items-center gap-4 text-[10px] font-mono uppercase text-[#141414]/70">
         {sides.map(s => (
           <span key={s.player} className="flex items-center gap-1.5">
-            <svg width="16" height="4" aria-hidden><line x1="0" y1="2" x2="16" y2="2" stroke={s.color} strokeWidth="2" strokeLinecap="round" /></svg>
+            <LineKey nation={s.nation} width={18} />
             {NATIONS[s.nation].adjective} (P{s.player})
           </span>
         ))}
@@ -114,18 +112,20 @@ export function StrengthChart({ state }: { state: GameState }) {
           ))}
           {cur && <line x1={x(active!)} x2={x(active!)} y1={M.top} y2={M.top + plotH} stroke="#a8a29e" strokeWidth="1" />}
           {sides.map(s => (
-            <path key={s.player} d={path(s.player)} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            <g key={s.player} fill="none" strokeLinejoin="round" strokeLinecap="round">
+              {lineStrokes(s.nation, 2).map(k => <path key={k.stroke} d={path(s.player)} {...k} />)}
+            </g>
           ))}
           {sides.map((s, k) => (
             <g key={s.player}>
-              <circle cx={x(n - 1)} cy={endY[k]} r="4" fill={s.color} stroke="#ffffff" strokeWidth="2" />
+              <LineDot nation={s.nation} x={x(n - 1)} y={endY[k]} />
               {endLabels && (
                 <text x={x(n - 1) + 9} y={endY[k]} dy="0.32em" className="fill-[#141414] text-[11px] font-mono tabular-nums">{compact(points[n - 1].men[s.player])}</text>
               )}
             </g>
           ))}
           {cur && sides.map(s => (
-            <circle key={s.player} cx={x(active!)} cy={y(cur.men[s.player])} r="4" fill={s.color} stroke="#ffffff" strokeWidth="2" />
+            <LineDot key={s.player} nation={s.nation} x={x(active!)} y={y(cur.men[s.player])} />
           ))}
           <rect
             x={M.left - 6} y={M.top} width={plotW + 12} height={plotH} fill="transparent"
@@ -141,7 +141,7 @@ export function StrengthChart({ state }: { state: GameState }) {
             <div className="uppercase text-[#141414]/55 mb-1 whitespace-nowrap">{cur.label}</div>
             {sides.map(s => (
               <div key={s.player} className="flex items-center gap-1.5 whitespace-nowrap">
-                <svg width="10" height="4" aria-hidden><line x1="0" y1="2" x2="10" y2="2" stroke={s.color} strokeWidth="2" strokeLinecap="round" /></svg>
+                <LineKey nation={s.nation} width={12} />
                 <span className="font-bold text-[#141414] tabular-nums">{fmt(cur.men[s.player])}</span>
                 <span className="text-[#141414]/60">men · {cur.regiments[s.player]} regts · {NATIONS[s.nation].adjective}</span>
               </div>

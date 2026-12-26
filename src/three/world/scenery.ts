@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Tile } from '../../game/types';
-import { BORDER, BRIDGE_WIDTH, MAP_N, NATION_CSS, TILE, WATER_LEVEL, WIND, inMap, tileCenter } from '../core/constants';
+import { TEAM } from '../../ui/teamColors';
+import { BORDER, BRIDGE_WIDTH, MAP_N, TILE, WATER_LEVEL, WIND, inMap, tileCenter } from '../core/constants';
 import { Nation } from '../../game/types';
 import { ARMY_COAT } from '../models/uniforms';
 import { hash2, makeRng } from '../core/noise';
@@ -544,7 +545,7 @@ export class Scenery {
     }
     if (this.captureRing) {
       const mat = this.captureRing.material as THREE.MeshBasicMaterial;
-      mat.color.set(capturePointOwner ? NATION_CSS[this.nations[capturePointOwner]] : '#ffffff');
+      mat.color.set(capturePointOwner ? TEAM[this.nations[capturePointOwner]].hex : '#ffffff');
       this.captureRing.userData.owner = capturePointOwner;
     }
     return changes;

@@ -7,7 +7,7 @@ export type UnitType =
   | 'cossacks' | 'position_battery';
 
 /** The army a player commands; decides regiment names, uniforms, colours and flags. */
-export type Nation = 'british' | 'french' | 'prussian' | 'russian';
+export type Nation = 'british' | 'french' | 'prussian' | 'russian' | 'austrian' | 'polish' | 'spanish' | 'rhenish';
 export type Facing = 'north' | 'south' | 'east' | 'west';
 
 export interface Regiment {

@@ -6,7 +6,9 @@ import { ProviderIcon } from './ProviderIcon';
 import { CommanderPortrait } from './CommanderPortrait';
 import { BattleRecord, armyOf, generalOf } from '../game/history';
 import { GameState, Nation, Regiment, Tile } from '../game/types';
-import { ARMY_COLOR, StrengthChart } from './StrengthChart';
+import { LineKey } from './LineKey';
+import { StrengthChart } from './StrengthChart';
+import { TEAM } from './teamColors';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
@@ -17,13 +19,6 @@ export const REASON_TEXT: Record<VictoryReason, string> = {
   command_center: 'took the enemy Command Center',
   annihilation: 'destroyed the enemy army',
 };
-
-/** A short line key in an army's colour, so identity never rests on colour alone. */
-const Key = ({ nation }: { nation: Nation }) => (
-  <svg width="14" height="4" aria-hidden className="shrink-0">
-    <line x1="1" y1="2" x2="13" y2="2" stroke={ARMY_COLOR[nation]} strokeWidth="2.5" strokeLinecap="round" />
-  </svg>
-);
 
 /** Live losses for the sidebar: regiments and men each army has standing and has lost. */
 export function CasualtyPanel({ state }: { state: GameState }) {
@@ -43,7 +38,7 @@ export function CasualtyPanel({ state }: { state: GameState }) {
           return (
             <tr key={p} className="border-t border-[#141414]/10 align-top">
               <td className="py-1.5">
-                <span className="flex items-center gap-1.5 uppercase font-bold"><Key nation={nation} />{NATIONS[nation].adjective}</span>
+                <span className="flex items-center gap-1.5 uppercase font-bold"><LineKey nation={nation} />{NATIONS[nation].adjective}</span>
               </td>
               <td className="py-1.5 text-right">
                 <span className="font-bold">{s.regiments}</span>
@@ -80,10 +75,10 @@ export function MapPreview({ map, regiments, nations, size = 140 }: {
         <rect key={`${t.x}-${t.y}`} x={t.x} y={t.y} width="1.02" height="1.02" fill={TERRAIN_FILL[t.terrain]} />
       ))}
       {map.flat().filter(t => t.terrain === 'command_center').map(t => (
-        <rect key={`cc${t.x}-${t.y}`} x={t.x + 0.1} y={t.y + 0.1} width="0.8" height="0.8" fill="none" stroke={ARMY_COLOR[nations[t.owner ?? 1]]} strokeWidth="0.2" />
+        <rect key={`cc${t.x}-${t.y}`} x={t.x + 0.1} y={t.y + 0.1} width="0.8" height="0.8" fill="none" stroke={TEAM[nations[t.owner ?? 1]].onPale} strokeWidth="0.2" />
       ))}
       {regiments.map(r => (
-        <rect key={r.id} x={r.x + 0.2} y={r.y + 0.2} width="0.6" height="0.6" fill={ARMY_COLOR[nations[r.owner]]} stroke="#fff" strokeWidth="0.1" />
+        <rect key={r.id} x={r.x + 0.2} y={r.y + 0.2} width="0.6" height="0.6" fill={TEAM[nations[r.owner]].hex} stroke={TEAM[nations[r.owner]].ink} strokeWidth="0.1" />
       ))}
     </svg>
   );
@@ -148,11 +143,11 @@ export function BattleReport({ state, history, onRematch, onExport, onViewField,
                 <th className="w-1/3 sm:w-2/5" />
                 {sides.map(sd => (
                   <th key={sd.player} className="text-left font-normal pb-3 pl-3 align-bottom">
-                    <span className="flex items-center gap-1.5 text-sm font-bold uppercase">
-                      <Key nation={sd.nation} /> {NATIONS[sd.nation].adjective}
-                      {sd.player === winner && <span className="ml-1 px-1.5 py-0.5 text-[9px] tracking-widest bg-[#141414] text-[#E4E3E0]">Victor</span>}
+                    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-bold uppercase">
+                      <LineKey nation={sd.nation} /> {NATIONS[sd.nation].adjective}
+                      {sd.player === winner && <span className="sm:ml-1 px-1.5 py-0.5 text-[9px] tracking-widest bg-[#141414] text-[#E4E3E0]">Victor</span>}
                     </span>
-                    <span className="flex items-center gap-2 mt-1">
+                    <span className="flex max-sm:flex-col sm:items-center gap-x-2 gap-y-1 mt-1">
                       <CommanderPortrait name={sd.commander} nation={sd.nation} size={30} />
                       <span className="font-serif italic text-base leading-tight">{sd.commander}</span>
                     </span>
@@ -200,7 +195,7 @@ export function BattleReport({ state, history, onRematch, onExport, onViewField,
                       <td className="py-1.5 pr-2 whitespace-nowrap">{new Date(b.endedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
                       {[1, 2].map(p => (
                         <td key={p} className="py-1.5 pr-2">
-                          <span className="flex items-center gap-1.5 font-bold uppercase"><Key nation={b.sides[p].nation} />{NATIONS[b.sides[p].nation].adjective}{armyOf(b, p) && <span className="font-normal text-[#141414]/60">· {armyOf(b, p)}</span>}</span>
+                          <span className="flex items-center gap-1.5 font-bold uppercase"><LineKey nation={b.sides[p].nation} />{NATIONS[b.sides[p].nation].adjective}{armyOf(b, p) && <span className="font-normal text-[#141414]/60">· {armyOf(b, p)}</span>}</span>
                           <span className="block text-[#141414]/60">{b.sides[p].commander ? `${b.sides[p].commander} · ` : ''}{b.sides[p].general} · lost {fmt(b.sides[p].lostMen)} men</span>
                         </td>
                       ))}

@@ -1,4 +1,4 @@
-import { Facing, Nation } from '../../game/types';
+import { Facing } from '../../game/types';
 
 /** World units per map tile. */
 export const TILE = 2;
@@ -21,9 +21,6 @@ export const RIVER_BED = -0.42;
 
 /** Wind blows toward +x / slightly +z. Shared by flags, smoke, trees. */
 export const WIND = { x: 0.9, z: 0.35 };
-
-/** UI colour of each army (labels, overlays): British red, French blue, Prussian black, Russian green. */
-export const NATION_CSS: Record<Nation, string> = { british: '#dc2626', french: '#2563eb', prussian: '#27272a', russian: '#15803d' };
 
 
 export const tileCenter = (tx: number, ty: number) => ({ x: (tx + 0.5) * TILE, z: (ty + 0.5) * TILE });

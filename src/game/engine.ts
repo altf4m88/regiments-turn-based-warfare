@@ -102,6 +102,10 @@ export const NATIONS: Record<Nation, { name: string; adjective: string; people: 
   french: { name: 'France', adjective: 'French', people: 'French' },
   prussian: { name: 'Prussia', adjective: 'Prussian', people: 'Prussians' },
   russian: { name: 'Russia', adjective: 'Russian', people: 'Russians' },
+  austrian: { name: 'Austria', adjective: 'Austrian', people: 'Austrians' },
+  polish: { name: 'the Duchy of Warsaw', adjective: 'Polish', people: 'Poles' },
+  spanish: { name: 'Spain', adjective: 'Spanish', people: 'Spaniards' },
+  rhenish: { name: 'the Confederation of the Rhine', adjective: 'Rhine', people: 'Rhine contingents' },
 };
 
 export const NATION_LIST = Object.keys(NATIONS) as Nation[];
@@ -138,6 +142,23 @@ export const COMMANDERS: Record<Nation, string[]> = {
   russian: [
     'Marshal Kutuzov', 'General Barclay', 'General Bagration', 'General Yermolov',
     'General Raevsky', 'General Miloradovich', 'Ataman Platov', 'General Wittgenstein',
+  ],
+  austrian: [
+    'Archduke Charles', 'Marshal Schwarzenberg', 'General Radetzky', 'General Hiller',
+    'Prince Liechtenstein', 'Marshal Bellegarde', 'General Klenau', 'General Gyulai',
+  ],
+  polish: [
+    'Prince Poniatowski', 'General Dąbrowski', 'General Zajączek', 'General Chłopicki',
+    'General Kniaziewicz', 'General Krasiński', 'General Sokolnicki', 'Colonel Kozietulski',
+  ],
+  spanish: [
+    'General Castaños', 'General Palafox', 'General Blake', 'General La Romana',
+    'General Álvarez', 'El Empecinado', 'General Mina', 'General Morillo',
+  ],
+  // The Confederation's kings each sent a contingent: Bavarians, Saxons, Württembergers, Hessians and Westphalians.
+  rhenish: [
+    'General Wrede', 'General Deroy', 'General Thielmann', 'General Le Coq',
+    'Crown Prince Wilhelm', 'General Franquemont', 'Prince Emil', 'King Jérôme',
   ],
 };
 
@@ -297,6 +318,7 @@ export const doctrineMen = (doctrine: ArmyDoctrine, nation: Nation) =>
 /** Each army's best-known commander, until a player chooses another. */
 export const DEFAULT_COMMANDERS: Record<Nation, string> = {
   british: 'General Wellington', french: 'Emperor Napoléon', prussian: 'Marshal Blücher', russian: 'Marshal Kutuzov',
+  austrian: 'Archduke Charles', polish: 'Prince Poniatowski', spanish: 'General Castaños', rhenish: 'General Wrede',
 };
 
 /** A commander's name as typed: single spaces, at most 40 characters. */
@@ -349,6 +371,41 @@ const REGIMENT_NAMES: Record<Nation, Partial<Record<UnitType, string[]>>> = {
     chasseurs: ["Nezhin Mounted Yegers", "Chernigov Mounted Yegers"],
     cossacks: ["Don Cossacks", "Ataman Cossacks"],
     position_battery: ["Position Battery"],
+  },
+  // Austrian regiments bore the names of their colonels-in-chief; the 4th was Vienna's own.
+  austrian: {
+    line_infantry: ["Hoch- und Deutschmeister", "Infanterie Erzherzog Carl", "Infanterie Vogelsang", "Infanterie Bellegarde"],
+    grenadiers: ["Ungarische Grenadiere"],
+    light_infantry: ["Feldjäger"],
+    cannon: ["Feldartillerie", "Kavallerieartillerie"],
+    hussars: ["Husaren Hessen-Homburg", "Husaren Liechtenstein"],
+    chasseurs: ["Chevauxlegers O'Reilly", "Chevauxlegers Klenau"],
+  },
+  // The Duchy's first three legions were raised at Warsaw, Kalisz and Poznań.
+  polish: {
+    line_infantry: ["Piechota Warszawska", "Piechota Kaliska", "Piechota Poznańska"],
+    grenadiers: ["Grenadierzy"],
+    light_infantry: ["Woltyżerowie"],
+    cannon: ["Artyleria Piesza", "Artyleria Konna"],
+    hussars: ["Huzarzy"],
+    chasseurs: ["Strzelcy Konni"],
+  },
+  spanish: {
+    line_infantry: ["Infantería del Rey", "Infantería de Zamora", "Infantería de África", "Infantería de la Corona"],
+    grenadiers: ["Granaderos Provinciales"],
+    light_infantry: ["Voluntarios de Cataluña", "Voluntarios de Aragón"],
+    cannon: ["Real Artillería", "Artillería a Caballo"],
+    hussars: ["Húsares de María Luisa"],
+    chasseurs: ["Dragones del Rey", "Dragones de Almansa"],
+  },
+  // Bavaria's regiments but for the Saxon guard and hussars.
+  rhenish: {
+    line_infantry: ["Infanterie Kronprinz", "Infanterie Prinz Karl", "Infanterie Preysing", "Infanterie Herzog Pius"],
+    grenadiers: ["Leib-Grenadier-Garde"],
+    light_infantry: ["Leichte Infanterie"],
+    cannon: ["Bayerische Artillerie"],
+    hussars: ["Sächsische Husaren"],
+    chasseurs: ["Chevaulegers Kronprinz", "Chevaulegers Leiningen"],
   },
 };
 

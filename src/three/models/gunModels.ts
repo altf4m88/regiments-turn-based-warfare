@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GeoBuilder, Lod, Paint, V3 } from '../core/GeoBuilder';
 import type { Surface } from '../materials/surfaces';
 import { Nation } from '../../game/types';
-import { BRASS, IRON } from './soldierModels';
+import { BRASS, IRON } from './palette';
 import { CARRIAGE } from './uniforms';
 
 /*
@@ -23,6 +23,18 @@ export const GUNS: Record<GunPiece, { muzzle: THREE.Vector3; vent: THREE.Vector3
   unicorn: { muzzle: new THREE.Vector3(0, 0.29, 0.19), vent: new THREE.Vector3(0, 0.288, -0.075), y: 0.262, tilt: 0.13, bore: 0.0262, scale: 1.1 },
 };
 
+/** How each army builds its field pieces: the thickness of the barrel, one stout block for a trail or two bracket cheeks, and where the ready ammunition rides: in a chest between the cheeks, in two on the axle, or under the padded seat of an Austrian cavalry gun. */
+const MAKE: Record<Nation, { girth: number; trail: 'block' | 'bracket'; chest: 'axle' | 'trail' | 'seat' | null }> = {
+  british: { girth: 1, trail: 'block', chest: 'axle' },
+  french: { girth: 1.04, trail: 'bracket', chest: 'trail' },
+  prussian: { girth: 1, trail: 'bracket', chest: null },
+  russian: { girth: 1.07, trail: 'bracket', chest: null },
+  austrian: { girth: 0.97, trail: 'bracket', chest: 'seat' },
+  polish: { girth: 1.04, trail: 'bracket', chest: 'trail' },
+  spanish: { girth: 1.04, trail: 'bracket', chest: 'trail' },
+  rhenish: { girth: 1, trail: 'bracket', chest: null },
+};
+
 const BRONZE = '#b08a45';
 const BRONZE_DARK = '#8f6d34';
 
@@ -36,7 +48,7 @@ const barrel = (n: Nation, piece: GunPiece): [number, number, Paint?, Surface?][
   ];
   // A 12-pounder is thicker all along and longer before the trunnions.
   const long = piece === 'heavy' ? 1.18 : 1;
-  const k = piece === 'heavy' ? 1.2 : n === 'french' ? 1.04 : n === 'russian' ? 1.07 : 1;
+  const k = piece === 'heavy' ? 1.2 : MAKE[n].girth;
   return ([
     [0.0135, 0.2915], [0.0262, 0.2915], [0.0285, 0.288], [0.0292, 0.28], [0.0268, 0.268], [0.0232, 0.254], [0.0248, 0.2505], [0.0248, 0.2465], [0.0225, 0.243],
     [0.0232, 0.18], [0.0243, 0.12], [0.0272, 0.117], [0.0274, 0.11], [0.0258, 0.1075], [0.0272, 0.045], [0.0282, -0.005], [0.031, -0.008], [0.0312, -0.0165], [0.0292, -0.019],
@@ -47,7 +59,7 @@ const barrel = (n: Nation, piece: GunPiece): [number, number, Paint?, Surface?][
 export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => {
   const b = new GeoBuilder(lod), { y: height, tilt, bore, muzzle } = GUNS[piece];
   const mouth = piece === 'field' ? 0.2915 : muzzle.z, thick = piece === 'field' ? 0 : piece === 'heavy' ? 0.004 : 0.0125;
-  const c = CARRIAGE[n];
+  const c = CARRIAGE[n], { trail, chest } = MAKE[n];
   const strap = '#3f4146';
   const barrelAt = b.mark();
   const prof = barrel(n, piece).filter((_, i) => lod === 0 || lod === 1 && i % 2 === 0 || i % 4 === 0 || i === 0).reverse();
@@ -68,7 +80,7 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
   }
   // Carriage.
   b.surf('paint', 'z');
-  if (n === 'british') {
+  if (trail === 'block') {
     // Block trail: one stout beam from the axle to the ground, with short cheeks.
     b.loft([
       { c: [0, 0.182, 0.035], a: 0.024, b: 0.026, n: 6 }, { c: [0, 0.174, -0.03], a: 0.025, b: 0.03, n: 6 }, { c: [0, 0.135, -0.16], a: 0.0245, b: 0.026, n: 6 },
@@ -83,12 +95,18 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
       { c: [s * 0.0365, 0.212, 0.08], a: 0.0092, b: 0.017, n: 6 }, { c: [s * 0.037, 0.21, 0.03], a: 0.0095, b: 0.034, n: 6 }, { c: [s * 0.0375, 0.196, -0.05], a: 0.0095, b: 0.036, n: 6 },
       { c: [s * 0.039, 0.15, -0.17], a: 0.0092, b: 0.028, n: 6 }, { c: [s * 0.041, 0.082, -0.33], a: 0.009, b: 0.023, n: 6 }, { c: [s * 0.042, 0.036, -0.44], a: 0.009, b: 0.0205, n: 6 }, { c: [s * 0.042, 0.022, -0.475], a: 0.008, b: 0.011, n: 6 },
     ], 8, c, { ref: [0, 1, 0], caps: true });
-    b.surf('paint', 'x').box(0.072, 0.03, 0.024, c, { p: [0, 0.196, 0.066] }).box(0.075, 0.026, 0.028, c, { p: [0, 0.146, -0.16], r: [0.4, 0, 0] }).box(0.082, 0.026, 0.03, c, { p: [0, 0.04, -0.436], r: [0.42, 0, 0] });
+    b.surf('paint', 'x').box(0.072, 0.03, 0.024, c, { p: [0, 0.196, 0.066] }).box(0.075, 0.026, 0.028, c, { p: [0, 0.146, -0.16], r: [-0.4, 0, 0] }).box(0.082, 0.026, 0.03, c, { p: [0, 0.04, -0.436], r: [-0.42, 0, 0] });
   }
-  // Ammunition chest riding between the cheeks.
-  if (n === 'french') {
-    b.surf('paint', 'x').box(0.066, 0.044, 0.085, c, { p: [0, 0.165, -0.245], r: [0.4, 0, 0] }).prism(0.074, 0.018, 0.094, c, { p: [0, 0.186, -0.254], r: [0.4, 0, 0] });
-  } else if (n === 'british') {
+  // Ammunition chest riding between the cheeks, or a pair of them on the axle.
+  if (chest === 'trail') {
+    b.surf('paint', 'x').box(0.066, 0.044, 0.085, c, { p: [0, 0.158, -0.238], r: [-0.4, 0, 0] }).prism(0.074, 0.018, 0.094, c, { p: [0, 0.179, -0.247], r: [-0.4, 0, 0] });
+  } else if (chest === 'seat') {
+    // The "Wurst": a long chest whose lid is padded and covered with leather, for the crew to ride astride.
+    b.surf('paint', 'x').box(0.06, 0.036, 0.19, c, { p: [0, 0.168, -0.215], r: [-0.42, 0, 0] });
+    b.surf('leather').loft([
+      { c: [0, 0.232, -0.124], a: 0.008, b: 0.022 }, { c: [0, 0.2275, -0.134], a: 0.0165, b: 0.0325 }, { c: [0, 0.19, -0.218], a: 0.0165, b: 0.0325 }, { c: [0, 0.1515, -0.304], a: 0.0165, b: 0.0325 }, { c: [0, 0.147, -0.314], a: 0.008, b: 0.022 },
+    ], 10, '#5b3d28', { ref: [0, 1, 0], caps: true });
+  } else if (chest === 'axle') {
     for (const s of [-1, 1]) b.surf('paint', 'x').box(0.05, 0.05, 0.07, c, { p: [s * 0.078, 0.193, 0.0] }).surf('leather').box(0.053, 0.006, 0.074, '#33302c', { p: [s * 0.078, 0.2205, 0] });
   }
   // Axle-tree, elevating screw, ironwork.
@@ -102,7 +120,7 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
       b.box(0.0225, 0.07, 0.0075, strap, { p: [s * 0.0365, 0.208, 0.045] }).box(0.0225, 0.07, 0.0075, strap, { p: [s * 0.0368, 0.2, -0.028] });
       b.ball(0.0042, strap, { p: [s * 0.0365, 0.2535, 0.012] }, 0);
       // Trail handles for running the gun up.
-      b.add(new THREE.TorusGeometry(0.015, 0.0024, 4, 10, Math.PI), strap, { p: [s * (n === 'british' ? 0.0225 : 0.0525), 0.06, -0.375], r: [0, s * Math.PI / 2, -s * Math.PI / 2] });
+      b.add(new THREE.TorusGeometry(0.015, 0.0024, 4, 10, Math.PI), strap, { p: [s * (trail === 'block' ? 0.0225 : 0.0525), 0.06, -0.375], r: [0, s * Math.PI / 2, -s * Math.PI / 2] });
     }
     b.add(new THREE.TorusGeometry(0.017, 0.0036, 5, 12), strap, { p: [0, 0.018, -0.485], r: [Math.PI / 2, 0, 0] }); // towing eye
     // Sponge bucket slung under the axle, drag chain, spare rammer along the trail.

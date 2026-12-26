@@ -2,7 +2,7 @@
 
 Welcome to **Regiments**, a turn-based strategy game of maneuver, supply, and attrition.
 
-Before the battle, Player 1 chooses to command the **British** or the **French**; Player 2 takes the other army. The choice sets regiment names, uniforms, flags and team colours (British red, French blue). The rules are the same for both sides, except that each army has two kinds of regiment the other cannot raise.
+Before the battle, each player chooses one of eight armies: **British**, **French**, **Prussian**, **Russian**, **Austrian**, **Polish**, **Spanish** or the **Confederation of the Rhine**. The two must differ. The choice sets regiment names, uniforms, flags and team colours. The rules are the same for both sides, except that the first four armies each have two kinds of regiment no other army can raise.
 
 ---
 
@@ -39,7 +39,7 @@ Each unit has unique strengths and tactical roles:
 Grenadiers follow every rule below that names Line Infantry: the firing lane, the bayonet, squares, the Zone of Control, and what hussars and skirmishers do to them.
 
 ### National regiments
-Each army has two kinds of regiment of its own.
+The British, French, Prussian and Russian armies each have two kinds of regiment of their own.
 
 | Unit Type | Army | Men | MP | Range | Special Traits |
 | :--- | :--- | :---: | :---: | :---: | :--- |
@@ -47,6 +47,12 @@ Each army has two kinds of regiment of its own.
 | **Rocket Troop** | British | 150 | 4 | 5 | 360° firing arc. **Wildly unreliable**: each salvo does anything from nothing to 2.5 times its normal damage. Otherwise as Cannon: 30% damage at distance 1, half against entrenched units, double against squares. No palisades. At most 1 in the field at once. |
 | **Polish Lancers** | French | 400 | 6 | 1 | Charge like Hussars, and **squares give no protection against them**. No bonus vs Light Infantry. At most 2 in the field at once. |
 | **Young Guard** | French | 700 | 4 | 2 | 360° firing arc, and **charges with the bayonet in any direction**. Cannot form Box Formation and has no Zone of Control. At most 3 in the field at once. |
+| **Landwehr** | Prussian | 850 | 3 | 2 | Fight as Line Infantry in every rule. Their fire is weak, but **hand to hand they hit as hard as Line Infantry**, man for man. No limit on their number. |
+| **Volunteer Jäger** | Prussian | 500 | 4 | 3 | Fight as Light Infantry in every rule. **Line Infantry and Landwehr on the 8 tiles around them deal 15% more damage**, attacking or fighting back. At most 2 in the field at once. |
+| **Don Cossacks** | Russian | 400 | 7 | 1 | Charge like Hussars, but strike more lightly. No bonus vs Light Infantry. As reinforcements they can **arrive on the left or right edge of the map** (see below). At most 4 in the field at once. |
+| **Position Battery** | Russian | 240 | 1 | 8 | Fires as Cannon, but **canister deals double damage at 1 or 2 tiles**, with no reduction at distance 1. Can build Palisades. At most 2 in the field at once. |
+
+*   **Where Don Cossacks can arrive**: beside your Command Center like any other reinforcement, or on an empty tile of the map's left or right edge that is not a river or hills, is more than 3 tiles from every enemy regiment, and lies outside the enemy's 4 home rows.
 
 | Unit Type | Supply cost |
 | :--- | :---: |
@@ -60,6 +66,10 @@ Each army has two kinds of regiment of its own.
 | Rocket Troop (British) | 540 |
 | Polish Lancers (French) | 600 |
 | Young Guard (French) | 480 |
+| Landwehr (Prussian) | 240 |
+| Volunteer Jäger (Prussian) | 390 |
+| Don Cossacks (Russian) | 330 |
+| Position Battery (Russian) | 750 |
 
 ---
 
@@ -86,7 +96,7 @@ Movement Points (MP) are consumed based on the terrain type:
 *   **Rotation**: You can rotate a unit's facing for **1 MP**. This is crucial for repositioning your firing line.
 *   **Range**: Distance is the larger of the horizontal and vertical gaps, so diagonals count as 1. Ranges are in the table above.
 *   **Damage**: Damage is calculated based on the number of men, attack stats, and the target's effective defense (terrain + entrenchment + palisades, at most 95%).
-*   **Flanking**: A unit's front is the 90° cone ahead of its facing. Attacks from anywhere else, the side or the rear, deal +50% damage (Hussars and Lancers hitting Line Infantry in the flank deal double). Return fire follows the same rule, so face your target.
+*   **Flanking**: A unit's front is the 90° cone ahead of its facing. Attacks from anywhere else, the side or the rear, deal +50% damage (Hussars, Lancers and Cossacks hitting Line Infantry in the flank deal double). Return fire follows the same rule, so face your target.
 *   **Bayonet Charge**: Line Infantry (not in a square) that attacks an adjacent enemy charges with the bayonet instead of firing a volley. The Young Guard does the same, and need not face its target.
     *   **No cover in a melee**: entrenchment and palisades protect neither side. Terrain still counts.
     *   **Shock**: the charge deals +20% damage, and flanking still applies on top.
@@ -103,14 +113,14 @@ Movement Points (MP) are consumed based on the terrain type:
 ## 🛡️ Special Abilities
 *   **Entrench (all remaining MP, at least 1)**: Grants a +60% defense bonus, and cannon and rockets deal half damage to the unit. Not allowed on the Capture Point.
     *   **Holds the regiment in place**: an entrenched regiment cannot move. Leaving the earthworks (`ent` again) costs 1 MP, and the regiment can then march with the MP it has left.
-*   **Box Formation (1 MP to form or disband)**: (Line Infantry, Grenadiers and Royal Marines only)
+*   **Box Formation (1 MP to form or disband)**: (Line Infantry, Grenadiers, Royal Marines and Landwehr only)
     *   Grants a 360° firing arc, and the square cannot be flanked.
-    *   **Proof against cavalry**: Hussars and Chasseurs deal only **25% damage** to a square. Polish Lancers, whose lances outreach the bayonets, deal full damage.
-    *   **Deadly to cavalry**: a square returns full fire on any cavalry that attacks it. Charging Hussars and Lancers lose their usual 60% protection from return fire, and Chasseurs no longer escape return fire as skirmishers.
+    *   **Proof against cavalry**: Hussars, Chasseurs and Cossacks deal only **25% damage** to a square. Polish Lancers, whose lances outreach the bayonets, deal full damage.
+    *   **Deadly to cavalry**: a square returns full fire on any cavalry that attacks it. Charging Hussars, Lancers and Cossacks lose their usual 60% protection from return fire, and Chasseurs no longer escape return fire as skirmishers.
     *   **Reduced firepower**: only one face can fire at anything else, so a square deals **half damage** to infantry and artillery (attacking or returning fire). It still shoots at cavalry with full strength.
     *   **Immobile**: a square cannot move; disband it first.
     *   **Vulnerable to artillery**: Cannon and rocket fire deals **double damage** to a unit in Box Formation.
-*   **Palisades (all remaining MP, at least 1, to build or remove)**: (Cannons only)
+*   **Palisades (all remaining MP, at least 1, to build or remove)**: (Cannons and Position Batteries only)
     *   Grants a +70% defense bonus.
     *   Restricts firing to a 90° frontal cone, and the gun cannot move or rotate.
 
@@ -124,5 +134,8 @@ Movement Points (MP) are consumed based on the terrain type:
 *   **Squares Invite Shot**: A Box Formation that stops cavalry is a gift to enemy guns. Pin the enemy with Hussars, then let the Cannons fire into the square.
 *   **Up the River**: A river is a wall to everyone but the Royal Marines. Send them along it to come out on the enemy's flank.
 *   **Break the Square**: Polish Lancers can ride at a square, but it still gives them its full fire. Let the guns shake it first.
+*   **Numbers Tell**: Landwehr are poor shots. March them up to the enemy, put Volunteer Jäger beside them, and settle it hand to hand.
+*   **Ride Round**: Keep supply in hand for Don Cossacks. Call them up on the flank the enemy has left open, behind his guns.
+*   **Plant the Heavy Guns**: A Position Battery moves one tile a turn. Put it where the enemy must come, and let him come within 2 tiles.
 *   **Supply is Key**: Don't ignore the Supply Nodes in the center; they provide the extra resources needed for a prolonged war.
 *   **The Center Holds**: The Capture Point is the fastest way to win if you can establish a strong defensive perimeter around it.

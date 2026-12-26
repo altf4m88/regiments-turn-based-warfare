@@ -57,7 +57,7 @@ Regiment IDs look like `p1-l3`: the player, then the type (`l` line infantry, `g
 
 **Grenadiers fight as line infantry** in every rule below that names line infantry (firing lane, bayonet, squares, Zone of Control, hussars in the flank, skirmishers taking no return fire), except that they also have grenades.
 
-**The national regiments.** Each army has two kinds of regiment no other army can raise.
+**The national regiments.** The British, French, Prussian and Russian armies each have two kinds of regiment no other army can raise.
 - **Royal Marines fight as line infantry** in every rule below that names line infantry. They also enter a river for 1 MP instead of 3 and take no −20% there, so a river is an open road for them and an obstacle for everyone else.
 - **The Rocket Troop** follows the rules for cannon below (30% at distance 1, ×0.5 against entrenched regiments, ×2 against squares), but it cannot build palisades. Its salvoes are wild: against line infantry in the open it averages about 65, and any one salvo does between 0 and about 130.
 - **Polish Lancers** follow the rules for hussars below, with two differences: they do full damage to squares, and they have no bonus against light infantry. A charge deals about 125 to line infantry from the front or in a square, and about 250 in the flank.

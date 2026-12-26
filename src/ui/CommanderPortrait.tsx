@@ -1,14 +1,18 @@
 import { PORTRAITS } from '../assets/portraits';
 import { Nation } from '../game/types';
 import { useCustomPortrait } from './customPortraits';
+import { TEAM } from './teamColors';
 
-const RING: Record<Nation, string> = { british: '#b91c1c', french: '#1d4ed8', prussian: '#3f3f46', russian: '#15803d' };
 /** An officer's coat, collar and background, and the cockade on his hat (centre, then edge). */
 const COAT: Record<Nation, { coat: string; facing: string; field: string; cockade: [string, string] }> = {
   british: { coat: '#9f1d1d', facing: '#f5d76e', field: '#3b1414', cockade: ['#111', '#555'] },
   french: { coat: '#1e3a8a', facing: '#e5e7eb', field: '#101b3d', cockade: ['#dc2626', '#fff'] },
   prussian: { coat: '#2b3a5c', facing: '#c8402f', field: '#1c1c20', cockade: ['#111', '#fff'] },
   russian: { coat: '#2f5a3c', facing: '#c8402f', field: '#12281a', cockade: ['#111', '#e08a1e'] },
+  austrian: { coat: '#e4dfd2', facing: '#b0302a', field: '#3b2c14', cockade: ['#111', '#d9a93a'] },
+  polish: { coat: '#24315f', facing: '#ad2446', field: '#2a1230', cockade: ['#fff', '#cbd5e1'] },
+  spanish: { coat: '#2f4f96', facing: '#b5322b', field: '#33290f', cockade: ['#c0272d', '#e0504a'] },
+  rhenish: { coat: '#5f83b8', facing: '#b3302a', field: '#12283a', cockade: ['#3f7dbd', '#fff'] },
 };
 
 /**
@@ -20,7 +24,7 @@ export function CommanderPortrait({ name, nation, size = 48, className = '' }: {
   const custom = useCustomPortrait(name);
   const src = custom ?? PORTRAITS[name];
   const ring = Math.max(2, Math.round(size / 24));
-  const style = { width: size, height: size, boxShadow: `0 0 0 ${ring}px ${RING[nation]}` };
+  const style = { width: size, height: size, boxShadow: `0 0 0 ${ring}px ${TEAM[nation].ring}` };
   if (src) {
     return <img src={src} alt={name} title={name} width={size} height={size} draggable={false} className={'rounded-full object-cover shrink-0 bg-[#141414] ' + className} style={style} />;
   }
