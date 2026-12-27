@@ -15,7 +15,7 @@ const COAT: Record<Nation, { coat: string; facing: string; field: string; cockad
   bavarian: { coat: '#5f83b8', facing: '#b3302a', field: '#12283a', cockade: ['#3f7dbd', '#fff'] },
   saxon: { coat: '#e6e2d8', facing: '#2c4a88', field: '#12332f', cockade: ['#fff', '#cbd5e1'] },
   swedish: { coat: '#2b3f75', facing: '#e0b43c', field: '#140a3a', cockade: ['#e6bd55', '#f3e0a8'] },
-  portuguese: { coat: '#2f3d73', facing: '#f1ede1', field: '#1f2e1f', cockade: ['#2f56a0', '#c0272d'] },
+  portuguese: { coat: '#2f3d73', facing: '#f1ede1', field: '#3a1c15', cockade: ['#2f56a0', '#c0272d'] },
   danish: { coat: '#a32a2e', facing: '#7fb0d6', field: '#2a1626', cockade: ['#111', '#555'] },
   neapolitan: { coat: '#e4dfd2', facing: '#a0244f', field: '#3a1029', cockade: ['#a0244f', '#fff'] },
 };
