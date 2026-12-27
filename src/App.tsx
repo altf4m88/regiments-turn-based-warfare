@@ -101,7 +101,7 @@ const NATION_BLURB: Record<Nation, string> = {
   swedish: 'Blue and yellow under tall round hats · Life Grenadiers · Finnish Jägers · Mörner\'s Hussars · Småland Light Dragoons',
   portuguese: 'Dark blue under the tall barretina · Grenadiers · Caçadores in brown · Legion of Light Troops · Alcântara Cavalry',
   danish: 'Denmark and Norway in red over dark blue · Royal Foot Guard · Schleswig Jägers · Light-blue Hussars · Funen Light Dragoons',
-  neapolitan: 'Murat\'s white and amaranth · Guard Grenadiers · Voltigeurs · Horse Velites · Cavalleggeri',
+  neapolitan: 'Murat\'s white and amaranth · Guard Grenadiers · Light infantry · Horse Velites · Cavalleggeri',
 };
 
 /** How each army's generals sound in character, for the switch in AI settings. */
