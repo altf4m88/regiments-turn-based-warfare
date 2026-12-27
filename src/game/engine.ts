@@ -107,6 +107,10 @@ export const NATIONS: Record<Nation, { name: string; adjective: string; people: 
   spanish: { name: 'Spain', adjective: 'Spanish', people: 'Spaniards' },
   bavarian: { name: 'Bavaria', adjective: 'Bavarian', people: 'Bavarians' },
   saxon: { name: 'Saxony', adjective: 'Saxon', people: 'Saxons' },
+  swedish: { name: 'Sweden', adjective: 'Swedish', people: 'Swedes' },
+  portuguese: { name: 'Portugal', adjective: 'Portuguese', people: 'Portuguese' },
+  danish: { name: 'Denmark–Norway', adjective: 'Danish', people: 'Danes' },
+  neapolitan: { name: 'Naples', adjective: 'Neapolitan', people: 'Neapolitans' },
 };
 
 export const NATION_LIST = Object.keys(NATIONS) as Nation[];
@@ -163,6 +167,22 @@ export const COMMANDERS: Record<Nation, string[]> = {
   saxon: [
     'General Thielmann', 'General Le Coq', 'General Zeschau', 'General Funck',
     'General Gablenz', 'General Langenau', 'Colonel Leyßer', 'Major Cerrini',
+  ],
+  swedish: [
+    'General Adlercreutz', 'General Döbeln', 'General Sandels', 'Crown Prince Karl Johan',
+    'Marshal Stedingk', 'Marshal Klingspor', 'General Skjöldebrand', 'Major Duncker',
+  ],
+  portuguese: [
+    'General Silveira', 'General Lecor', 'General Bernardim Freire', 'General Gomes Freire',
+    'General Alorna', 'General do Rego', 'General Leite', 'General Sepúlveda',
+  ],
+  danish: [
+    'King Frederik', 'Prince Frederik', 'General Ewald', 'General Peymann',
+    'Landgrave Carl', 'Prince Christian August', 'Prince Christian Frederik', 'General Hegermann',
+  ],
+  neapolitan: [
+    'King Joachim', 'General Guglielmo Pepe', 'General Florestano Pepe', 'General Filangieri',
+    'General Colletta', 'General Lechi', 'General Rosaroll', 'General Manhès',
   ],
 };
 
@@ -323,7 +343,8 @@ export const doctrineMen = (doctrine: ArmyDoctrine, nation: Nation) =>
 export const DEFAULT_COMMANDERS: Record<Nation, string> = {
   british: 'General Wellington', french: 'Emperor Napoléon', prussian: 'Marshal Blücher', russian: 'Marshal Kutuzov',
   austrian: 'Archduke Charles', polish: 'Prince Poniatowski', spanish: 'General Castaños', bavarian: 'General Wrede',
-  saxon: 'General Thielmann',
+  saxon: 'General Thielmann', swedish: 'General Adlercreutz', portuguese: 'General Silveira', danish: 'King Frederik',
+  neapolitan: 'King Joachim',
 };
 
 /** A commander's name as typed: single spaces, at most 40 characters. */
@@ -426,6 +447,54 @@ const REGIMENT_NAMES: Record<Nation, Partial<Record<UnitType, string[]>>> = {
     cannon: ["Fußartillerie"],
     hussars: ["Sächsische Husaren"],
     chasseurs: ["Chevaulegers Prinz Clemens", "Chevaulegers Prinz Albrecht", "Chevaulegers Prinz Johann", "Chevaulegers von Polenz"],
+  },
+  // Swedish regiments belonged to their provinces, and carried their arms: the flags in `flags.ts` stand in this same order.
+  swedish: {
+    line_infantry: [
+      "Upplands Regemente", "Skaraborgs Regemente", "Södermanlands Regemente", "Kronobergs Regemente", "Jönköpings Regemente", "Dalregementet",
+      "Hälsinge Regemente", "Älvsborgs Regemente", "Västmanlands Regemente", "Kalmar Regemente", "Närke-Värmlands Regemente", "Västerbottens Regemente",
+    ],
+    grenadiers: ["Livgrenadjärregementet"],
+    light_infantry: ["Savolax Jägare", "Karelska Jägare"],
+    cannon: ["Göta Artilleri", "Svea Artilleri", "Finska Artilleriet"],
+    hussars: ["Mörnerska Husarerna", "Livregementets Husarer"],
+    chasseurs: ["Smålands Lätta Dragoner", "Skånska Karabinjärer"],
+  },
+  // The first twelve Portuguese regiments as numbered in 1806, each with the name it had before.
+  portuguese: {
+    line_infantry: [
+      "Infantaria de Lippe", "Infantaria de Lagos", "Infantaria de Olivença", "Infantaria de Freire", "Infantaria de Elvas", "Infantaria do Porto",
+      "Infantaria de Setúbal", "Infantaria de Évora", "Infantaria de Viana", "Infantaria de Lisboa", "Infantaria de Almeida", "Infantaria de Chaves",
+    ],
+    grenadiers: ["Granadeiros"],
+    light_infantry: ["Caçadores"],
+    cannon: ["Artilharia de Lisboa", "Artilharia do Algarve", "Artilharia de Estremoz", "Artilharia do Porto"],
+    hussars: ["Legião de Tropas Ligeiras"],
+    chasseurs: ["Cavalaria de Alcântara", "Cavalaria de Moura", "Cavalaria de Olivença", "Cavalaria de Mecklemburgo"],
+  },
+  // Danish regiments first and Norwegian ones after them, in the order of their flags in `flags.ts`.
+  danish: {
+    line_infantry: [
+      "Danske Livregiment", "Norske Livregiment", "Kongens Regiment", "Dronningens Livregiment", "Kronprinsens Regiment", "Fynske Regiment",
+      "Jyske Regiment", "Oldenborgske Regiment", "Søndenfjeldske Regiment", "Nordenfjeldske Regiment", "Telemarkske Regiment", "Oplandske Regiment",
+    ],
+    grenadiers: ["Livgarden til Fods"],
+    light_infantry: ["Slesvigske Jægere", "Norske Jægere"],
+    cannon: ["Kongelige Artilleri", "Norske Artilleri"],
+    hussars: ["Husarregimentet"],
+    chasseurs: ["Fynske Lette Dragoner", "Jyske Lette Dragoner"],
+  },
+  // Murat's line regiments by number: eight had names as well.
+  neapolitan: {
+    line_infantry: [
+      "Fanteria del Re", "Fanteria della Regina", "Fanteria Real Principe", "Fanteria Real Sannita", "Fanteria Real Calabria", "Fanteria di Napoli",
+      "Fanteria Real Africano", "Fanteria Principe Luciano", "Fanteria di Linea", "Fanteria di Linea", "Fanteria di Linea", "Fanteria di Linea",
+    ],
+    grenadiers: ["Granatieri della Guardia"],
+    light_infantry: ["Fanteria Leggera"],
+    cannon: ["Artiglieria a Piedi", "Artiglieria a Cavallo"],
+    hussars: ["Veliti a Cavallo", "Ussari della Guardia"],
+    chasseurs: ["Cavalleggeri"],
   },
 };
 

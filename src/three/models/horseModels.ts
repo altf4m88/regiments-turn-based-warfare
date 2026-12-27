@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { GeoBuilder, Lod, Ring, V3 } from '../core/GeoBuilder';
+import { GeoBuilder, Lod, Ring, Skin, V3 } from '../core/GeoBuilder';
 import { Nation } from '../../game/types';
-import { bicorne, crestedHelmet, czapka, frenchShako, hussarShako, kiwer, oilskinShako, raupenhelm } from './headgear';
+import { bicorne, crestedHelmet, czapka, frenchShako, hussarShako, kiwer, oilskinShako, plainShako, raupenhelm, swedishCap, tarleton } from './headgear';
 import { BLACK, BRASS, GOLD, LEATHER, STEEL, WHITE } from './palette';
 import {
   TORSO_SEG, buildForearm, buildMusket, buildUpperArm, closedCoat, collarPiping, crossbelt, drawHead, drawTorso, shoulderStraps, torsoRings,
@@ -100,11 +100,21 @@ export const buildHorseTrunk = (variant: number, n: Nation, body: RiderBody, lod
     run([at(e, 0.93), at(e, 0.6), at(e, 0.3), at(e, 0.07)]);
     run([at(1 - e, 0.93), at(1 - e, 0.6), at(1 - e, 0.3), at(1 - e, 0.07)]);
     run([at(e, 0.07), at(0.25, 0.07), at(0.5, 0.07), at(0.75, 0.07), at(1 - e, 0.07)]);
+    if (u.vandyked) {
+      // Its inner edge cut into points.
+      const saw = (n: number, p: (k: number, d: number) => [number, number]) => b.strap(skin, Array.from({ length: n * 2 + 1 }, (_, i) => p(i / (n * 2), i % 2)), 0.0062, 0.007, u.clothTrim, lod === 0 ? n * 2 : n * 4);
+      for (const q of [0, 1]) saw(7, (k, d) => at(q ? 1 - e - 0.022 - d * 0.034 : e + 0.022 + d * 0.034, 0.12 + k * 0.8));
+      saw(11, (k, d) => at(e + 0.04 + k * (0.92 - e * 2), 0.125 + d * 0.075));
+    }
   }
   // Saddle: sheepskin or leather, with the holsters bulging in front.
   if (u.sheepskin) {
     b.surf('fur', 'z').patch(skin, -0.165, 0.165, -0.085, 0.075, 0.0115, 9, 6, u.sheepskin === BLACK || u.sheepskin === '#26241f' ? '#3a342d' : u.sheepskin);
-    if (lod < 2) b.surf('wool').strap(skin, [[-0.165, -0.08], [-0.165, 0.072]], 0.007, 0.009, '#b3261e', 8).strap(skin, [[0.165, -0.08], [0.165, 0.072]], 0.007, 0.009, '#b3261e', 8);
+    if (lod < 2 && u.sheepskinEdge) for (const q of [-1, 1]) {
+      // Wolf teeth: a cloth edge cut into points.
+      const teeth = Array.from({ length: 15 }, (_, i): [number, number] => [q * (i % 2 ? 0.18 : 0.166), -0.082 + i * 0.011]);
+      b.surf('wool').strap(skin, [[q * 0.166, -0.083], [q * 0.166, 0.074]], 0.009, 0.0088, u.sheepskinEdge, 8).strap(skin, teeth, 0.0075, 0.0082, u.sheepskinEdge, lod === 0 ? 14 : 28);
+    } else if (lod < 2) b.surf('wool').strap(skin, [[-0.165, -0.08], [-0.165, 0.072]], 0.007, 0.009, '#b3261e', 8).strap(skin, [[0.165, -0.08], [0.165, 0.072]], 0.007, 0.009, '#b3261e', 8);
   } else {
     b.surf('leather', 'z').patch(skin, -0.14, 0.14, -0.07, 0.05, 0.0105, 8, 5, '#5d4027');
   }
@@ -252,6 +262,9 @@ const riderHat = (b: GeoBuilder, u: RiderUniform, n: Nation) => {
     case 'crested': return crestedHelmet(b, { ridge: u.hat?.crest ?? u.plume });
     case 'raupenhelm': return raupenhelm(b, { plume: u.plume, base: u.plumeBase ?? u.plume, tall: true, fullCrest: true });
     case 'bicorne': return cockedHat ? bicorne(b, { ...cockedHat, ...u.hat?.cocked }, u.hat?.lace ?? null) : undefined;
+    case 'swedishcap': return swedishCap(b, { plume: u.plume, bands: u.hat?.shako?.bands, shield: u.hat?.shield, lines: [cords, WHITE] });
+    case 'plainshako': return plainShako(b, { ...u.hat?.shako, plume: u.plume, base: u.hat?.base, tip: u.hat?.tip, height: 0.07, cords: u.cords ?? u.braid ?? undefined, cockade: u.hat?.cockade });
+    case 'tarleton': return tarleton(b, u.plume, u.hat?.band, u.hat?.crest, u.plumeBase, u.hat?.tip);
   }
   // Busby, colpack or Cossack papakha: a fur cap with its cloth bag falling to the right, cords and (but for the Cossacks) a tall plume.
   const papakha = u.headgear === 'papakha';
@@ -276,6 +289,12 @@ const riderHat = (b: GeoBuilder, u: RiderUniform, n: Nation) => {
     { c: [0.016, y + h - 0.006, 0.036], a: 0.0036, b: 0.0036, color: u.plumeBase ?? u.plume }, { c: [0.0165, y + h + 0.018, 0.0355], a: 0.0068, b: 0.0068 },
     { c: [0.017, y + h + 0.034, 0.035], a: 0.0078, b: 0.0078, color: u.plume }, { c: [0.018, y + h + 0.068, 0.0335], a: 0.0068, b: 0.0068 }, { c: [0.0185, y + h + 0.084, 0.0325], a: 0.0018, b: 0.0018 },
   ], 7, u.plume, { caps: true });
+};
+
+/** A sash of cords gathered into knots all round. */
+const barrelSash = (b: GeoBuilder, skin: Skin, color: string, knots: string, dy: number) => {
+  b.surf('wool').strap(skin, [[0, 0.2375 + dy], [0.25, 0.2375 + dy], [0.5, 0.2375 + dy], [0.75, 0.2375 + dy], [1, 0.2375 + dy]], 0.0195, 0.0036, color, 20);
+  if (b.lod === 0) for (let i = 0; i < 14; i++) { const s = skin(i / 14, 0.2375 + dy); b.surf('linen').box(0.0052, 0.0205, 0.0025, knots, { p: [s.p.x + s.n.x * 0.004, s.p.y, s.p.z + s.n.z * 0.004], r: [0, Math.atan2(s.n.x, s.n.z), 0] }); }
 };
 
 export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
@@ -304,13 +323,14 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
         .box(0.036, 0.0032, 0.0095, STEEL, { p: p(a, 0.001, -0.0275, 0.016) });
       b.limb(p(a, 0, -0.01, -0.018), p(a, 0, -0.008, -0.036), 0.0022, 0.0022, STEEL);
       b.surf('leather').limb(p(a, 0.001, 0.014, 0.014), [s * 0.079, 0.392, 0.024], 0.0022, 0.0066, LEATHER);
-      if (stripe) b.surf('wool').limb([s * 0.082, 0.42, 0.02], [s * 0.1085, 0.376, 0.07], 0.0028, 0.0062, stripe).limb([s * 0.111, 0.366, 0.074], [s * 0.1115, 0.285, 0.044], 0.0028, 0.0062, stripe);
+      if (stripe) b.surf('wool').limb([s * 0.082, 0.42, 0.02], [s * 0.1085, 0.376, 0.07], 0.0028, 0.0062, stripe);
+      if (stripe && !boots) b.limb([s * 0.111, 0.366, 0.074], [s * 0.1115, 0.285, 0.044], 0.0028, 0.0062, stripe);
     }
   }
   // Collar.
-  b.surf('wool').sheet((x, v) => { const t = (0.06 + x * 0.88) * Math.PI * 2, r = 0.0238 - v * 0.0012; return [Math.sin(t) * r, 0.3585 + dy + v * 0.0225, Math.cos(t) * r]; }, 14, 1, u.facing, '#3a332c');
+  b.surf('wool').sheet((x, v) => { const t = (0.06 + x * 0.88) * Math.PI * 2, r = 0.0238 - v * 0.0012; return [Math.sin(t) * r, 0.3585 + dy + v * 0.0225, Math.cos(t) * r]; }, 14, 1, u.collar ?? u.facing, '#3a332c');
   if (u.piping) collarPiping(b, u.piping, dy);
-  if (u.straps) shoulderStraps(b, u.straps, dy);
+  if (u.straps) shoulderStraps(b, u.straps, dy, u.strapEdge);
   if (u.braid) {
     // Rows of braid with three lines of buttons across the dolman.
     const rows = lod === 0 ? 11 : lod === 1 ? 7 : 4;
@@ -323,9 +343,7 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
       b.surf('brass');
       for (let i = 0; i < rows; i++) for (const q of [-1, 0, 1]) { const s = skin(q * (0.078 + (i / rows) * 0.03), 0.252 + dy + (i / (rows - 1)) * 0.093); b.ball(0.0027, BRASS, { p: [s.p.x + s.n.x * 0.003, s.p.y, s.p.z + s.n.z * 0.003] }, 0); }
     }
-    // Barrelled sash.
-    b.surf('wool').strap(skin, [[0, 0.2375 + dy], [0.25, 0.2375 + dy], [0.5, 0.2375 + dy], [0.75, 0.2375 + dy], [1, 0.2375 + dy]], 0.0195, 0.0036, u.sash, 20);
-    if (lod === 0) for (let i = 0; i < 14; i++) { const s = skin(i / 14, 0.2375 + dy); b.surf('linen').box(0.0052, 0.0205, 0.0025, u.braid, { p: [s.p.x + s.n.x * 0.004, s.p.y, s.p.z + s.n.z * 0.004], r: [0, Math.atan2(s.n.x, s.n.z), 0] }); }
+    barrelSash(b, skin, u.sash, u.barrels ?? u.braid, dy);
   } else if (u.buttons !== undefined) {
     // A closed coat, double-breasted or fastened with hidden hooks, and a sash or girdle.
     if (u.buttons) closedCoat(b, skin, u.coat, u.buttons, dy, u.singleBreasted);
@@ -334,17 +352,19 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
   } else {
     // A coloured plastron or the chasseur's pointed lapels, over a striped girdle.
     b.surf('wool').patch(skin, -0.105, 0.105, 0.25 + dy, 0.348 + dy, 0.0022, 8, 7, u.plastron ?? u.coat, (x, v) => [0.5 + (x - 0.5) * (0.6 + 0.4 * v), v]);
+    const edge = u.lapelEdge ?? (u.plastron ? WHITE : u.facing);
     if (lod < 2) {
-      for (const s of [-1, 1]) b.strap(skin, [[s * 0.063, 0.25 + dy], [s * 0.106, 0.347 + dy]], 0.0032, 0.0032, u.plastron ? WHITE : u.facing, 7);
-      b.strap(skin, [[0, 0.25 + dy], [0, 0.348 + dy]], 0.0028, 0.0034, u.plastron ? WHITE : u.facing, 6);
-      b.strap(skin, [[0, 0.239 + dy], [0.25, 0.239 + dy], [0.5, 0.239 + dy], [0.75, 0.239 + dy], [1, 0.239 + dy]], 0.0165, 0.0034, u.sash, 18);
+      for (const s of [-1, 1]) b.strap(skin, [[s * 0.063, 0.25 + dy], [s * 0.106, 0.347 + dy]], 0.0032, 0.0032, edge, 7);
+      b.strap(skin, [[0, 0.25 + dy], [0, 0.348 + dy]], 0.0028, 0.0034, edge, 6);
+      if (u.barrels) barrelSash(b, skin, u.sash, u.barrels, dy);
+      else b.strap(skin, [[0, 0.239 + dy], [0.25, 0.239 + dy], [0.5, 0.239 + dy], [0.75, 0.239 + dy], [1, 0.239 + dy]], 0.0165, 0.0034, u.sash, 18);
     }
   }
-  crossbelt(b, skin, 1, u.belts ?? WHITE, 0.0115, dy, 0.0045);
+  crossbelt(b, skin, 1, u.belts ?? WHITE, 0.0115, dy, 0.0045, u.beltEdge);
   if (lod < 2) b.surf('leather').box(0.032, 0.021, 0.012, BLACK, { p: [-0.016, 0.272 + dy, -0.0475], r: [0, 0, -0.35] }).surf('brass').ball(0.0045, BRASS, { p: [-0.016, 0.272 + dy, -0.054], s: [1, 1, 0.3] }, 1);
   if (u.pelisse) {
     // The pelisse slung from the left shoulder, fur at every edge, its empty sleeve swinging.
-    const P = u.pelisse, fur = P.fur === WHITE ? WHITE : '#3a322b';
+    const P = u.pelisse, fur = P.fur === BLACK ? '#3a322b' : P.fur, [bag, border] = u.sabretache ?? [u.cloth, u.clothTrim];
     const at = (x: number, v: number, out = 0): V3 => {
       const t = (0.12 + x * 0.3) * Math.PI * 2, fold = Math.sin(x * 15 + 1) * 0.0055 * v;
       return [0.014 + Math.sin(t) * (0.066 + v * 0.014 + fold + out), 0.35 + dy - v * (0.098 + Math.sin(x * Math.PI) * 0.026), -0.004 + Math.cos(t) * (0.047 + v * 0.012 + fold + out)];
@@ -365,9 +385,9 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
     }
     // Sabretache on its long slings.
     const tz = -0.05, ty = 0.272;
-    b.surf('wool').box(0.0055, 0.064, 0.05, u.cloth, { p: [0.1085, ty, tz], r: [0.12, 0, 0.05] });
+    b.surf('wool').box(0.0055, 0.064, 0.05, bag, { p: [0.1085, ty, tz], r: [0.12, 0, 0.05] });
     if (lod < 2) {
-      b.surf('linen').box(0.006, 0.0665, 0.0525, u.clothTrim, { p: [0.1075, ty, tz], r: [0.12, 0, 0.05] });
+      b.surf('linen').box(0.006, 0.0665, 0.0525, border, { p: [0.1075, ty, tz], r: [0.12, 0, 0.05] });
       b.surf('brass').ball(1, GOLD, { p: [0.1122, ty + 0.002, tz], s: [0.0022, 0.0125, 0.0115] }, 1);
       b.surf('leather').limb([0.106, 0.302, -0.06], [0.056, 0.43, -0.024], 0.0022, 0.0045, WHITE).limb([0.106, 0.302, -0.038], [0.056, 0.43, -0.008], 0.0022, 0.0045, WHITE);
     }

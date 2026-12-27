@@ -98,6 +98,10 @@ const NATION_BLURB: Record<Nation, string> = {
   spanish: 'White coats of 1808 · Provincial Grenadiers · Volunteers of Catalonia · María Luisa Hussars · King\'s Dragoons',
   bavarian: 'Cornflower blue under the crested Raupenhelm · Leib Grenadiers · Light battalions · Hussars · Chevaulegers',
   saxon: 'White coats and cocked hats of 1806 · Life Grenadier Guard · Schützen · Hussars · Prince Clemens\'s Chevaulegers',
+  swedish: 'Blue and yellow under tall round hats · Life Grenadiers · Finnish Jägers · Mörner\'s Hussars · Småland Light Dragoons',
+  portuguese: 'Dark blue under the tall barretina · Grenadiers · Caçadores in brown · Legion of Light Troops · Alcântara Cavalry',
+  danish: 'Red coats over dark blue · Royal Foot Guard · Schleswig Jägers · Light-blue Hussars · Funen Light Dragoons',
+  neapolitan: 'Murat\'s white and amaranth · Guard Grenadiers · Voltigeurs · Horse Velites · Cavalleggeri',
 };
 
 /** How each army's generals sound in character, for the switch in AI settings. */
@@ -111,6 +115,10 @@ const VOICE_HINT: Record<Nation, string> = {
   spanish: 'Spanish general (¡a ellos!)',
   bavarian: 'Bavarian general (auf geht\'s!)',
   saxon: 'Saxon general (vorwärts, Sachsen!)',
+  swedish: 'Swedish general (gå på!)',
+  portuguese: 'Portuguese general (avante!)',
+  danish: 'Danish general (fremad!)',
+  neapolitan: 'Neapolitan general (coraggio, figlioli!)',
 };
 
 /** The two armies chosen last time in this browser; the British against the French at first. */

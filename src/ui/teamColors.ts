@@ -2,9 +2,10 @@ import { Nation } from '../game/types';
 
 /**
  * Each army's colour, wherever it marks a side: British red, French blue, Prussian black,
- * Russian green, Austrian amber, Polish amaranth, Spanish yellow, Bavarian sky blue and
- * Saxon sea green. Any two may meet, so every pair was measured for telling apart,
- * colour-blind players included. The last three and amber are light: they take dark ink
+ * Russian green, Austrian amber, Polish amaranth, Spanish yellow, Bavarian sky blue,
+ * Saxon sea green, Swedish ultramarine, Portuguese sage, Danish plum and Neapolitan rose.
+ * Any two may meet, so every pair was measured for telling apart, colour-blind players
+ * included. The light ones (amber, yellow, sky blue, sea green, sage and rose) take dark ink
  * and a darker shade on pale grounds. Class names are written out so that Tailwind finds them.
  */
 interface TeamColors {
@@ -90,5 +91,29 @@ export const TEAM: Record<Nation, TeamColors> = {
     dark: 'text-teal-900', text: 'text-teal-800', textSoft: 'text-teal-700', light: 'text-teal-300', title: 'text-teal-200',
     unit: 'bg-teal-200 border-teal-950 text-[#141414]', ring40: 'border-teal-700/40', ring60: 'border-teal-700/60', ring80: 'border-teal-700/80',
     chip: 'bg-teal-200', edge: 'border-teal-500', archive: 'border-teal-400 bg-teal-50/50', pick: 'border-teal-500 bg-teal-50 text-teal-950',
+  },
+  swedish: {
+    hex: '#210784', onPale: '#210784', ink: '#ffffff', mini: '#210784', ring: '#3a1fa8',
+    dark: 'text-indigo-950', text: 'text-indigo-900', textSoft: 'text-indigo-800', light: 'text-indigo-300', title: 'text-indigo-200',
+    unit: 'bg-[#210784] border-[#0f0340] text-white', ring40: 'border-[#210784]/40', ring60: 'border-[#210784]/60', ring80: 'border-[#210784]/80',
+    chip: 'bg-indigo-200', edge: 'border-[#210784]', archive: 'border-indigo-800 bg-indigo-50/50', pick: 'border-[#210784] bg-indigo-50 text-indigo-950',
+  },
+  portuguese: {
+    hex: '#a1c2a0', onPale: '#4f7a4e', ink: '#141414', mini: '#a1c2a0', ring: '#7da77c',
+    dark: 'text-[#2c4a2b]', text: 'text-[#3c603b]', textSoft: 'text-[#4b734a]', light: 'text-[#b9d6b8]', title: 'text-[#d2e6d1]',
+    unit: 'bg-[#a1c2a0] border-[#22381f] text-[#141414]', ring40: 'border-[#4f7a4e]/40', ring60: 'border-[#4f7a4e]/60', ring80: 'border-[#4f7a4e]/80',
+    chip: 'bg-[#cfe2ce]', edge: 'border-[#6f9a6e]', archive: 'border-[#8db28c] bg-[#eef5ed]/50', pick: 'border-[#6f9a6e] bg-[#eef5ed] text-[#22381f]',
+  },
+  danish: {
+    hex: '#683b5e', onPale: '#683b5e', ink: '#ffffff', mini: '#683b5e', ring: '#7d4a72',
+    dark: 'text-[#41213a]', text: 'text-[#5a3051]', textSoft: 'text-[#734468]', light: 'text-[#d6b3cd]', title: 'text-[#e6cfe0]',
+    unit: 'bg-[#683b5e] border-[#2e1529] text-white', ring40: 'border-[#683b5e]/40', ring60: 'border-[#683b5e]/60', ring80: 'border-[#683b5e]/80',
+    chip: 'bg-[#e8d5e2]', edge: 'border-[#683b5e]', archive: 'border-[#8d5f82] bg-[#f8f1f6]/50', pick: 'border-[#683b5e] bg-[#f8f1f6] text-[#41213a]',
+  },
+  neapolitan: {
+    hex: '#e452a7', onPale: '#be2f86', ink: '#141414', mini: '#e452a7', ring: '#db2777',
+    dark: 'text-pink-900', text: 'text-pink-800', textSoft: 'text-pink-700', light: 'text-pink-300', title: 'text-pink-200',
+    unit: 'bg-[#e452a7] border-pink-950 text-[#141414]', ring40: 'border-pink-600/40', ring60: 'border-pink-600/60', ring80: 'border-pink-600/80',
+    chip: 'bg-pink-200', edge: 'border-pink-600', archive: 'border-pink-500 bg-pink-50/50', pick: 'border-pink-600 bg-pink-50 text-pink-950',
   },
 };

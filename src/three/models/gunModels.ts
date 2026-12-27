@@ -34,13 +34,17 @@ const MAKE: Record<Nation, { girth: number; trail: 'block' | 'bracket'; chest: '
   spanish: { girth: 1.04, trail: 'bracket', chest: 'trail' },
   bavarian: { girth: 1, trail: 'bracket', chest: null },
   saxon: { girth: 1, trail: 'bracket', chest: null },
+  swedish: { girth: 0.97, trail: 'bracket', chest: null },
+  portuguese: { girth: 1, trail: 'bracket', chest: null },
+  danish: { girth: 1.02, trail: 'bracket', chest: null },
+  neapolitan: { girth: 1.04, trail: 'bracket', chest: 'trail' },
 };
 
 const BRONZE = '#b08a45';
 const BRONZE_DARK = '#8f6d34';
 
-/** What binds a carriage together: black iron, or the yellow metal that one army used. */
-const fittings = (n: Nation, iron: string): [Surface, string] => (CARRIAGE_FITTINGS[n] ? ['brass', CARRIAGE_FITTINGS[n]!] : ['iron', iron]);
+/** What binds a carriage together: black iron, the Saxons' yellow metal, or iron that the Danes painted yellow. */
+const fittings = (n: Nation, iron: string): [Surface, string] => (CARRIAGE_FITTINGS[n] ? [n === 'saxon' ? 'brass' : 'paint', CARRIAGE_FITTINGS[n]!] : ['iron', iron]);
 
 /** Half-profile of a 6- or 8-pounder from muzzle face to cascable: [radius, distance from the trunnions]. */
 const barrel = (n: Nation, piece: GunPiece): [number, number, Paint?, Surface?][] => {

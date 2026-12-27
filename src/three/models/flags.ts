@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Nation } from '../../game/types';
+import { Nation, UnitType } from '../../game/types';
 import { BAVARIAN_BLUE } from './palette';
 
 const ROMAN: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
@@ -160,10 +160,238 @@ const mantle = (g: CanvasRenderingContext2D, x: number, y: number, s: number) =>
 
 type Canvas = [g: CanvasRenderingContext2D, w: number, h: number];
 
+const cloth = (g: CanvasRenderingContext2D, w: number, h: number, color: string) => { g.fillStyle = color; g.fillRect(0, 0, w, h); };
+
+/** A beast or device about (x, y), `s` tall, drawn in strokes of its own thickness each and turned towards the staff. */
+interface Charge { lines: [path: string, width: number][]; fill?: string }
+const charge = (g: CanvasRenderingContext2D, x: number, y: number, s: number, color: string, { lines, fill }: Charge) => {
+  g.save();
+  g.translate(x, y); g.scale(s, s);
+  g.strokeStyle = g.fillStyle = color; g.lineCap = g.lineJoin = 'round';
+  for (const [d, width] of lines) { g.lineWidth = width; g.stroke(new Path2D(d)); }
+  if (fill) g.fill(new Path2D(fill));
+  g.restore();
+};
+const STANDING: Charge['lines'] = [
+  ['M-.1-.2Q.02 0 .13.15', 0.21], ['M.1.2L-.06.3L-.01.46L-.11.46M.17.2L.25.33L.16.46L.06.46', 0.085],
+  ['M-.12-.14L-.31-.15L-.38-.27M-.07-.05L-.26.04L-.36-.03', 0.08], ['M.22.12C.46.1.36-.08.29-.14S.31-.36.43-.38', 0.055],
+];
+const LION: Charge = { lines: STANDING, fill: 'M-.27-.34a.135.135 0 1 0 .27 0a.135.135 0 1 0-.27 0ZM-.33-.31a.07.055 0 1 0 .14 0a.07.055 0 1 0-.14 0Z' };
+const GRIFFIN: Charge = {
+  lines: [...STANDING, ['M-.02-.1Q.1-.3.07-.47M.02-.06Q.2-.22.22-.43M.05-.02Q.27-.12.36-.3', 0.075], ['M-.1-.42L-.05-.55', 0.045]],
+  fill: 'M-.22-.36a.105.105 0 1 0 .21 0a.105.105 0 1 0-.21 0ZM-.17-.45L-.38-.33L-.31-.22L-.17-.27Z',
+};
+const CROSSBOW: Charge = { lines: [['M-.36-.06L-.36-.5', 0.04], ['M-.5-.27Q-.36-.47-.22-.27', 0.035]], fill: 'M-.42-.46L-.36-.6L-.3-.46Z' };
+const GOAT: Charge = {
+  lines: [
+    ['M-.13-.06Q.04-.01.2.09', 0.19], ['M-.17-.1L-.26-.27', 0.11], ['M-.3-.3L-.38-.25', 0.08], ['M-.26-.34Q-.14-.54.03-.45', 0.04],
+    ['M-.16.0L-.33.02L-.38.13M-.11.05L-.25.14L-.3.25', 0.05], ['M.2.12L.13.28L.2.45M.25.1L.32.28L.28.45', 0.06], ['M.28.03L.37-.05', 0.05],
+  ],
+};
+const HORSE: Charge = {
+  lines: [
+    ['M-.1-.08Q.04.02.18.14', 0.21], ['M-.13-.12Q-.2-.26-.17-.36', 0.13], ['M-.19-.38L-.33-.3', 0.09],
+    ['M-.14-.04L-.32-.08L-.36.04M-.1.02L-.28.08L-.3.2', 0.055], ['M.18.16L.08.3L.14.46M.23.16L.3.3L.26.46', 0.065], ['M.27.1Q.44.1.4.32', 0.07],
+  ],
+};
+const REINDEER: Charge = { lines: [...GOAT.lines.filter((_, i) => i !== 3), ['M-.24-.35Q-.08-.4-.08-.58M-.15-.42L-.2-.56M-.27-.35Q-.36-.46-.32-.6', 0.035]] };
+/** The Emperor's eagle, its wings half spread. */
+const IMPERIAL: Charge = {
+  lines: [['M0-.16L0 .16', 0.24], ['M.07-.1Q.3-.3.34-.02M.07-.02Q.26-.12.25.14M-.07-.1Q-.3-.3-.34-.02M-.07-.02Q-.26-.12-.25.14', 0.1], ['M-.06.2L-.14.38L.14.38L.06.2', 0.07], ['M-.03-.27L-.14-.24', 0.05]],
+  fill: 'M-.09-.29a.09.09 0 1 0 .18 0a.09.09 0 1 0-.18 0Z',
+};
+/** A lion walking, as three of them stand on the arms of Denmark. */
+const WALKING: Charge = { lines: [['M-.3-.02L.26.02', 0.2], ['M-.26.05L-.34.26M-.06.06L-.1.28M.24.06L.2.28', 0.075], ['M-.36-.08L-.6-.22', 0.07], ['M.34-.02Q.56-.06.5-.26', 0.06]], fill: 'M-.52-.12a.13.13 0 1 0 .26 0a.13.13 0 1 0-.26 0Z' };
+
+/** The frame of Sweden's colours from 1766 about (x, y): two curling sprays of palm under an open crown lined in red, with `paint` between them in units of its height. */
+const palms = (g: CanvasRenderingContext2D, x: number, y: number, s: number, paint: () => void, ground?: string) => {
+  g.save();
+  g.translate(x, y); g.scale(s, s);
+  const field = new Path2D('M0 .5C.26.5.38.3.36.04C.35-.14.28-.24.16-.32L-.16-.32C-.28-.24-.35-.14-.36.04C-.38.3-.26.5 0 .5Z');
+  if (ground) { g.fillStyle = ground; g.fill(field); }
+  g.save(); g.clip(field); paint(); g.restore();
+  g.strokeStyle = g.fillStyle = '#d6a53a'; g.lineCap = 'round';
+  for (const k of [-1, 1]) {
+    g.save(); g.scale(k, 1);
+    g.lineWidth = 0.055; g.stroke(new Path2D('M0 .52C.26.52.4.3.38.04C.37-.12.3-.24.13-.31M.4-.08Q.5-.12.46-.2'));
+    // Leaves fanned out from the lower half of each spray.
+    g.lineWidth = 0.05; g.stroke(new Path2D('M.1.5Q.22.54.34.5M.18.47Q.34.46.44.36M.25.41Q.42.36.5.24M.31.33Q.46.25.53.1M.35.22Q.48.13.52-.01'));
+    g.restore();
+  }
+  g.fillStyle = '#a8303a'; g.fill(new Path2D('M-.22-.36L-.24-.52L.24-.52L.22-.36Z'));
+  g.fillStyle = '#d6a53a'; g.fill(new Path2D('M-.24-.34L-.36-.6L-.2-.5L-.12-.62L0-.52L0-.7L.02-.52L.12-.62L.2-.5L.36-.6L.24-.34Z'));
+  g.restore();
+};
+
+/** Wavy flames licking in from the middle of each edge, and from the corners as well if asked: how far they reach towards the centre, and how wide they are at the foot. */
+const rays = (g: CanvasRenderingContext2D, w: number, h: number, color: string, reach: number, wide: number, corners = false) => {
+  g.fillStyle = color;
+  const feet: [number, number][] = [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]];
+  if (corners) feet.push([0, 0], [w, 0], [w, h], [0, h]);
+  for (const [x, y] of feet) {
+    const dx = w / 2 - x, dy = h / 2 - y, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, foot = wide * 0.7;
+    const at = (t: number, side: number): [number, number] => {
+      const d = -foot + (foot + len * reach) * t, out = Math.sin(t * Math.PI * 1.7) * wide * 0.17 + (side * wide * (1 - t)) / 2;
+      return [x + ux * d - uy * out, y + uy * d + ux * out];
+    };
+    g.beginPath();
+    for (let i = 0; i <= 10; i++) g.lineTo(...at(i / 10, 1));
+    for (let i = 10; i >= 0; i--) g.lineTo(...at(i / 10, -1));
+    g.closePath(); g.fill();
+  }
+};
+
+/** A flag cut from corner to corner, of one colour above and below and another at the sides. */
+const quartered = (g: CanvasRenderingContext2D, w: number, h: number, upright: string, sides: string) => {
+  cloth(g, w, h, upright);
+  g.fillStyle = sides;
+  for (const x of [0, w]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(w / 2, h / 2); g.lineTo(x, h); g.closePath(); g.fill(); }
+};
+
+const SW = { red: '#ad2f36', blue: '#2f5c9c', yellow: '#e0b43c', gold: '#e6bd55', black: '#24211f', white: '#f1ede1' };
+const arrows = (g: CanvasRenderingContext2D) => charge(g, 0, 0.09, 0.62, SW.gold, {
+  lines: [['M-.34.4L.3-.36M.34.4L-.3-.36', 0.075], ['M-.42.32L-.26.46M.42.32L.26.46', 0.13]], fill: 'M.42-.5L.18-.38L.33-.22ZM-.42-.5L-.18-.38L-.33-.22Z',
+});
+const roses = (g: CanvasRenderingContext2D, color: string, at: [number, number][]) => {
+  const all = new Path2D(); g.fillStyle = color;
+  for (const [x, y] of at) { all.moveTo(x + 0.062, y); all.arc(x, y, 0.062, 0, Math.PI * 2); }
+  g.fill(all);
+};
+
+/** The colours that Sweden's provinces carried, patterned in 1766, in the order the regiments are named. */
+const PROVINCES: ((...a: Canvas) => void)[] = [
+  // Uppland: a golden orb on red.
+  (g, w, h) => { cloth(g, w, h, SW.red); palms(g, w / 2, h / 2 + 5, 52, () => charge(g, 0, 0.06, 0.62, SW.gold, { lines: [['M0-.1L0-.46M-.15-.31L.15-.31', 0.085]], fill: 'M-.27.18a.27.27 0 1 0 .54 0a.27.27 0 1 0-.54 0Z' })); },
+  // Skaraborg: black over yellow, and a lion of both with two stars.
+  (g, w, h) => {
+    cloth(g, w, h, SW.yellow);
+    g.fillStyle = SW.black; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(0, h); g.closePath(); g.fill();
+    palms(g, w / 2, h / 2 + 5, 52, () => charge(g, 0, 0.08, 0.7, SW.gold, LION));
+    g.save(); g.beginPath(); g.moveTo(w, 0); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.clip(); charge(g, w / 2, h / 2 + 9.2, 36.4, SW.black, LION); g.restore();
+    g.fillStyle = SW.white; for (const [x, y] of [[w / 2 + 9, h / 2 - 7], [w / 2 - 11, h / 2 + 9]]) { g.beginPath(); g.arc(x, y, 1.9, 0, Math.PI * 2); g.fill(); }
+  },
+  // Södermanland: a black griffin on yellow.
+  (g, w, h) => { cloth(g, w, h, SW.yellow); palms(g, w / 2, h / 2 + 5, 52, () => charge(g, 0, 0.09, 0.72, SW.black, GRIFFIN)); },
+  // Kronoberg: Småland's red lion with a crossbow, on yellow.
+  (g, w, h) => { cloth(g, w, h, SW.yellow); palms(g, w / 2, h / 2 + 5, 52, () => { charge(g, 0.03, 0.09, 0.7, SW.red, LION); charge(g, 0.03, 0.09, 0.7, SW.black, CROSSBOW); }); },
+  // Jönköping: red flames on yellow, and a white tower.
+  (g, w, h) => {
+    cloth(g, w, h, SW.yellow); rays(g, w, h, SW.red, 0.6, 17, true);
+    palms(g, w / 2, h / 2 + 5, 50, () => {
+      g.fillStyle = '#5f8a4a'; g.fillRect(-0.5, 0.26, 1, 0.3);
+      charge(g, 0, 0.06, 0.7, SW.white, { lines: [], fill: 'M-.3.36L-.26-.04L.26-.04L.3.36ZM-.26 0L-.26-.34L-.12-.34L-.12 0ZM-.07 0L-.07-.44L.07-.44L.07 0ZM.12 0L.12-.34L.26-.34L.26 0Z' });
+    }, SW.red);
+  },
+  // Dalarna: two golden arrows crossed under a crown, on blue.
+  (g, w, h) => { cloth(g, w, h, SW.blue); palms(g, w / 2, h / 2 + 5, 52, () => arrows(g)); },
+  // Hälsingland: a golden goat on black, between white.
+  (g, w, h) => { quartered(g, w, h, SW.black, SW.white); palms(g, w / 2, h / 2 + 5, 52, () => charge(g, 0.03, 0.08, 0.7, SW.gold, GOAT), SW.black); },
+  // Älvsborg: bars of yellow and black, and the lion of Gothenburg over white streams.
+  (g, w, h) => {
+    for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? SW.black : SW.yellow; g.fillRect(0, (i * h) / 6, w, h / 6 + 1); }
+    palms(g, w / 2, h / 2 + 5, 52, () => { g.strokeStyle = SW.white; g.lineWidth = 0.09; g.stroke(new Path2D('M-.5.12Q-.2.02 0-.14T.4-.4M-.5.4Q-.2.3 0 .14T.5-.14M-.3.62Q0 .52.2.4T.6.12')); charge(g, 0, 0.09, 0.68, SW.gold, LION); }, SW.blue);
+  },
+  // Västmanland: blue flames on white, and three burning mountains.
+  (g, w, h) => {
+    cloth(g, w, h, SW.white); rays(g, w, h, SW.blue, 0.6, 17, true);
+    palms(g, w / 2, h / 2 + 5, 50, () => {
+      charge(g, 0, 0.12, 0.7, '#5b7ba6', { lines: [], fill: 'M-.44.4L-.25-.06L-.08.4ZM.08.4L.25-.06L.44.4ZM-.21.4L0-.2L.21.4Z' });
+      charge(g, 0, 0.12, 0.7, '#cf4a2c', { lines: [['M-.25-.1L-.25-.22M.25-.1L.25-.22M0-.24L0-.38', 0.1]] });
+    }, SW.white);
+  },
+  // Kalmar: yellow flames on red, and Småland's lion once more.
+  (g, w, h) => {
+    cloth(g, w, h, SW.red); rays(g, w, h, SW.gold, 0.6, 17, true);
+    palms(g, w / 2, h / 2 + 5, 50, () => { charge(g, 0.03, 0.09, 0.7, SW.red, LION); charge(g, 0.03, 0.09, 0.7, SW.black, CROSSBOW); }, SW.gold);
+  },
+  // Närke and Värmland: crossed arrows and four white roses on red, between white.
+  (g, w, h) => { quartered(g, w, h, SW.red, SW.white); palms(g, w / 2, h / 2 + 5, 52, () => { arrows(g); roses(g, SW.white, [[0, -0.2], [0, 0.38], [-0.23, 0.09], [0.23, 0.09]]); }, SW.red); },
+  // Västerbotten: a reindeer among golden stars, on blue.
+  (g, w, h) => { cloth(g, w, h, SW.blue); palms(g, w / 2, h / 2 + 5, 52, () => { roses(g, SW.gold, [[-0.2, 0.3], [0.2, -0.16], [0, 0.38], [0.26, 0.14]]); charge(g, 0.02, 0.08, 0.66, '#dfe1e2', REINDEER); }); },
+];
+
+/** A king's cypher about (x, y) under his crown: Gustavus's two Gs back to back, or a few letters. */
+const cypher = (g: CanvasRenderingContext2D, x: number, y: number, s: number, text: string, color: string, crown = '#d9b44a') => {
+  g.save();
+  g.translate(x, y); g.scale(s, s);
+  g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (text === 'GG') { g.font = 'bold 0.86px Georgia, serif'; g.fillText('G', 0.17, 0.1); g.scale(-1, 1); g.fillText('G', 0.17, 0.1); }
+  else { g.font = `bold ${text.length > 2 ? 0.5 : 0.62}px Georgia, serif`; g.fillText(text, 0, 0.12); }
+  g.fillStyle = crown; g.fill(new Path2D('M-.26-.3L-.33-.56Q-.18-.5-.1-.6L0-.72L.1-.6Q.18-.5.33-.56L.26-.3Z'));
+  g.restore();
+};
+
+/** The white cross of Denmark on red, filling the given part of a flag, its arms `arm` thick and its upright at `at` of the way along. */
+const dannebrog = (g: CanvasRenderingContext2D, w: number, h: number, arm: number, at = 0.5) => {
+  g.fillStyle = '#b8272d'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#f3f0e8'; g.fillRect(w * at - arm / 2, 0, arm, h); g.fillRect(0, (h - arm) / 2, w, arm);
+};
+const DK_ARMS = {
+  danish: (g: CanvasRenderingContext2D) => {
+    g.fillStyle = '#e3b53c'; g.fillRect(-0.5, -0.5, 1, 1.1);
+    for (const [y, x] of [[-0.24, 0], [0.02, 0], [0.26, 0]]) charge(g, x, y, 0.4, '#2c4f93', WALKING);
+  },
+  norwegian: (g: CanvasRenderingContext2D) => {
+    g.fillStyle = '#b3242c'; g.fillRect(-0.5, -0.5, 1, 1.1);
+    charge(g, 0.03, 0.02, 0.74, '#e6bd55', LION); charge(g, 0, 0, 0.8, '#e9ecef', { lines: [['M-.38.2L-.3-.42', 0.045]], fill: 'M-.32-.46L-.46-.4L-.44-.24L-.32-.3Z' });
+  },
+  jutish: (g: CanvasRenderingContext2D) => {
+    g.fillStyle = '#e3b53c'; g.fillRect(-0.5, -0.5, 1, 1.1);
+    charge(g, 0, -0.2, 0.52, '#2c4f93', WALKING); roses(g, '#b3242c', [[-0.22, 0.08], [0, 0.08], [0.22, 0.08], [-0.11, 0.24], [0.11, 0.24], [0, 0.39]]);
+  },
+  funen: (g: CanvasRenderingContext2D) => { g.fillStyle = '#b3242c'; g.fillRect(-0.5, -0.5, 1, 1.1); charge(g, 0, 0.02, 0.76, '#e6bd55', GRIFFIN); },
+  oldenburg: (g: CanvasRenderingContext2D) => { g.fillStyle = '#e3b53c'; g.fillRect(-0.5, -0.5, 1, 1.1); g.fillStyle = '#b3242c'; g.fillRect(-0.5, -0.24, 1, 0.17); g.fillRect(-0.5, 0.1, 1, 0.17); },
+  royal: (g: CanvasRenderingContext2D) => {
+    g.fillStyle = '#e3b53c'; g.fillRect(-0.5, -0.5, 1, 1.1); g.fillStyle = '#b3242c'; g.fillRect(0, -0.5, 0.5, 0.52); g.fillRect(-0.5, 0.02, 0.5, 0.6);
+    for (const [x, y] of [[-0.21, -0.34], [-0.21, -0.17], [0.21, 0.13], [0.2, 0.29]]) charge(g, x, y, 0.24, '#2c4f93', WALKING);
+    charge(g, 0.2, -0.24, 0.32, '#e6bd55', LION); charge(g, -0.17, 0.2, 0.3, '#e6bd55', LION);
+    g.fillStyle = '#f3f0e8'; g.fillRect(-0.035, -0.5, 0.07, 1.1); g.fillRect(-0.5, -0.015, 1, 0.07);
+    g.fillStyle = '#b3242c'; g.fillRect(-0.11, -0.12, 0.22, 0.27); g.fillStyle = '#e3b53c'; g.fillRect(-0.11, -0.03, 0.22, 0.07);
+  },
+};
+/** The colours of the Danish and Norwegian foot, in the order the regiments are named: the ground in the facing colour, the flames in that of its piping (red where it had none), and the arms. */
+const DANES: [ground: string, flame: string, arms: keyof typeof DK_ARMS][] = [
+  ['#efdf9c', '#b8272d', 'danish'], ['#efdf9c', '#b8272d', 'norwegian'], ['#8fbadb', '#b8272d', 'royal'], ['#8fbadb', '#b8272d', 'royal'], ['#8fbadb', '#f3f0e8', 'royal'],
+  ['#f1ede1', '#b8272d', 'funen'], ['#24211f', '#b8272d', 'jutish'], ['#2f7a45', '#f3f0e8', 'oldenburg'],
+  ['#2b3f74', '#f3f0e8', 'norwegian'], ['#2b3f74', '#f3f0e8', 'norwegian'], ['#2c5a3c', '#f3f0e8', 'norwegian'], ['#2c5a3c', '#f3f0e8', 'norwegian'],
+];
+
+/** Portugal's arms: five blue escutcheons on white, within a red border of golden castles. */
+const quinas = (g: CanvasRenderingContext2D) => () => {
+  g.fillStyle = '#b3242c'; g.fillRect(-0.5, -0.5, 1, 1.1);
+  g.fillStyle = '#e6bd55'; for (const [x, y] of [[-0.27, -0.33], [0, -0.33], [0.27, -0.33], [-0.29, -0.04], [0.29, -0.04], [-0.2, 0.25], [0.2, 0.25]]) g.fillRect(x - 0.055, y - 0.06, 0.11, 0.12);
+  g.fillStyle = '#f4f1e8'; g.fill(new Path2D('M-.2-.22L.2-.22L.2.04Q.18.24 0 .32Q-.18.24-.2.04Z'));
+  g.fillStyle = '#2f56a0'; for (const [x, y] of [[0, -0.13], [-0.12, 0.02], [0, 0.02], [0.12, 0.02], [0, 0.17]]) g.fillRect(x - 0.045, y - 0.055, 0.09, 0.11);
+};
+
+/** Murat's arms as King of Naples: the French eagle over the horse of Naples and the three legs of Sicily. */
+const muratArms = (g: CanvasRenderingContext2D) => () => {
+  g.fillStyle = '#e3b53c'; g.fillRect(-0.5, -0.2, 0.5, 0.8); g.fillStyle = '#efeadd'; g.fillRect(0, -0.2, 0.5, 0.8); g.fillStyle = '#2b4a94'; g.fillRect(-0.5, -0.5, 1, 0.4);
+  charge(g, 0, -0.27, 0.36, '#e6bd55', IMPERIAL);
+  charge(g, -0.17, 0.12, 0.42, '#24211f', HORSE);
+  for (let i = 0; i < 3; i++) { g.save(); g.translate(0.17, 0.12); g.rotate((i * Math.PI * 2) / 3); g.strokeStyle = '#c99a6a'; g.lineCap = 'round'; g.lineWidth = 0.05; g.stroke(new Path2D('M0 0L.04-.15L-.08-.2L-.13-.17')); g.restore(); }
+};
+/** A mermaid holding up the arms, on the side `k`. */
+const mermaid = (g: CanvasRenderingContext2D, x: number, y: number, s: number, k: 1 | -1) => {
+  g.save();
+  g.translate(x, y); g.scale(s * k, s); g.lineCap = 'round';
+  g.strokeStyle = '#4f8f86'; g.lineWidth = 0.13; g.stroke(new Path2D('M0 .06Q.06.3-.1.42Q.12.62.26.42'));
+  g.lineWidth = 0.07; g.stroke(new Path2D('M.26.42L.2.26M.26.42L.42.32'));
+  g.strokeStyle = '#e8c3a0'; g.lineWidth = 0.14; g.stroke(new Path2D('M0 .02L.02-.2')); g.lineWidth = 0.06; g.stroke(new Path2D('M0-.18L-.2-.1M.04-.18L.2-.34'));
+  g.fillStyle = '#e8c3a0'; g.fill(new Path2D('M-.075-.36a.09.09 0 1 0 .18 0a.09.09 0 1 0-.18 0Z'));
+  g.strokeStyle = '#7a4a24'; g.lineWidth = 0.07; g.stroke(new Path2D('M-.03-.44Q.12-.48.12-.3L.14-.14'));
+  g.restore();
+};
+/** A border two squares deep, of white and amaranth in turn. */
+const chequer = (g: CanvasRenderingContext2D, w: number, h: number) => {
+  const nx = 24, ny = 16, cw = w / nx, ch = h / ny;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (Math.min(i, j, nx - 1 - i, ny - 1 - j) < 2) { g.fillStyle = (i + j) % 2 ? '#a0244f' : '#f3f0e8'; g.fillRect(i * cw, j * ch, cw + 0.4, ch + 0.4); }
+};
+
 /** How one army's flags are drawn. */
 interface FlagStyle {
   /** Its pattern of regimental colour, over a ground already filled with the regiment's own colour. */
-  colour: (...a: [...Canvas, field: string, number: number]) => void;
+  colour: (...a: [...Canvas, field: string, number: number, type: UnitType]) => void;
   /** The border and fringe of its colours, where they have one. */
   fringe: string | null;
   /** The plain banner that marks what it holds, and that banner's edge. */
@@ -338,10 +566,90 @@ const STYLES: Record<Nation, FlagStyle> = {
     // The bars and the green crown alone, as on the King's own arms.
     banner: (g, w, h) => rueCrown(g, 0, 0, w, h),
   },
+  // Every province its own colours, after those that survive; the regiment's number says which.
+  swedish: {
+    fringe: null, edge: '#e0b43c',
+    colour: (g, w, h, _field, number, type) => {
+      if (type === 'line_infantry') return PROVINCES[(number - 1) % PROVINCES.length](g, w, h);
+      const framed = (inset: number, width: number, color: string) => { g.strokeStyle = color; g.lineWidth = width; g.strokeRect(inset, inset, w - inset * 2, h - inset * 2); };
+      if (type === 'grenadiers') {
+        // The Life Grenadiers: Östergötland's golden griffin among blue roses, on red damask fringed in gold and red.
+        cloth(g, w, h, '#a32833');
+        palms(g, w / 2, h / 2 + 5, 54, () => { charge(g, 0.02, 0.09, 0.66, SW.gold, GRIFFIN); roses(g, '#5f8ac4', [[-0.24, 0.24], [0.27, -0.12], [-0.2, -0.2], [0.24, 0.3]]); });
+        framed(2.5, 5, SW.gold); g.setLineDash([3, 3]); framed(2.5, 5, '#a32833'); g.setLineDash([]);
+      } else if (type === 'chasseurs') {
+        // Yellow damask with the arms of the province: Småland's lion, or the crowned griffin's head of Skåne.
+        cloth(g, w, h, SW.yellow);
+        if (number % 2) { charge(g, w * 0.4, h / 2 + 2, 56, SW.red, LION); charge(g, w * 0.4, h / 2 + 2, 56, '#5a4632', CROSSBOW); }
+        else charge(g, w * 0.4, h / 2 + 4, 50, SW.red, { lines: [['M.1-.12Q.24.14.2.42', 0.3], ['M.12-.3L.2-.44', 0.06]], fill: 'M-.12-.2a.2.18 0 1 0 .4 0a.2.18 0 1 0-.4 0ZM0-.36L-.36-.12L-.26.04L-.02-.04ZM.02.52L.4.52L.34.2L.06.2Z' });
+        framed(2.5, 5, '#d8d3c2');
+      } else {
+        // The King's own cypher for the hussars.
+        cloth(g, w, h, SW.blue); cypher(g, w * 0.4, h / 2 + 4, 50, 'GG', SW.gold); framed(2.5, 5, SW.gold);
+      }
+    },
+    banner: (g, w, h) => { cloth(g, w, h, '#2f5c9c'); g.fillStyle = '#ecc04a'; g.fillRect(w * 0.32, 0, 17, h); g.fillRect(0, h / 2 - 8.5, w, 17); },
+  },
+  // The King's arms on the colour of the regiment's division, as given out in 1806: white, red and yellow in turn. Grenadiers bear the King's own colour, eight wedges of red and blue changing places at the border, under a golden cross; and the cavalry's standards went by squadron.
+  portuguese: {
+    fringe: null, edge: '#d9b44a',
+    colour: (g, w, h, _field, number, type) => {
+      const kings = type === 'grenadiers', white = '#f1ede1', red = '#b3242c', yellow = '#e3bd4a', blue = '#2c4c94';
+      const ground = type === 'line_infantry' ? [yellow, white, red][number % 3] : [white, red, yellow, blue][(number - 1) % 4];
+      cloth(g, w, h, ground);
+      if (kings) {
+        const wedges = (first: string, second: string) => [[0, 0], [w / 2, 0], [w, 0], [w, h / 2], [w, h], [w / 2, h], [0, h], [0, h / 2]].forEach(([x, y], i, all) => {
+          const [nx, ny] = all[(i + 1) % 8];
+          g.fillStyle = i % 2 ? second : first; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(x, y); g.lineTo(nx, ny); g.closePath(); g.fill();
+        });
+        wedges('#263a78', red);
+        g.save(); g.beginPath(); g.rect(13, 12, w - 26, h - 24); g.clip(); wedges(red, '#263a78'); g.restore();
+        g.strokeStyle = '#e3b53c'; g.lineWidth = 9; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
+        g.fillStyle = '#f4f1e8'; g.beginPath(); g.ellipse(w / 2, h / 2, 27, 26, 0, 0, Math.PI * 2); g.fill();
+        for (const x of [0, w - 21]) for (const y of [0, h - 18]) g.fillRect(x, y, 21, 18);
+      }
+      const ink = kings ? '#263a78' : ground === red || ground === blue ? '#e6bd55' : '#8c2a30';
+      for (const [x, y] of kings ? [[10.5, 9.5], [w - 10.5, 9.5], [10.5, h - 8.5], [w - 10.5, h - 8.5]] : [[16, 15], [w - 16, 15], [16, h - 14], [w - 16, h - 14]]) cypher(g, x, y, kings ? 13 : 18, 'JPR', ink);
+      shield(g, w / 2, h / 2 + (kings ? 5 : 2), kings ? 30 : 38, quinas(g));
+      if (!kings) {
+        // A blue scroll for the regiment's name.
+        g.strokeStyle = ground === blue ? '#1d2c57' : '#2f56a0'; g.lineWidth = 7; g.stroke(new Path2D(`M${w / 2 - 34} ${h - 21}Q${w / 2} ${h - 5} ${w / 2 + 34} ${h - 21}`));
+        g.strokeStyle = '#e6bd55'; g.lineWidth = 1.6; g.setLineDash([2.4, 1.6]); g.stroke(new Path2D(`M${w / 2 - 29} ${h - 19}Q${w / 2} ${h - 5.5} ${w / 2 + 29} ${h - 19}`)); g.setLineDash([]);
+      }
+    },
+    // The King's white flag with his arms, as flown before 1816.
+    banner: (g, w, h) => { cloth(g, w, h, '#f4f1e8'); shield(g, w / 2, h / 2 + 6, 44, quinas(g)); },
+  },
+  // The pattern of Christian VII: the regiment's facing colour with flames in that of its piping, a small Danish flag in the corner, the King's cypher in the rest, and the arms of its province. The Foot Guard bears the Danish flag itself.
+  danish: {
+    fringe: null, edge: '#f3f0e8',
+    colour: (g, w, h, _field, number, type) => {
+      const wreathed = (x: number, y: number) => { g.strokeStyle = '#4b8a4e'; g.lineWidth = 2.6; g.beginPath(); g.arc(x, y + 1, 9, -Math.PI * 0.32, Math.PI * 1.32); g.stroke(); cypher(g, x, y, 15, 'C7', '#e0b43c'); };
+      if (type === 'grenadiers') { dannebrog(g, w, h, 17); for (const x of [25, w - 25]) for (const y of [18, h - 17]) wreathed(x, y); return; }
+      // Light dragoons and hussars had the same pattern: light blue, green and carmine.
+      const [ground, flame, arms] = type === 'line_infantry' ? DANES[(number - 1) % DANES.length] : type === 'hussars' ? ['#a32038', '#f3f0e8', 'royal'] as const : number % 2 ? ['#8fbadb', '#efdf9c', 'funen'] as const : ['#2c6b43', '#e0b43c', 'jutish'] as const;
+      cloth(g, w, h, ground); rays(g, w, h, flame, type === 'line_infantry' ? 0.4 : 0.34, 17);
+      g.save(); g.beginPath(); g.rect(0, 0, 30, 25); g.clip(); dannebrog(g, 30, 25, 6); g.restore();
+      for (const [x, y] of [[w - 18, 17], [18, h - 16], [w - 18, h - 16]]) wreathed(x, y);
+      shield(g, w / 2, h / 2 + 6, 37, () => DK_ARMS[arms](g));
+    },
+    banner: (g, w, h) => dannebrog(g, w, h, 15, 0.4),
+  },
+  // Murat's flag of 1811: azure bordered with white and amaranth squares, and the royal arms held up by mermaids. The 6th kept an amaranth ground from the year before.
+  neapolitan: {
+    fringe: null, edge: '#d9b44a',
+    colour: (g, w, h, _field, number, type) => {
+      cloth(g, w, h, number === 6 && type === 'line_infantry' ? '#a0244f' : '#5f97cb'); chequer(g, w, h);
+      mermaid(g, w / 2 - 24, h / 2 + 7, 40, -1); mermaid(g, w / 2 + 24, h / 2 + 7, 40, 1);
+      g.strokeStyle = '#b3242c'; g.lineWidth = 2.2; g.beginPath(); g.ellipse(w / 2, h / 2 + 8, 19, 22, 0, 0.25, Math.PI - 0.25); g.stroke();
+      shield(g, w / 2, h / 2 + 6, 38, muratArms(g));
+    },
+    banner: (g, w, h) => { cloth(g, w, h, '#5f97cb'); chequer(g, w, h); shield(g, w / 2, h / 2 + 5, 42, muratArms(g)); },
+  },
 };
 
-/** Regimental colours drawn on a canvas in their army's pattern, using the regiment's own `standardColor` from the game state. */
-export const makeFlagTexture = (nation: Nation, field: string, number: number, guidon = false) => {
+/** Regimental colours drawn on a canvas in their army's pattern, using the regiment's own `standardColor` from the game state, or its number and type where the army gave each regiment its own. */
+export const makeFlagTexture = (nation: Nation, field: string, number: number, guidon = false, type: UnitType = 'line_infantry') => {
   const w = 128, h = 88;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -349,7 +657,7 @@ export const makeFlagTexture = (nation: Nation, field: string, number: number, g
   const { colour, fringe } = STYLES[nation];
   g.fillStyle = field;
   g.fillRect(0, 0, w, h);
-  colour(g, w, h, field, number);
+  colour(g, w, h, field, number, type);
   if (fringe) {
     g.strokeStyle = fringe;
     g.lineWidth = 5;

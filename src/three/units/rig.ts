@@ -4,7 +4,7 @@ import { Nation } from '../../game/types';
 import { clamp } from '../core/constants';
 import { Batch, BatchSet } from './batches';
 import {
-  FootKind, FootWeapon, MAN, buildFootBody, buildFootForearm, buildFootHead, buildFootShin, buildFootThigh, buildFootUpperArm, buildFootWeapon,
+  FootKind, FootWeapon, MAN, buildFootBody, buildFootForearm, buildFootHead, buildFootShin, buildFootThigh, buildFootUpperArm, buildFootWeapon, hasArmband,
 } from '../models/soldierModels';
 import {
   HORSE, RIDER, RiderBody, RiderWeapon, buildHorseHead, buildHorseLowerLeg, buildHorseTail, buildHorseTrunk, buildHorseUpperLeg,
@@ -191,7 +191,11 @@ export const MOUNTED = {
 // ---------------------------------------------------------------------------
 // Models for each kind of figure, looked up once per level of detail
 
-export interface HumanKit { body: Batch; head: Batch; upper: Batch; fore: Batch; weapon: Batch | null }
+export interface HumanKit {
+  body: Batch; head: Batch; upper: Batch; fore: Batch; weapon: Batch | null;
+  /** The left sleeve, where it differs from the right. */
+  upperLeft?: Batch;
+}
 export interface FootKit extends HumanKit { thigh: Batch; shin: Batch }
 export interface RiderKit extends HumanKit {
   trunk: Batch; neck: Batch; tail: Batch;
@@ -205,6 +209,7 @@ export const footKit = (B: BatchSet, kind: FootKind, weapon: FootWeapon | null, 
     body: B.get(`f-body:${k}`, () => buildFootBody(kind, n, lod), many),
     head: B.get(`f-head:${k}`, () => buildFootHead(kind, n, lod), many),
     upper: B.get(`f-upper:${k}`, () => buildFootUpperArm(kind, n, lod), many * 2),
+    upperLeft: hasArmband(kind, n) ? B.get(`f-upper-left:${k}`, () => buildFootUpperArm(kind, n, lod, true), many) : undefined,
     fore: B.get(`f-fore:${k}`, () => buildFootForearm(kind, n, lod), many * 2),
     thigh: B.get(`f-thigh:${k}`, () => buildFootThigh(kind, n, lod), many * 2),
     shin: B.get(`f-shin:${k}`, () => buildFootShin(kind, n, lod), many * 2),
@@ -251,7 +256,7 @@ const limbMatrix = (from: THREE.Vector3, to: THREE.Vector3, hinge: THREE.Vector3
 };
 
 /** Solves shoulder → elbow → hand and pushes the two arm segments. */
-const pushArm = (root: THREE.Matrix4, shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3, kit: HumanKit, sink: Sink) => {
+const pushArm = (root: THREE.Matrix4, shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3, upper: Batch, fore: Batch, sink: Sink) => {
   const U = MAN.upper, F = MAN.fore;
   _n.subVectors(hand, shoulder);
   let d = _n.length();
@@ -266,8 +271,8 @@ const pushArm = (root: THREE.Matrix4, shoulder: THREE.Vector3, hand: THREE.Vecto
   _E.copy(shoulder).addScaledVector(_n, a).addScaledVector(_p, h);
   // The elbow hinges across the plane of the arm; the back of the bend faces the elbow's direction.
   const hinge = _bx.crossVectors(_n, _p).negate();
-  sink(kit.upper, _c.multiplyMatrices(root, limbMatrix(shoulder, _E, hinge, _a)));
-  sink(kit.fore, _c.multiplyMatrices(root, limbMatrix(_E, _H, hinge, _a)));
+  sink(upper, _c.multiplyMatrices(root, limbMatrix(shoulder, _E, hinge, _a)));
+  sink(fore, _c.multiplyMatrices(root, limbMatrix(_E, _H, hinge, _a)));
 };
 
 /** Where a hand is, in the space the pose lives in. */
@@ -285,9 +290,9 @@ const pushUpperBody = (space: THREE.Matrix4, p: Pose, hip: number, shoulder: THR
   _a.makeRotationFromEuler(_e.set(p.head.y, p.head.x, p.head.z, 'YXZ')).setPosition(neck);
   sink(kit.head, _c.multiplyMatrices(_b, _a));
   const l = _S.copy(shoulder).applyMatrix4(_torso);
-  pushArm(space, l, weaponPoint(p, p.l, new THREE.Vector3()), p.l.elbow, kit, sink);
+  pushArm(space, l, weaponPoint(p, p.l, new THREE.Vector3()), p.l.elbow, kit.upperLeft ?? kit.upper, kit.fore, sink);
   const r = _S.set(-shoulder.x, shoulder.y, shoulder.z).applyMatrix4(_torso);
-  pushArm(space, r, weaponPoint(p, p.r, new THREE.Vector3()), p.r.elbow, kit, sink);
+  pushArm(space, r, weaponPoint(p, p.r, new THREE.Vector3()), p.r.elbow, kit.upper, kit.fore, sink);
   if (weapon && kit.weapon) sink(kit.weapon, _c.multiplyMatrices(space, _a.compose(p.w, p.q, _one)));
 };
 
