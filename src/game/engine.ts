@@ -106,6 +106,7 @@ export const NATIONS: Record<Nation, { name: string; adjective: string; people: 
   polish: { name: 'the Duchy of Warsaw', adjective: 'Polish', people: 'Poles' },
   spanish: { name: 'Spain', adjective: 'Spanish', people: 'Spaniards' },
   bavarian: { name: 'Bavaria', adjective: 'Bavarian', people: 'Bavarians' },
+  saxon: { name: 'Saxony', adjective: 'Saxon', people: 'Saxons' },
 };
 
 export const NATION_LIST = Object.keys(NATIONS) as Nation[];
@@ -158,6 +159,10 @@ export const COMMANDERS: Record<Nation, string[]> = {
   bavarian: [
     'General Wrede', 'General Deroy', 'Crown Prince Ludwig', 'General Raglovich',
     'General Siebein', 'General Pappenheim', 'Colonel Seyssel', 'Prince Karl',
+  ],
+  saxon: [
+    'General Thielmann', 'General Le Coq', 'General Zeschau', 'General Funck',
+    'General Gablenz', 'General Langenau', 'Colonel Leyßer', 'Major Cerrini',
   ],
 };
 
@@ -318,6 +323,7 @@ export const doctrineMen = (doctrine: ArmyDoctrine, nation: Nation) =>
 export const DEFAULT_COMMANDERS: Record<Nation, string> = {
   british: 'General Wellington', french: 'Emperor Napoléon', prussian: 'Marshal Blücher', russian: 'Marshal Kutuzov',
   austrian: 'Archduke Charles', polish: 'Prince Poniatowski', spanish: 'General Castaños', bavarian: 'General Wrede',
+  saxon: 'General Thielmann',
 };
 
 /** A commander's name as typed: single spaces, at most 40 characters. */
@@ -408,6 +414,18 @@ const REGIMENT_NAMES: Record<Nation, Partial<Record<UnitType, string[]>>> = {
     cannon: ["Linienbatterie", "Leichte Batterie"],
     hussars: ["Husaren"],
     chasseurs: ["Chevaulegers Kronprinz", "Chevaulegers König", "Chevaulegers Leiningen", "Chevaulegers Bubenhofen"],
+  },
+  // Saxon regiments had no numbers, only the names of their colonels-in-chief: here they stand in their order of rank.
+  saxon: {
+    line_infantry: [
+      "Infanterie König", "Infanterie von Cerrini", "Infanterie Prinz Anton", "Infanterie Prinz Clemens", "Infanterie Prinz Maximilian", "Infanterie von Burgsdorff",
+      "Infanterie Prinz Friedrich August", "Infanterie von Low", "Infanterie von Oebschelwitz", "Infanterie von Dyherrn", "Infanterie von Niesemeuschel", "Infanterie von Rechten",
+    ],
+    grenadiers: ["Leib-Grenadier-Garde"],
+    light_infantry: ["Schützen"],
+    cannon: ["Fußartillerie"],
+    hussars: ["Sächsische Husaren"],
+    chasseurs: ["Chevaulegers Prinz Clemens", "Chevaulegers Prinz Albrecht", "Chevaulegers Prinz Johann", "Chevaulegers von Polenz"],
   },
 };
 

@@ -60,8 +60,8 @@ const flaredCross = (g: CanvasRenderingContext2D, w: number, h: number, inner: n
   g.beginPath(); g.moveTo(cx, cy - inner); g.lineTo(0, cy - o - 4); g.lineTo(0, cy + o + 4); g.lineTo(cx, cy + inner); g.lineTo(w, cy + o + 4); g.lineTo(w, cy - o - 4); g.closePath(); g.fill();
 };
 
-/** A crowned shield about (x, y), `s` tall, its field left to `paint` (in units of its own height). */
-const shield = (g: CanvasRenderingContext2D, x: number, y: number, s: number, paint: () => void) => {
+/** A shield about (x, y), `s` tall and crowned unless told otherwise, its field left to `paint` (in units of its own height), which must leave the current path alone. */
+const shield = (g: CanvasRenderingContext2D, x: number, y: number, s: number, paint: () => void, crowned = true) => {
   g.save();
   g.translate(x, y); g.scale(s, s);
   g.save();
@@ -69,8 +69,10 @@ const shield = (g: CanvasRenderingContext2D, x: number, y: number, s: number, pa
   g.save(); g.clip(); paint(); g.restore();
   g.strokeStyle = '#d9b44a'; g.lineWidth = 0.09; g.stroke();
   g.restore();
-  g.fillStyle = '#d9b44a';
-  g.beginPath(); g.moveTo(-0.3, -0.5); g.lineTo(-0.38, -0.82); g.lineTo(-0.16, -0.66); g.lineTo(0, -0.95); g.lineTo(0.16, -0.66); g.lineTo(0.38, -0.82); g.lineTo(0.3, -0.5); g.closePath(); g.fill();
+  if (crowned) {
+    g.fillStyle = '#d9b44a';
+    g.beginPath(); g.moveTo(-0.3, -0.5); g.lineTo(-0.38, -0.82); g.lineTo(-0.16, -0.66); g.lineTo(0, -0.95); g.lineTo(0.16, -0.66); g.lineTo(0.38, -0.82); g.lineTo(0.3, -0.5); g.closePath(); g.fill();
+  }
   g.restore();
 };
 
@@ -120,6 +122,40 @@ const lozenges = (g: CanvasRenderingContext2D, w: number, h: number, a: number, 
     const x = i * 2 * a + j * 2 * lean, y = j * 2 * c;
     g.beginPath(); g.moveTo(x - lean, y - c); g.lineTo(x + a, y); g.lineTo(x + lean, y + c); g.lineTo(x - a, y); g.closePath(); g.fill();
   }
+};
+
+/** Saxony's arms over a field at (x, y): ten bars of black and gold, and slanting across them the green crown of rue, its leaves along the upper edge. */
+const rueCrown = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
+  for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#e3b53c' : '#1f1d1c'; g.fillRect(x, y + (i * h) / 10, w, h / 9.5); }
+  const at = (t: number): [number, number] => [x + w * (t + 0.09 * Math.sin(t * Math.PI)), y + h * (t - 0.09 * Math.sin(t * Math.PI))];
+  g.strokeStyle = g.fillStyle = '#3f8f4c'; g.lineWidth = h * 0.12;
+  const band = new Path2D(), leaves = new Path2D();
+  for (let i = 0; i <= 12; i++) band.lineTo(...at(-0.08 + i * 0.097));
+  for (let i = 0; i < 6; i++) {
+    const [cx, cy] = at(0.04 + i * 0.18), r = h * 0.052;
+    for (const [dx, dy] of [[1.5, -1.5], [2.9, -1.9], [1.9, -2.9]]) { leaves.moveTo(cx + (dx + 1) * r, cy + dy * r); leaves.arc(cx + dx * r, cy + dy * r, r, 0, Math.PI * 2); }
+  }
+  g.stroke(band); g.fill(leaves);
+};
+
+/** A king's mantle hung about (x, y), `s` tall: crimson without and ermine within, caught up at both corners and falling from a crown. */
+const mantle = (g: CanvasRenderingContext2D, x: number, y: number, s: number) => {
+  g.save();
+  g.translate(x, y); g.scale(s, s);
+  const drape = (kx: number, ky: number) => {
+    const P = (px: number, py: number): [number, number] => [px * kx, py * ky];
+    g.beginPath(); g.moveTo(...P(0, -0.48));
+    g.quadraticCurveTo(...P(0.22, -0.5), ...P(0.5, -0.32)); g.quadraticCurveTo(...P(0.34, 0.02), ...P(0.56, 0.44)); g.quadraticCurveTo(...P(0.28, 0.54), ...P(0, 0.46));
+    g.quadraticCurveTo(...P(-0.28, 0.54), ...P(-0.56, 0.44)); g.quadraticCurveTo(...P(-0.34, 0.02), ...P(-0.5, -0.32)); g.quadraticCurveTo(...P(-0.22, -0.5), ...P(0, -0.48));
+    g.closePath();
+  };
+  g.fillStyle = '#a92438'; g.strokeStyle = '#d9b44a'; g.lineWidth = 0.035; drape(1, 1); g.fill(); g.stroke();
+  g.fillStyle = '#f7f4ec'; drape(0.74, 0.84); g.fill();
+  g.fillStyle = '#26241f';
+  for (const [px, py] of [[0.31, -0.2], [0.27, 0.04], [0.31, 0.26], [0.13, 0.37]]) for (const d of [-1, 1]) { g.beginPath(); g.ellipse(px * d, py, 0.014, 0.028, 0, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#d9b44a';
+  g.beginPath(); g.moveTo(-0.17, -0.42); g.lineTo(-0.22, -0.63); g.lineTo(-0.09, -0.54); g.lineTo(0, -0.71); g.lineTo(0.09, -0.54); g.lineTo(0.22, -0.63); g.lineTo(0.17, -0.42); g.closePath(); g.fill();
+  g.restore();
 };
 
 type Canvas = [g: CanvasRenderingContext2D, w: number, h: number];
@@ -285,6 +321,22 @@ const STYLES: Record<Nation, FlagStyle> = {
       shield(g, w / 2, h / 2 + 3, 25, () => { g.fillStyle = field; g.fillRect(-0.5, -0.5, 1, 1.1); });
     },
     banner: (g, w, h) => lozenges(g, w, h, 10.7, 14),
+  },
+  // White silk framed in the regiment's own colour, with the King's arms on his mantle: the pattern given out in 1802.
+  saxon: {
+    fringe: null, edge: '#d9b44a',
+    colour: (g, w, h, field) => {
+      g.fillStyle = '#f4f1e7'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = field; g.lineWidth = 7; g.strokeRect(6, 6, w - 12, h - 12);
+      g.fillStyle = '#f4f1e7';
+      const dot = (x: number, y: number) => { g.beginPath(); g.ellipse(x, y, 2.6, 1.5, 0, 0, Math.PI * 2); g.fill(); };
+      for (let i = 0; i < 15; i++) for (const y of [6, h - 6]) dot(8 + i * 8, y);
+      for (let i = 0; i < 9; i++) for (const x of [6, w - 6]) dot(x, 12 + i * 8);
+      mantle(g, w / 2, h / 2 + 5.5, 58);
+      shield(g, w / 2, h / 2 + 6, 35, () => rueCrown(g, -0.42, -0.46, 0.84, 0.97), false);
+    },
+    // The bars and the green crown alone, as on the King's own arms.
+    banner: (g, w, h) => rueCrown(g, 0, 0, w, h),
   },
 };
 

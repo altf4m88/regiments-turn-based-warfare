@@ -13,6 +13,7 @@ const COAT: Record<Nation, { coat: string; facing: string; field: string; cockad
   polish: { coat: '#24315f', facing: '#ad2446', field: '#2a1230', cockade: ['#fff', '#cbd5e1'] },
   spanish: { coat: '#2f4f96', facing: '#b5322b', field: '#33290f', cockade: ['#c0272d', '#e0504a'] },
   bavarian: { coat: '#5f83b8', facing: '#b3302a', field: '#12283a', cockade: ['#3f7dbd', '#fff'] },
+  saxon: { coat: '#e6e2d8', facing: '#2c4a88', field: '#12332f', cockade: ['#fff', '#cbd5e1'] },
 };
 
 /**

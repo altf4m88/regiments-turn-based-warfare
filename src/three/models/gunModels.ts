@@ -3,7 +3,7 @@ import { GeoBuilder, Lod, Paint, V3 } from '../core/GeoBuilder';
 import type { Surface } from '../materials/surfaces';
 import { Nation } from '../../game/types';
 import { BRASS, IRON } from './palette';
-import { CARRIAGE } from './uniforms';
+import { CARRIAGE, CARRIAGE_FITTINGS } from './uniforms';
 
 /*
  * Guns: a turned bronze barrel on its painted carriage, with the wheels as separate
@@ -33,10 +33,14 @@ const MAKE: Record<Nation, { girth: number; trail: 'block' | 'bracket'; chest: '
   polish: { girth: 1.04, trail: 'bracket', chest: 'trail' },
   spanish: { girth: 1.04, trail: 'bracket', chest: 'trail' },
   bavarian: { girth: 1, trail: 'bracket', chest: null },
+  saxon: { girth: 1, trail: 'bracket', chest: null },
 };
 
 const BRONZE = '#b08a45';
 const BRONZE_DARK = '#8f6d34';
+
+/** What binds a carriage together: black iron, or the yellow metal that one army used. */
+const fittings = (n: Nation, iron: string): [Surface, string] => (CARRIAGE_FITTINGS[n] ? ['brass', CARRIAGE_FITTINGS[n]!] : ['iron', iron]);
 
 /** Half-profile of a 6- or 8-pounder from muzzle face to cascable: [radius, distance from the trunnions]. */
 const barrel = (n: Nation, piece: GunPiece): [number, number, Paint?, Surface?][] => {
@@ -60,7 +64,7 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
   const b = new GeoBuilder(lod), { y: height, tilt, bore, muzzle } = GUNS[piece];
   const mouth = piece === 'field' ? 0.2915 : muzzle.z, thick = piece === 'field' ? 0 : piece === 'heavy' ? 0.004 : 0.0125;
   const c = CARRIAGE[n], { trail, chest } = MAKE[n];
-  const strap = '#3f4146';
+  const [metal, strap] = fittings(n, '#3f4146');
   const barrelAt = b.mark();
   const prof = barrel(n, piece).filter((_, i) => lod === 0 || lod === 1 && i % 2 === 0 || i % 4 === 0 || i === 0).reverse();
   b.surf('bronze', 'z').lathe(prof, 20, BRONZE, { caps: 'start' });
@@ -115,6 +119,7 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
   b.rod([0, 0.128, -0.082], [0, 0.216, -0.084], 0.0062, '#8a8d93', b.seg(8));
   if (lod < 2) {
     for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI; b.limb([Math.cos(a) * 0.02, 0.198, -0.083 + Math.sin(a) * 0.02], [-Math.cos(a) * 0.02, 0.198, -0.083 - Math.sin(a) * 0.02], 0.0038, 0.0038, '#8a8d93'); }
+    b.surf(metal);
     for (const s of [-1, 1]) {
       b.box(0.0215, 0.006, 0.046, strap, { p: [s * 0.0368, 0.2475, 0.012] }); // cap squares
       b.box(0.0225, 0.07, 0.0075, strap, { p: [s * 0.0365, 0.208, 0.045] }).box(0.0225, 0.07, 0.0075, strap, { p: [s * 0.0368, 0.2, -0.028] });
@@ -124,9 +129,9 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
     }
     b.add(new THREE.TorusGeometry(0.017, 0.0036, 5, 12), strap, { p: [0, 0.018, -0.485], r: [Math.PI / 2, 0, 0] }); // towing eye
     // Sponge bucket slung under the axle, drag chain, spare rammer along the trail.
-    b.surf('iron').rod([0.052, 0.135, 0.036], [0.052, 0.112, 0.036], 0.0016, strap, 4);
+    b.surf(metal).rod([0.052, 0.135, 0.036], [0.052, 0.112, 0.036], 0.0016, strap, 4);
     b.surf('wood').lathe([[0.0165, 0.066], [0.0195, 0.112]], 12, '#6f4c2a', { p: [0.052, 0, 0.036], caps: true });
-    b.surf('iron').lathe([[0.0182, 0.078], [0.0185, 0.083]], 12, strap, { p: [0.052, 0, 0.036], caps: false }).lathe([[0.02, 0.102], [0.0202, 0.107]], 12, strap, { p: [0.052, 0, 0.036], caps: false });
+    b.surf(metal).lathe([[0.0182, 0.078], [0.0185, 0.083]], 12, strap, { p: [0.052, 0, 0.036], caps: false }).lathe([[0.02, 0.102], [0.0202, 0.107]], 12, strap, { p: [0.052, 0, 0.036], caps: false });
     b.surf('wood', 'z').rod([-0.053, 0.162, 0.02], [-0.056, 0.055, -0.39], 0.0048, '#94683a', 6);
   }
   b.stain('#7f6a48', (_x, y) => Math.max(0, 0.075 - y) * 5);
@@ -179,7 +184,7 @@ export const buildRocketKit = (n: Nation, lod: Lod = 0) => {
 
 /** A dished, fourteen-spoke field-gun wheel with an iron tyre; authored for the left (+X) side. */
 export const buildWheel = (n: Nation, lod: Lod = 0) => {
-  const c = CARRIAGE[n];
+  const c = CARRIAGE[n], [metal, band] = fittings(n, '#4a4c52');
   const b = new GeoBuilder(lod);
   const seg = lod === 0 ? 28 : lod === 1 ? 18 : 12;
   const rim = (r0: number, r1: number, w: number, color: string) => {
@@ -203,7 +208,9 @@ export const buildWheel = (n: Nation, lod: Lod = 0) => {
   // Hub with iron bands and a linch pin.
   const hub = b.mark();
   b.lathe([[0.0205, -0.026], [0.0265, -0.01], [0.0275, 0.008], [0.0225, 0.026], [0.0165, 0.036]], 14, c, { caps: true });
-  if (lod < 2) b.surf('iron').lathe([[0.0225, -0.024], [0.0238, -0.018]], 14, '#4a4c52', { caps: false }).lathe([[0.0188, 0.032], [0.0205, 0.0265]].reverse() as [number, number][], 14, '#4a4c52', { caps: false });
+  if (lod < 2) b.surf(metal).lathe([[0.0225, -0.024], [0.0238, -0.018]], 14, band, { caps: false }).lathe([[0.0188, 0.032], [0.0205, 0.0265]].reverse() as [number, number][], 14, band, { caps: false });
+  // Yellow metal was meant to be seen: a broad ring and a cap on the nave.
+  if (lod < 2 && metal === 'brass') b.lathe([[0.0268, 0.0125], [0.0241, 0.0235]], 14, band, { caps: false }).lathe([[0.0182, 0.034], [0.0172, 0.0375], [0.0005, 0.0385]], 14, band, { caps: false });
   b.place(hub, { r: [0, 0, -Math.PI / 2] });
   if (lod === 0) {
     b.surf('iron');
@@ -216,7 +223,7 @@ export const buildWheel = (n: Nation, lod: Lod = 0) => {
 /** What a crew sets down beside its gun when it comes into action: shot, chest and water. */
 export const buildBatteryKit = (n: Nation, lod: Lod = 0) => {
   const b = new GeoBuilder(lod);
-  const c = CARRIAGE[n];
+  const c = CARRIAGE[n], [metal, band] = fittings(n, '#4a4c52');
   const r = 0.0165;
   b.surf('iron');
   const ball = (x: number, y: number, z: number) => b.ball(r, '#3b3c41', { p: [0.31 + x, y, -0.13 + z] }, lod === 0 ? 2 : 1);
@@ -227,7 +234,7 @@ export const buildBatteryKit = (n: Nation, lod: Lod = 0) => {
   b.surf('paint', 'x').box(0.13, 0.062, 0.078, c, { p: [-0.29, 0.036, -0.42], r: [0, 0.3, 0] });
   b.box(0.134, 0.008, 0.08, c, { p: [-0.3, 0.094, -0.462], r: [-1.05, 0.3, 0] });
   if (lod < 2) {
-    b.surf('iron').box(0.1345, 0.01, 0.0805, '#4a4c52', { p: [-0.29, 0.05, -0.42], r: [0, 0.3, 0] });
+    b.surf(metal).box(0.1345, 0.01, 0.0805, band, { p: [-0.29, 0.05, -0.42], r: [0, 0.3, 0] });
     b.surf('linen');
     for (let i = 0; i < 5; i++) b.ball(1, '#d8cfb8', { p: [-0.29 + (i - 2) * 0.022, 0.068, -0.418 + (i - 2) * -0.0065], s: [0.0095, 0.011, 0.0165] }, 1);
     // Water bucket.

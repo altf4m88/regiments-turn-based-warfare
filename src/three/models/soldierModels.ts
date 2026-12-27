@@ -150,6 +150,17 @@ const coatRoll = (b: GeoBuilder, skin: Skin, color: string) => {
   }
 };
 
+/** The two lapels of a coat worn open: they meet on the breast and part over the waistcoat. */
+const openLapels = (b: GeoBuilder, skin: Skin, color: string, waistcoat: string) => {
+  b.surf('wool').patch(skin, -0.075, 0.075, 0.243, 0.332, 0.0011, 6, 4, waistcoat);
+  const inner = (v: number) => 0.066 * Math.max(0, 1 - v / 0.7), outer = (v: number) => 0.106 + 0.009 * v;
+  for (const s of [-1, 1]) {
+    b.surf('wool').patch(skin, 0, s, 0.25, 0.348, 0.0026, 4, 7, color, (u, v) => [inner(v) + (outer(v) - inner(v)) * u, v], s < 0);
+    buttons(b, skin, s * 0.086, 0.26, 0.336, 6);
+  }
+  buttons(b, skin, 0, 0.249, 0.296, 4);
+};
+
 const lapels = (b: GeoBuilder, skin: Skin, color: string, piping: string, lace?: string) => {
   // A plastron wide at the chest, narrowing to the waist.
   const shape = (u: number, v: number): [number, number] => [0.5 + (u - 0.5) * (0.62 + 0.38 * v), v];
@@ -307,6 +318,7 @@ const colourBelt = (b: GeoBuilder, skin: Skin, { cloth, lace }: { cloth: string;
   if (b.lod < 2) for (const d of [-0.0108, 0.0108]) b.surf('linen').strap(skin, path(d), 0.0046, 0.0056, lace, 22);
 };
 
+const isDrummer = (kind: FootKind) => kind === 'drummer' || kind === 'grenadierDrummer';
 const isOfficer = (kind: FootKind) => kind === 'officer' || kind === 'lightOfficer' || kind === 'grenadierOfficer' || kind === 'marineOfficer' || kind === 'landwehrOfficer';
 
 /** Trims a regiment's coat: collar, facings, lace, tails and belts. */
@@ -318,7 +330,8 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
   else coatTails(b, u.coat, u.turnbacks);
   collar(b, u.collar ?? u.facing, 0, u.piping);
   if (u.litzen) collarBars(b, u.litzen);
-  if (u.lapels) lapels(b, skin, u.lapels, u.lapelEdge ?? (u.lapels === u.coat ? WHITE : u.facing), u.lapelLace);
+  if (u.lapels && u.waistcoat) openLapels(b, skin, u.lapels, u.waistcoat);
+  else if (u.lapels) lapels(b, skin, u.lapels, u.lapelEdge ?? (u.lapels === u.coat ? WHITE : u.facing), u.lapelLace);
   if (u.lace) {
     if (u.threeRows) {
       b.surf('steel');
@@ -326,7 +339,7 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
         const s = skin(x * (0.7 + i * 0.07), 0.256 + i * 0.0135);
         b.ball(0.0026, STEEL, { p: [s.p.x + s.n.x * 0.002, s.p.y, s.p.z + s.n.z * 0.002] }, 0);
       }
-    } else if (kind === 'drummer') chestLace(b, skin, u.lace, 0.25, 0.346, 0.11);
+    } else if (isDrummer(kind)) chestLace(b, skin, u.lace, 0.25, 0.346, 0.11);
     else chestLace(b, skin, u.lace);
   } else if (u.buttons) closedCoat(b, skin, u.coat, u.buttons, 0, u.singleBreasted);
   if (u.waist) waistSash(b, skin, { color: u.waist, stripe: null });
@@ -386,7 +399,8 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
       }
       scabbard(b);
       break;
-    case 'drummer': {
+    case 'drummer':
+    case 'grenadierDrummer': {
       crossbelt(b, skin, -1, u.belts);
       // A side drum slung at the left thigh: brass or painted shell, hoops and cords.
       const at = b.mark();
@@ -436,8 +450,8 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
 };
 
 /** A head on its neck, dressed with hair, whiskers and the regiment's headgear. Origin at the base of the neck. */
-export const headRings = (): Ring[] => [
-  { c: [0, -0.008, -0.001], a: 0.0165, b: 0.0165, color: '#1f1c1a', surf: 'wool' },
+export const headRings = (stock = '#1f1c1a'): Ring[] => [
+  { c: [0, -0.008, -0.001], a: 0.0165, b: 0.0165, color: stock, surf: 'wool' },
   { c: [0, 0.007, 0.0], a: 0.0165, b: 0.017, color: SKIN, surf: 'skin' },
   { c: [0, 0.0115, 0.004], a: 0.0175, b: 0.0205, fine: true },
   { c: [0, 0.018, 0.0055], a: 0.0215, b: 0.026 },
@@ -450,12 +464,14 @@ export const headRings = (): Ring[] => [
 ];
 
 /** A plain face with hair behind it: the men are seen from afar, so features would only be noise. */
-export const drawHead = (b: GeoBuilder) => {
-  const rings = headRings();
+export const drawHead = (b: GeoBuilder, { stock, powdered }: Pick<FootUniform, 'stock' | 'powdered'> = {}) => {
+  const rings = headRings(stock);
   b.loft(rings, 14, SKIN, { caps: 'end' });
   const skin = b.skin(rings, 14);
   // Hair at the back and sides, coming down in front of the ears.
-  b.surf('hair').patch(skin, 0.2, 0.8, 0.021, 0.068, 0.0026, 14, 4, '#ffffff', (u, v) => [u, Math.max(v, 0.42 * Math.pow(1 - Math.sin(u * Math.PI), 1.5) * (1 - v))]);
+  b.surf(powdered ? 'mane' : 'hair').patch(skin, 0.2, 0.8, 0.021, 0.068, powdered ? 0.0042 : 0.0026, 14, 4, powdered ? '#dcd8cf' : '#ffffff', (u, v) => [u, Math.max(v, 0.42 * Math.pow(1 - Math.sin(u * Math.PI), 1.5) * (1 - v))]);
+  // A queue bound in black ribbon, hanging over the collar.
+  if (powdered && b.lod < 2) b.rod([0, 0.027, -0.031], [0, 0.009, -0.0365], 0.0048, '#dcd8cf', 6, 0.0042).surf('leather').rod([0, 0.0145, -0.035], [0, -0.022, -0.0385], 0.0046, BLACK, 6, 0.0032);
   return skin;
 };
 
@@ -465,17 +481,17 @@ const SCALED: ReadonlySet<Headgear> = new Set<Headgear>(['belgic', 'french', 'oi
 export const buildFootHead = (kind: FootKind, n: Nation, lod: Lod = 0) => {
   const u = footUniform(n, kind), { cockedHat } = FOOT_KIT[n], trim = u.hat ?? {};
   const b = new GeoBuilder(lod);
-  const skin = drawHead(b);
+  const skin = drawHead(b, u);
   const cords = u.cords ?? WHITE, tall = !!u.tallPlume;
   switch (u.headgear) {
-    case 'bicorne': if (cockedHat) bicorne(b, cockedHat, trim.lace ?? (isOfficer(kind) ? GOLD : null)); break;
+    case 'bicorne': if (cockedHat) bicorne(b, { ...cockedHat, ...trim.cocked }, trim.lace ?? (isOfficer(kind) ? GOLD : null)); break;
     case 'belgic': belgicShako(b, u.plume, cords); break;
     case 'stovepipe': stovepipe(b, u.plume); break;
     case 'french': frenchShako(b, u.plume, tall, { cords, eagle: trim.eagle }); break;
     case 'oilskin': oilskinShako(b); break;
     case 'guardshako': guardShako(b, { plume: u.plume, tall, cords }); break;
     case 'kiwer': kiwer(b, { plume: u.plume, tall, cords }); break;
-    case 'bearskin': bearskin(b, { plume: u.plume, cords, plate: trim.plate ?? BRASS, patch: trim.patch, eagle: trim.eagle }); break;
+    case 'bearskin': bearskin(b, { plume: trim.bare ? undefined : u.plume, cords, plate: trim.plate ?? BRASS, patch: trim.patch, eagle: trim.eagle }); break;
     case 'mitre': mitre(b, u.plume); break;
     case 'fieldcap': fieldCap(b, u.coat, u.facing); break;
     case 'landwehrcap': fieldCap(b, u.coat, u.collar ?? u.facing, true); break;
@@ -619,7 +635,7 @@ export const buildFootUpperArm = (kind: FootKind, n: Nation, lod: Lod) => {
 };
 export const buildFootForearm = (kind: FootKind, n: Nation, lod: Lod) => {
   const u = footUniform(n, kind);
-  return buildForearm(u.coat, u.facing, u.lace && (!u.threeRows || isOfficer(kind)) ? u.lace : u.lapelLace ?? u.piping ?? null, lod, isOfficer(kind) || u.colourBelt ? WHITE : null, kind === 'drummer' ? b => {
+  return buildForearm(u.coat, u.facing, u.lace && (!u.threeRows || isOfficer(kind)) ? u.lace : u.lapelLace ?? u.piping ?? null, lod, isOfficer(kind) || u.colourBelt ? WHITE : null, isDrummer(kind) ? b => {
     // The drumstick, tipped with its acorn, held through the fist.
     b.surf('wood', 'z').rod([0, -MAN.fore, -0.02], [0, -MAN.fore - 0.022, 0.075], 0.0024, '#7a4a26', 5).ball(0.0042, '#7a4a26', { p: [0, -MAN.fore - 0.0225, 0.077] }, 1);
   } : undefined, u.cuffFlap);

@@ -62,6 +62,14 @@ import generalSiebein from './general-siebein.jpg';
 import generalPappenheim from './general-pappenheim.jpg';
 import colonelSeyssel from './colonel-seyssel.jpg';
 import princeKarl from './prince-karl.jpg';
+import generalThielmann from './general-thielmann.jpg';
+import generalLeCoq from './general-le-coq.jpg';
+import generalZeschau from './general-zeschau.jpg';
+import generalFunck from './general-funck.jpg';
+import generalGablenz from './general-gablenz.jpg';
+import generalLangenau from './general-langenau.jpg';
+import colonelLeysser from './colonel-leysser.jpg';
+import majorCerrini from './major-cerrini.jpg';
 
 /**
  * Portraits of the historical commanders, by the name the game uses for them (see
@@ -134,4 +142,12 @@ export const PORTRAITS: Record<string, string> = {
   'General Pappenheim': generalPappenheim,
   'Colonel Seyssel': colonelSeyssel,
   'Prince Karl': princeKarl,
+  'General Thielmann': generalThielmann,
+  'General Le Coq': generalLeCoq,
+  'General Zeschau': generalZeschau,
+  'General Funck': generalFunck,
+  'General Gablenz': generalGablenz,
+  'General Langenau': generalLangenau,
+  'Colonel Leyßer': colonelLeysser,
+  'Major Cerrini': majorCerrini,
 };

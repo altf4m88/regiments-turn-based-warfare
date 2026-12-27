@@ -97,6 +97,7 @@ const NATION_BLURB: Record<Nation, string> = {
   polish: 'The Duchy of Warsaw in navy and crimson · Grenadiers · Voltigeurs · 10th Hussars · Mounted Chasseurs',
   spanish: 'White coats of 1808 · Provincial Grenadiers · Volunteers of Catalonia · María Luisa Hussars · King\'s Dragoons',
   bavarian: 'Cornflower blue under the crested Raupenhelm · Leib Grenadiers · Light battalions · Hussars · Chevaulegers',
+  saxon: 'White coats and cocked hats of 1806 · Life Grenadier Guard · Schützen · Hussars · Prince Clemens\'s Chevaulegers',
 };
 
 /** How each army's generals sound in character, for the switch in AI settings. */
@@ -109,6 +110,7 @@ const VOICE_HINT: Record<Nation, string> = {
   polish: 'Polish general (naprzód, wiara!)',
   spanish: 'Spanish general (¡a ellos!)',
   bavarian: 'Bavarian general (auf geht\'s!)',
+  saxon: 'Saxon general (vorwärts, Sachsen!)',
 };
 
 /** The two armies chosen last time in this browser; the British against the French at first. */
@@ -2188,7 +2190,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                   <div key={player} className="border border-[#141414]/15">
                     <div className="p-2 pb-1 space-y-1.5">
                       <p className="text-[10px] font-mono uppercase opacity-60">Player {player} commands</p>
-                      <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label={`Player ${player}'s army`}>
+                      <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label={`Player ${player}'s army`}>
                         {NATION_LIST.map(k => {
                           const taken = k === chosenNations[3 - player];
                           return (
@@ -2199,7 +2201,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                               onClick={() => setChosenNations(c => chooseNation(c, player, k))}
                               title={taken ? `Player ${3 - player} commands the ${NATIONS[k].people}: choose them to swap sides` : `Command the ${NATIONS[k].people}`}
                               className={cn(
-                                "py-2 border-2 flex flex-col items-center gap-1.5 transition-colors",
+                                "py-1.5 border-2 flex flex-col items-center gap-1 transition-colors",
                                 n === k ? TEAM[k].pick : "border-[#141414]/15 hover:border-[#141414]/60"
                               )}
                             >

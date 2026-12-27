@@ -2,7 +2,7 @@
 
 Welcome to **Regiments**, a turn-based strategy game of maneuver, supply, and attrition.
 
-Before the battle, each player chooses one of eight armies: **British**, **French**, **Prussian**, **Russian**, **Austrian**, **Polish**, **Spanish** or **Bavarian**. The two must differ. The choice sets regiment names, uniforms, flags and team colours. The rules are the same for both sides, except that the first four armies each have two kinds of regiment no other army can raise.
+Before the battle, each player chooses one of nine armies: **British**, **French**, **Prussian**, **Russian**, **Austrian**, **Polish**, **Spanish**, **Bavarian** or **Saxon**. The two must differ. The choice sets regiment names, uniforms, flags and team colours. The rules are the same for both sides, except that the first four armies each have two kinds of regiment no other army can raise.
 
 ---
 

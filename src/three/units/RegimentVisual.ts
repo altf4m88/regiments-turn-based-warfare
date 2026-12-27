@@ -8,7 +8,7 @@ import { hashString } from '../core/noise';
 import { FootKind, FootWeapon, COLOUR_HANG, MUSKET, ROCKET_TAIL, buildRocket } from '../models/soldierModels';
 import { GUIDON_HANG, HORSE_VARIANTS, LANCE_TIP, RiderBody, RiderWeapon, SABRE } from '../models/horseModels';
 import { GUNS, GunPiece, RACK, WHEEL_R, WHEEL_X, buildBatteryKit, buildGun, buildRocketCar, buildRocketKit, buildWheel } from '../models/gunModels';
-import { FOOT_KIT } from '../models/uniforms';
+import { FOOT_KIT, hasOwnUniform } from '../models/uniforms';
 import { buildEarthworks, buildPalisade } from '../models/fieldworks';
 import { disposeFlagMesh, makeFlagMesh, makeFlagTexture } from '../models/flags';
 import { Effects } from '../scene/effects';
@@ -355,7 +355,7 @@ export class RegimentVisual {
     if (!mounted && !gun) {
       foot = role === 'rank' ? (kind as FootKind) : role === 'guidon' ? 'bearer' : (role as FootKind);
       if (foot === 'officer' && this.skirmisher) foot = 'lightOfficer';
-      if (this.type === 'grenadiers') foot = foot === 'officer' ? 'grenadierOfficer' : foot === 'bearer' ? 'grenadierBearer' : foot;
+      if (this.type === 'grenadiers') foot = foot === 'officer' ? 'grenadierOfficer' : foot === 'bearer' ? 'grenadierBearer' : foot === 'drummer' && hasOwnUniform(this.nation, 'grenadierDrummer') ? 'grenadierDrummer' : foot;
       if (this.type === 'marines') foot = foot === 'officer' ? 'marineOfficer' : foot === 'bearer' ? 'marineBearer' : foot;
       if (this.type === 'landwehr') foot = foot === 'officer' ? 'landwehrOfficer' : foot === 'bearer' ? 'landwehrBearer' : foot;
     }
@@ -578,7 +578,7 @@ export class RegimentVisual {
     f.twist = rand(-0.9, 0.9);
     f.aimFrom = f.aimTo = f.fireAt = f.throwAt = -1;
     f.cuts.length = 0;
-    if (f.gun || f.role === 'bearer' || f.role === 'guidon' || f.foot === 'drummer') return;
+    if (f.gun || f.role === 'bearer' || f.role === 'guidon' || f.role === 'drummer') return;
     // His weapon flies from his hands and lies where it lands.
     const root = this.figureMatrix(f, new THREE.Matrix4(), this.now - 1);
     const p0 = f.pose.w.clone().applyMatrix4(root), q0 = new THREE.Quaternion().setFromRotationMatrix(root).multiply(f.pose.q);
@@ -1170,7 +1170,8 @@ export class RegimentVisual {
         // Sword up for "present", down with "fire".
         if (now < f.poseUntil) return f.poseUntil - now < 0.16 && this.bayonets.to < now ? [STAFF.swordPoint, 26] : [this.bayonets.to > now ? STAFF.swordPoint : STAFF.swordUp, 12];
         return now < f.poseUntil + 0.6 ? [STAFF.swordPoint, 20] : [STAFF.sword, 5];
-      case 'drummer': return [STAFF.drum, 10];
+      case 'drummer':
+      case 'grenadierDrummer': return [STAFF.drum, 10];
       case 'bearer':
       case 'grenadierBearer':
       case 'landwehrBearer':
@@ -1256,7 +1257,8 @@ export class RegimentVisual {
       case 'landwehrBearer':
       case 'marineBearer':
       case 'grenadierBearer': return 'colour';
-      case 'drummer': return null;
+      case 'drummer':
+      case 'grenadierDrummer': return null;
       default: return 'sword';
     }
   }
@@ -1360,7 +1362,7 @@ export class RegimentVisual {
       ctx.contact.push(f.x, gy, f.z, f.heading, 0.2, 0.2 + p.kneel * 0.12, sl.x, sl.z);
       const w = this.weaponOf(f);
       const amp = f.dying ? 0 : clamp(f.speed / 0.45, 0, 1) + clamp((f.speed - 2.1) / 1.4, 0, 1);
-      if (f.foot === 'drummer' && !f.dying) {
+      if (f.role === 'drummer' && !f.dying) {
         // Beating the step on the march, the long roll in action, taps at rest.
         const hot = now < this.busyAt, beat = now * (hot ? 26 : amp > 0.2 ? 13 : 5) + f.seed * 6, h = hot ? 0.016 : amp > 0.2 ? 0.026 : 0.009;
         p.l.at.y = STAFF.drum.l.at.y + Math.max(0, Math.sin(beat)) * h;
@@ -1368,8 +1370,8 @@ export class RegimentVisual {
       }
       // Free arms swing with the step.
       const lz = p.l.at.z, rz = p.r.at.z, sw = Math.sin(f.phase) * 0.052 * Math.min(1.4, amp);
-      if (p.r.on < 0.5 && f.foot !== 'drummer') p.r.at.z += sw;
-      if (p.l.on < 0.5 && f.foot !== 'drummer') p.l.at.z -= sw;
+      if (p.r.on < 0.5 && f.role !== 'drummer') p.r.at.z += sw;
+      if (p.l.on < 0.5 && f.role !== 'drummer') p.l.at.z -= sw;
       const space = pushFoot(root, p, { phase: f.phase, amp, sprawl: smoothstep(0, 0.8, fell), seed: f.seed }, this.footKitFor(ctx.batches, f, w, lod), this.sink, !f.dropped);
       p.l.at.z = lz; p.r.at.z = rz;
       if (f.role === 'bearer' && this.flag && !f.dying) onWeapon(space, p, [0, 0, COLOUR_HANG], this.flag.position);

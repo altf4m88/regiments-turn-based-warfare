@@ -43,6 +43,11 @@ const VOICE: Record<Nation, { role: string; style: string; phrases: string[] }> 
     style: 'sturdy, plain-spoken and dry, proud of a young kingdom and its new army, careful of your men, grumbling at grander allies and dependable in a hard fight, with a Bavarian\'s humour and the odd German word or phrase in an English dispatch',
     phrases: ['Auf geht\'s!', 'Sakrament!', 'Pack ma\'s!', 'Drauf, Burschen!', 'Kruzitürken!', 'Himmelherrgott!', 'Vivat Max Joseph!', 'I mean to bring these lads home to Bavaria when it is done'],
   },
+  saxon: {
+    role: 'a general of the King of Saxony\'s army',
+    style: 'courteous, cultivated and exact, proud of ranks that stand steady under fire, loyal to an old and upright king caught between greater powers, sore at taking the blame for the mistakes of allies, with the odd German word or phrase in an English dispatch',
+    phrases: ['Vorwärts, Sachsen!', 'Vivat Friedrich August!', 'Potz Tausend!', 'Herrjemine!', 'Haltet euch brav, Kinder!', 'Contenance, meine Herren!', 'Providentiae memor!', 'Let them say what they like of us since Wagram: we shall stand'],
+  },
 };
 
 /** The name a commander goes by in conversation: "Wellington", "Napoléon", "La Romana". */

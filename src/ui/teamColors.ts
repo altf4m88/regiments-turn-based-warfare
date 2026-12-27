@@ -2,10 +2,10 @@ import { Nation } from '../game/types';
 
 /**
  * Each army's colour, wherever it marks a side: British red, French blue, Prussian black,
- * Russian green, Austrian amber, Polish amaranth, Spanish yellow and Bavarian sky blue.
- * Any two may meet, so every pair was measured for telling apart, colour-blind players
- * included. Amber, yellow and sky are light: they take dark ink and a darker shade
- * on pale grounds. Class names are written out so that Tailwind finds them.
+ * Russian green, Austrian amber, Polish amaranth, Spanish yellow, Bavarian sky blue and
+ * Saxon sea green. Any two may meet, so every pair was measured for telling apart,
+ * colour-blind players included. The last three and amber are light: they take dark ink
+ * and a darker shade on pale grounds. Class names are written out so that Tailwind finds them.
  */
 interface TeamColors {
   /** The colour itself: counters, map labels, capture rings and chart lines. */
@@ -84,5 +84,11 @@ export const TEAM: Record<Nation, TeamColors> = {
     dark: 'text-sky-900', text: 'text-sky-800', textSoft: 'text-sky-700', light: 'text-sky-300', title: 'text-sky-200',
     unit: 'bg-sky-400 border-sky-950 text-[#141414]', ring40: 'border-sky-700/40', ring60: 'border-sky-700/60', ring80: 'border-sky-700/80',
     chip: 'bg-sky-200', edge: 'border-sky-600', archive: 'border-sky-400 bg-sky-50/50', pick: 'border-sky-600 bg-sky-50 text-sky-950',
+  },
+  saxon: {
+    hex: '#99f6e4', onPale: '#0f766e', ink: '#141414', mini: '#99f6e4', ring: '#2dd4bf',
+    dark: 'text-teal-900', text: 'text-teal-800', textSoft: 'text-teal-700', light: 'text-teal-300', title: 'text-teal-200',
+    unit: 'bg-teal-200 border-teal-950 text-[#141414]', ring40: 'border-teal-700/40', ring60: 'border-teal-700/60', ring80: 'border-teal-700/80',
+    chip: 'bg-teal-200', edge: 'border-teal-500', archive: 'border-teal-400 bg-teal-50/50', pick: 'border-teal-500 bg-teal-50 text-teal-950',
   },
 };

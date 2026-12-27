@@ -77,6 +77,14 @@ export function NationFlag({ nation, width = 30, className = '' }: { nation: Nat
           )))}
         </>
       )}
+      {nation === 'saxon' && (
+        <>
+          <rect width="30" height="20" fill="#e3b53c" />
+          <path d="M0 1h30M0 5h30M0 9h30M0 13h30M0 17h30" stroke="#1f1d1c" strokeWidth="2" />
+          <path d="M-1 0C11 1.6 23 9.6 28.6 21" stroke="#3f8f4c" strokeWidth="2.8" fill="none" />
+          {[[8, 0.6], [14.4, 3], [20, 6.8], [24.6, 11.4], [28, 16.6]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="1.7" fill="#3f8f4c" />)}
+        </>
+      )}
     </svg>
   );
 }

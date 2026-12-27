@@ -225,8 +225,8 @@ export const kiwer = (b: GeoBuilder, o: { plume: string; tall: boolean; cords: s
   else b.surf('fur').ball(1, o.plume, { p: [0, y + 0.067, 0.0405], s: [0.0088, 0.0112, 0.0085] }, 1);
 };
 
-/** A guardsman's bearskin: shaggy fur over a stamped plate, looped cords and a plume at the left. The Poles' bore a white eagle, and had a peak. */
-export const bearskin = (b: GeoBuilder, o: { plume: string; cords: string; plate: string; patch?: string; eagle?: boolean }) => {
+/** A guardsman's bearskin: shaggy fur over a stamped plate, looped cords and (but for the Saxons) a plume at the left. The Poles' bore a white eagle, and had a peak. */
+export const bearskin = (b: GeoBuilder, o: { plume?: string; cords: string; plate: string; patch?: string; eagle?: boolean }) => {
   const y = BROW, fur = '#211d1b';
   const rings: [number, number][] = [[-0.003, 0.0362], [0.016, 0.0406], [0.044, 0.0442], [0.074, 0.0446], [0.096, 0.039], [0.1085, 0.0246], [0.1135, 0.003]];
   b.surf('fur').loft(rings.map(([h, r]) => ({ c: [0, y + h, -0.0015 + h * 0.03] as V3, a: r, b: r * 1.03 })), 16, fur, { caps: true });
@@ -258,7 +258,7 @@ export const bearskin = (b: GeoBuilder, o: { plume: string; cords: string; plate
   }
   if (o.eagle) hatPeak(b, 0.0385, 0.0155);
   shakoCords(b, o.cords, 0.0478, y + 0.081, 0.015, 0.052);
-  plume(b, [0.0438, y + 0.054, 0.009], 0.086, o.plume, o.plume, 0.004, 1.15);
+  if (o.plume) plume(b, [0.0438, y + 0.054, 0.009], 0.086, o.plume, o.plume, 0.004, 1.15);
 };
 
 /** The Prussian shako uncovered: the Guard's star and tall black bush, or a sergeant's cockade and black and white plume. */
@@ -378,11 +378,12 @@ export const bicorne = (b: GeoBuilder, hat: CockedHat, lace: string | null) => {
       const bulge = 0.0345 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(k), 2.4))) * (1 - v * 0.8) + 0.0025;
       return [k * 0.066, y - 0.004 * (1 - Math.abs(k)) - Math.pow(Math.abs(k), 2) * 0.006 + v * h, s * bulge];
     }, 14, 4, BLACK);
-    if (lace && b.lod === 0) {
+    if (lace && b.lod < (hat.broad ? 2 : 1)) {
+      const n = b.lod === 0 ? 12 : 7;
       b.surf(lace === GOLD ? 'brass' : 'linen');
-      for (let i = 0; i < 12; i++) {
-        const pt = (j: number): V3 => { const u = j / 12, k = (u - 0.5) * 2; return [k * 0.066, y - Math.pow(Math.abs(k), 2) * 0.006 + edge(u), s * 0.0085]; };
-        b.rod(pt(i), pt(i + 1), 0.0014, lace, 4);
+      for (let i = 0; i < n; i++) {
+        const pt = (j: number): V3 => { const u = j / n, k = (u - 0.5) * 2; return [k * 0.066, y - Math.pow(Math.abs(k), 2) * 0.006 + edge(u), s * 0.0085]; };
+        b.rod(pt(i), pt(i + 1), hat.broad ? 0.0023 : 0.0014, lace, 4);
       }
     }
   }
@@ -391,7 +392,16 @@ export const bicorne = (b: GeoBuilder, hat: CockedHat, lace: string | null) => {
   if (b.lod < 2) rest.forEach((c, i) => b.ball(i ? 0.0032 : 0.0055, c, { p: [0.02, y + 0.034, i ? 0.0175 : 0.0163], s: [1, 1, 0.3] }, 1));
   if (b.lod < 2) b.surf('brass').limb([0.02, y + 0.034, 0.0165], [0.0125, y + 0.004, 0.034], 0.0035, 0.002, GOLD);
   if (hat.loop && b.lod < 2) b.surf(hat.loop === GOLD ? 'brass' : 'linen').limb([0.0202, y + 0.03, 0.0158], [0.0215, y + 0.0105, 0.0142], 0.0046, 0.0018, hat.loop);
-  if (hat.plume) plume(b, [0.02, y + 0.04, 0.0125], 0.055, hat.plume, hat.base ?? hat.plume, 0.004);
+  if (hat.pompon) {
+    const [wool, middle] = hat.pompon;
+    b.surf('fur').ball(1, wool, { p: [0.02, y + 0.0565, 0.0115], s: [0.0105, 0.0098, 0.0082] }, 1);
+    if (b.lod < 2) b.ball(1, middle, { p: [0.02, y + 0.0575, 0.0168], s: [0.0056, 0.0054, 0.004] }, 1);
+  }
+  if (hat.plume) {
+    const h = hat.tall ? 0.088 : 0.055, fat = hat.tall ? 1.2 : 1;
+    plume(b, [0.02, y + 0.04, 0.0125], h, hat.plume, hat.base ?? hat.plume, 0.004, fat);
+    if (hat.tip) plume(b, [0.0225, y + 0.04 + h * 0.6, 0.0125], h * 0.48, hat.tip, hat.tip, 0.002, 1.36);
+  }
   if (hat.foreAft) b.place(at, { r: [0, -Math.PI / 2 + 0.12, 0] });
 };
 

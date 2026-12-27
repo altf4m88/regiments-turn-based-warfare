@@ -251,7 +251,7 @@ const riderHat = (b: GeoBuilder, u: RiderUniform, n: Nation) => {
     case 'kiwer': return kiwer(b, { plume: u.plume, tall: true, cords });
     case 'crested': return crestedHelmet(b, { ridge: u.hat?.crest ?? u.plume });
     case 'raupenhelm': return raupenhelm(b, { plume: u.plume, base: u.plumeBase ?? u.plume, tall: true, fullCrest: true });
-    case 'bicorne': return cockedHat ? bicorne(b, cockedHat, u.hat?.lace ?? null) : undefined;
+    case 'bicorne': return cockedHat ? bicorne(b, { ...cockedHat, ...u.hat?.cocked }, u.hat?.lace ?? null) : undefined;
   }
   // Busby, colpack or Cossack papakha: a fur cap with its cloth bag falling to the right, cords and (but for the Cossacks) a tall plume.
   const papakha = u.headgear === 'papakha';
@@ -383,8 +383,9 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
 
 export const buildRiderHead = (body: RiderBody, n: Nation, lod: Lod = 0) => {
   const b = new GeoBuilder(lod);
-  drawHead(b);
-  riderHat(b, riderUniform(n, body), n);
+  const u = riderUniform(n, body);
+  drawHead(b, u);
+  riderHat(b, u, n);
   b.shade((_x, y, z, _nx, ny) => (y < 0.05 && y > 0.036 && z > 0 ? 0.84 : 1) * (y < 0.014 ? 0.8 : 1) * (0.9 + 0.1 * ny));
   return b.build();
 };
