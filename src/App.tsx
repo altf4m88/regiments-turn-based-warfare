@@ -2242,7 +2242,12 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                         onBlur={() => setCommanderNames(c => ({ ...c, [n]: normalizeCommander(c[n]) || DEFAULT_COMMANDERS[n] }))}
                         placeholder={DEFAULT_COMMANDERS[n]}
                         aria-label={`${NATIONS[n].adjective} commander`}
-                        className="flex-1 min-w-0 bg-transparent font-serif italic text-lg py-1 outline-none focus:underline"
+                        // Smaller type for the longest names, so that they fit the field.
+                        className={cn(
+                          "flex-1 min-w-0 bg-transparent font-serif italic py-1 outline-none focus:underline",
+                          commanderNames[n].length > 21 ? "text-base" : "text-lg",
+                          commanderNames[n].length > 17 && "max-[340px]:text-sm"
+                        )}
                       />
                       <datalist id={`commanders-${n}`}>
                         {[...COMMANDERS[n], ...customPortraits.filter(c => c.nation === n && !COMMANDERS[n].includes(c.name)).map(c => c.name)].map(c => <option key={c} value={c} />)}

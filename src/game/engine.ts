@@ -177,7 +177,7 @@ export const COMMANDERS: Record<Nation, string[]> = {
     'General Alorna', 'General do Rego', 'General Leite', 'General Sepúlveda',
   ],
   danish: [
-    'King Frederik', 'Prince Frederik', 'General Ewald', 'General Peymann',
+    'King Frederik', 'Prince Frederik of Hesse', 'General Ewald', 'General Peymann',
     'Landgrave Carl', 'Prince Christian August', 'Prince Christian Frederik', 'General Hegermann',
   ],
   neapolitan: [
