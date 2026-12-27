@@ -105,7 +105,7 @@ export const NATIONS: Record<Nation, { name: string; adjective: string; people: 
   austrian: { name: 'Austria', adjective: 'Austrian', people: 'Austrians' },
   polish: { name: 'the Duchy of Warsaw', adjective: 'Polish', people: 'Poles' },
   spanish: { name: 'Spain', adjective: 'Spanish', people: 'Spaniards' },
-  rhenish: { name: 'the Confederation of the Rhine', adjective: 'Rhine', people: 'Rhine contingents' },
+  bavarian: { name: 'Bavaria', adjective: 'Bavarian', people: 'Bavarians' },
 };
 
 export const NATION_LIST = Object.keys(NATIONS) as Nation[];
@@ -155,10 +155,9 @@ export const COMMANDERS: Record<Nation, string[]> = {
     'General Castaños', 'General Palafox', 'General Blake', 'General La Romana',
     'General Álvarez', 'El Empecinado', 'General Mina', 'General Morillo',
   ],
-  // The Confederation's kings each sent a contingent: Bavarians, Saxons, Württembergers, Hessians and Westphalians.
-  rhenish: [
-    'General Wrede', 'General Deroy', 'General Thielmann', 'General Le Coq',
-    'Crown Prince Wilhelm', 'General Franquemont', 'Prince Emil', 'King Jérôme',
+  bavarian: [
+    'General Wrede', 'General Deroy', 'Crown Prince Ludwig', 'General Raglovich',
+    'General Siebein', 'General Pappenheim', 'Colonel Seyssel', 'Prince Karl',
   ],
 };
 
@@ -318,7 +317,7 @@ export const doctrineMen = (doctrine: ArmyDoctrine, nation: Nation) =>
 /** Each army's best-known commander, until a player chooses another. */
 export const DEFAULT_COMMANDERS: Record<Nation, string> = {
   british: 'General Wellington', french: 'Emperor Napoléon', prussian: 'Marshal Blücher', russian: 'Marshal Kutuzov',
-  austrian: 'Archduke Charles', polish: 'Prince Poniatowski', spanish: 'General Castaños', rhenish: 'General Wrede',
+  austrian: 'Archduke Charles', polish: 'Prince Poniatowski', spanish: 'General Castaños', bavarian: 'General Wrede',
 };
 
 /** A commander's name as typed: single spaces, at most 40 characters. */
@@ -398,14 +397,17 @@ const REGIMENT_NAMES: Record<Nation, Partial<Record<UnitType, string[]>>> = {
     hussars: ["Húsares de María Luisa"],
     chasseurs: ["Dragones del Rey", "Dragones de Almansa"],
   },
-  // Bavaria's regiments but for the Saxon guard and hussars.
-  rhenish: {
-    line_infantry: ["Infanterie Kronprinz", "Infanterie Prinz Karl", "Infanterie Preysing", "Infanterie Herzog Pius"],
-    grenadiers: ["Leib-Grenadier-Garde"],
+  // Bavaria's regiments in the order they were numbered in 1808, so that each name meets its own number.
+  bavarian: {
+    line_infantry: [
+      "Leib-Infanterie", "Infanterie Kronprinz", "Infanterie Prinz Karl", "Infanterie Salern", "Infanterie Preysing",
+      "Infanterie Herzog Wilhelm", "Infanterie Löwenstein", "Infanterie Herzog Pius", "Infanterie Ysenburg", "Infanterie Junker",
+    ],
+    grenadiers: ["Leib-Grenadiere"],
     light_infantry: ["Leichte Infanterie"],
-    cannon: ["Bayerische Artillerie"],
-    hussars: ["Sächsische Husaren"],
-    chasseurs: ["Chevaulegers Kronprinz", "Chevaulegers Leiningen"],
+    cannon: ["Linienbatterie", "Leichte Batterie"],
+    hussars: ["Husaren"],
+    chasseurs: ["Chevaulegers Kronprinz", "Chevaulegers König", "Chevaulegers Leiningen", "Chevaulegers Bubenhofen"],
   },
 };
 

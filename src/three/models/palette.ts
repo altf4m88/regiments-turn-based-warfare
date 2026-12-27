@@ -8,3 +8,5 @@ export const STEEL = '#aeb4bc';
 export const BRASS = '#d2a947';
 export const WHITE = '#efece4';
 export const GOLD = '#dfb84a';
+/** The blue of the Bavarian lozenges, cockades and sashes. */
+export const BAVARIAN_BLUE = '#3f7dbd';

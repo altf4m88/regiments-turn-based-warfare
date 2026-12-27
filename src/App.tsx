@@ -96,7 +96,7 @@ const NATION_BLURB: Record<Nation, string> = {
   austrian: 'White coats · Hungarian Grenadiers · Jäger · Hessen-Homburg Hussars · O\'Reilly\'s Chevauxlegers',
   polish: 'The Duchy of Warsaw in navy and crimson · Grenadiers · Voltigeurs · 10th Hussars · Mounted Chasseurs',
   spanish: 'White coats of 1808 · Provincial Grenadiers · Volunteers of Catalonia · María Luisa Hussars · King\'s Dragoons',
-  rhenish: 'The Confederation of the Rhine: Bavarian blue · Saxon Life Guard and Hussars · Light battalions · Chevaulegers',
+  bavarian: 'Cornflower blue under the crested Raupenhelm · Leib Grenadiers · Light battalions · Hussars · Chevaulegers',
 };
 
 /** How each army's generals sound in character, for the switch in AI settings. */
@@ -108,7 +108,7 @@ const VOICE_HINT: Record<Nation, string> = {
   austrian: 'Austrian general (es lebe der Kaiser!)',
   polish: 'Polish general (naprzód, wiara!)',
   spanish: 'Spanish general (¡a ellos!)',
-  rhenish: 'Bavarian general (auf geht\'s!)',
+  bavarian: 'Bavarian general (auf geht\'s!)',
 };
 
 /** The two armies chosen last time in this browser; the British against the French at first. */

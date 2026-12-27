@@ -32,7 +32,7 @@ const MAKE: Record<Nation, { girth: number; trail: 'block' | 'bracket'; chest: '
   austrian: { girth: 0.97, trail: 'bracket', chest: 'seat' },
   polish: { girth: 1.04, trail: 'bracket', chest: 'trail' },
   spanish: { girth: 1.04, trail: 'bracket', chest: 'trail' },
-  rhenish: { girth: 1, trail: 'bracket', chest: null },
+  bavarian: { girth: 1, trail: 'bracket', chest: null },
 };
 
 const BRONZE = '#b08a45';

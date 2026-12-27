@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GeoBuilder, Ring, Skin, V3 } from '../core/GeoBuilder';
-import { BLACK, BRASS, GOLD, STEEL, WHITE } from './palette';
+import { BAVARIAN_BLUE, BLACK, BRASS, GOLD, STEEL, WHITE } from './palette';
 import type { CockedHat } from './uniforms';
 
 /*
@@ -517,13 +517,16 @@ export const corsicanHat = (b: GeoBuilder, o: { plume: string; cord: string; tal
   plume(b, [0.0398, y + 0.036, 0.002], o.tall ? 0.088 : 0.066, o.plume, o.plume, 0.003, 1.1);
 };
 
-/** The Bavarian Raupenhelm: a tall leather skull banded with brass, under a great crest of black wool. */
-export const raupenhelm = (b: GeoBuilder, o: { plume: string; base: string; tall?: boolean }) => {
+/**
+ * The Bavarian Raupenhelm: a tall leather skull banded with brass, under a great crest of black wool. Over the
+ * cockade at its left side stands a plume (grenadiers, sharpshooters, officers and horse) or its company's tuft.
+ */
+export const raupenhelm = (b: GeoBuilder, o: { plume: string; base: string; tall?: boolean; fullCrest?: boolean }) => {
   const y = BROW, wool = '#1f1c1a';
   b.surf('leather').lathe([[0.0352, y - 0.003], [0.0366, y + 0.005], [0.0365, y + 0.03], [0.0338, y + 0.0505], [0.0245, y + 0.0655], [0.001, y + 0.0715]], 18, '#24221f', { p: [0, 0, -0.0015], caps: false });
   hatPeak(b, 0.0364);
   peakRim(b, 0.0364);
-  helmetCrest(b, { y: y + 0.012, ry: 0.058, rz: 0.0355, from: -0.98, to: 1.72, high: k => (o.tall ? 0.034 : 0.029) - 0.014 * Math.pow(k, 1.8), wide: 0.0122, side: wool, ridge: wool });
+  helmetCrest(b, { y: y + 0.012, ry: 0.058, rz: 0.0355, from: -0.98, to: 1.72, high: k => (o.fullCrest ? 0.034 : 0.029) - 0.014 * Math.pow(k, 1.8), wide: 0.0122, side: wool, ridge: wool });
   if (b.lod < 2) {
     // A band round the foot, a strip up each side to the crest, and the crowned oval plate.
     b.surf('brass').lathe([[0.037, y + 0.0015], [0.0382, y + 0.003], [0.0382, y + 0.0075], [0.0372, y + 0.009]], 18, BRASS, { p: [0, 0, -0.0015], caps: false });
@@ -533,8 +536,11 @@ export const raupenhelm = (b: GeoBuilder, o: { plume: string; base: string; tall
       b.ball(1, BRASS, { p: [s * 0.0386, y + 0.0055, 0.004], s: [0.0024, 0.0058, 0.0058] }, 1);
     }
     b.ball(1, BRASS, { p: [0, y + 0.0265, 0.0352], s: [0.0118, 0.0142, 0.0034], r: [-0.04, 0, 0] }, 2).ball(1, GOLD, { p: [0, y + 0.0255, 0.0382], s: [0.0052, 0.0068, 0.0018] }, 1).ball(1, GOLD, { p: [0, y + 0.0425, 0.0352], s: [0.0072, 0.0042, 0.0026], r: [-0.16, 0, 0] }, 1);
+    b.surf('paint');
+    [WHITE, BAVARIAN_BLUE, WHITE].forEach((c, i) => { const r = 0.0076 - i * 0.0025; b.ball(1, c, { p: [0.0374 + i * 0.0011, y + 0.0205, 0.003], s: [0.0022, r, r] }, 1); });
   }
-  plume(b, [0.0398, y + 0.0165, 0.003], o.tall ? 0.092 : 0.076, o.plume, o.base, 0.003, 1.1);
+  if (o.tall) plume(b, [0.0398, y + 0.0165, 0.003], 0.092, o.plume, o.base, 0.003, 1.1);
+  else b.surf('fur').ball(1, o.plume, { p: [0.0392, y + 0.034, 0.003], s: [0.0074, 0.0104, 0.0074] }, 1);
 };
 
 /** The Spanish grenadier's tall fur cap: no plate, but a long embroidered bag falling from its peak down his back. */

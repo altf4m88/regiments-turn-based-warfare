@@ -56,12 +56,11 @@ import generalMina from './general-mina.jpg';
 import generalMorillo from './general-morillo.jpg';
 import generalWrede from './general-wrede.jpg';
 import generalDeroy from './general-deroy.jpg';
-import generalThielmann from './general-thielmann.jpg';
-import generalLeCoq from './general-le-coq.jpg';
-import crownPrinceWilhelm from './crown-prince-wilhelm.jpg';
-import generalFranquemont from './general-franquemont.jpg';
-import princeEmil from './prince-emil.jpg';
-import kingJerome from './king-jerome.jpg';
+import crownPrinceLudwig from './crown-prince-ludwig.jpg';
+import generalRaglovich from './general-raglovich.jpg';
+import generalSiebein from './general-siebein.jpg';
+import generalPappenheim from './general-pappenheim.jpg';
+import princeKarl from './prince-karl.jpg';
 
 /**
  * Portraits of the historical commanders, by the name the game uses for them (see
@@ -128,10 +127,9 @@ export const PORTRAITS: Record<string, string> = {
   'General Morillo': generalMorillo,
   'General Wrede': generalWrede,
   'General Deroy': generalDeroy,
-  'General Thielmann': generalThielmann,
-  'General Le Coq': generalLeCoq,
-  'Crown Prince Wilhelm': crownPrinceWilhelm,
-  'General Franquemont': generalFranquemont,
-  'Prince Emil': princeEmil,
-  'King Jérôme': kingJerome,
+  'Crown Prince Ludwig': crownPrinceLudwig,
+  'General Raglovich': generalRaglovich,
+  'General Siebein': generalSiebein,
+  'General Pappenheim': generalPappenheim,
+  'Prince Karl': princeKarl,
 };

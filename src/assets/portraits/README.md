@@ -62,11 +62,10 @@ Head-and-shoulders crops (256×256 JPEG) of portraits on Wikimedia Commons, one 
 | General Morillo | `general-morillo.jpg` | Horace Vernet | between 1820 and 1822 | [Pablo-morillo.jpg](https://commons.wikimedia.org/wiki/File:Pablo-morillo.jpg) |
 | General Wrede | `general-wrede.jpg` | Franz Hanfstaengl | 1828 | [Karl Philipp Wrede.jpg](https://commons.wikimedia.org/wiki/File:Karl_Philipp_Wrede.jpg) |
 | General Deroy | `general-deroy.jpg` | Franz Hanfstaengl | 1829 | [Le général Bernhard Erasmus von Deroy (F. Hanfstaengl, 1829).jpg](https://commons.wikimedia.org/wiki/File:Le_g%C3%A9n%C3%A9ral_Bernhard_Erasmus_von_Deroy_(F._Hanfstaengl,_1829).jpg) |
-| General Thielmann | `general-thielmann.jpg` | Wilhelm Wach | circa 1820 | [JohannAdolphvonThielmann.JPG](https://commons.wikimedia.org/wiki/File:JohannAdolphvonThielmann.JPG) |
-| General Le Coq | `general-le-coq.jpg` | M. Knäbig, after Rentzsch | circa 1840 | [Karl Christian Erdmann von Le Coq.jpg](https://commons.wikimedia.org/wiki/File:Karl_Christian_Erdmann_von_Le_Coq.jpg) |
-| Crown Prince Wilhelm | `crown-prince-wilhelm.jpg` | Joseph Karl Stieler | 1827 | [König Wilhelm I Württ.jpg](https://commons.wikimedia.org/wiki/File:K%C3%B6nig_Wilhelm_I_W%C3%BCrtt.jpg) |
-| General Franquemont | `general-franquemont.jpg` | Unknown artist | 19th century | [Comte Frederic v. Franquemont.jpg](https://commons.wikimedia.org/wiki/File:Comte_Frederic_v._Franquemont.jpg) |
-| Prince Emil | `prince-emil.jpg` | Circle of Franz Xaver Winterhalter | by 1852 | [Franz Xaver Winterhalter (circle) Prinz Emil von Hessen und bei Rhein.jpg](https://commons.wikimedia.org/wiki/File:Franz_Xaver_Winterhalter_(circle)_Prinz_Emil_von_Hessen_und_bei_Rhein.jpg) |
-| King Jérôme | `king-jerome.jpg` | François Gérard | 1811 | [King Jerome Bonaparte.jpg](https://commons.wikimedia.org/wiki/File:King_Jerome_Bonaparte.jpg) |
+| Crown Prince Ludwig | `crown-prince-ludwig.jpg` | Angelica Kauffmann (1741–1807) | 1807 | [Angelika Kauffmann - Ludwig I. von Bayern.JPG](https://commons.wikimedia.org/wiki/File:Angelika_Kauffmann_-_Ludwig_I._von_Bayern.JPG) |
+| General Raglovich | `general-raglovich.jpg` | Barbara Krafft (1764–1825) | circa 1813 | [Barbara Krafft - Generalleutnant Clemens Freiherr von Raglovich (ca.1813).jpg](https://commons.wikimedia.org/wiki/File:Barbara_Krafft_-_Generalleutnant_Clemens_Freiherr_von_Raglovich_(ca.1813).jpg) |
+| General Siebein | `general-siebein.jpg` | Unknown contemporary painter | 1810 | [General Siebein Joachim Specht 1.jpg](https://commons.wikimedia.org/wiki/File:General_Siebein_Joachim_Specht_1.jpg) |
+| General Pappenheim | `general-pappenheim.jpg` | Blasius Höfel (1792–1863), after Friedrich Lieder (1780–1859) | 1815 | [CarlPappenheim1771BlasiusHöfel1815 (cropped).jpg](https://commons.wikimedia.org/wiki/File:CarlPappenheim1771BlasiusH%C3%B6fel1815_(cropped).jpg) |
+| Prince Karl | `prince-karl.jpg` | Franz Hanfstaengl (1804–1877) | 1835 | [Karl von Bayern Litho.jpg](https://commons.wikimedia.org/wiki/File:Karl_von_Bayern_Litho.jpg) |
 
 To add another commander: crop a public-domain portrait to a square bust, save it here, import it in `index.ts` under the exact name used in `COMMANDERS` (`src/game/engine.ts`), and add a row above.

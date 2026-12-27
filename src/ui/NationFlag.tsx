@@ -69,7 +69,7 @@ export function NationFlag({ nation, width = 30, className = '' }: { nation: Nat
           <Crown x={12} />
         </>
       )}
-      {nation === 'rhenish' && (
+      {nation === 'bavarian' && (
         <>
           <rect width="30" height="20" fill="#f4f3ee" />
           {[0, 1, 2].flatMap(j => [-1, 0, 1, 2, 3, 4].map(i => (

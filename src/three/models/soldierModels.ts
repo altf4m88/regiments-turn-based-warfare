@@ -4,7 +4,7 @@ import { Nation } from '../../game/types';
 import {
   austrianCap, bearskin, belgicShako, bicorne, chinscales, corsicanHat, crestedHelmet, czapka, fieldCap, frenchShako, guardShako, kiwer, mitre, oilskinShako, raupenhelm, roundHat, spanishCap, stovepipe, tarleton,
 } from './headgear';
-import { BLACK, BRASS, GOLD, IRON, LEATHER, SKIN, STEEL, WALNUT, WHITE } from './palette';
+import { BAVARIAN_BLUE, BLACK, BRASS, GOLD, IRON, LEATHER, SKIN, STEEL, WALNUT, WHITE } from './palette';
 import { FOOT_KIT, FootKind, FootKitStyle, FootUniform, Headgear, footUniform } from './uniforms';
 
 export type { FootKind } from './uniforms';
@@ -150,7 +150,7 @@ const coatRoll = (b: GeoBuilder, skin: Skin, color: string) => {
   }
 };
 
-const lapels = (b: GeoBuilder, skin: Skin, color: string, piping: string) => {
+const lapels = (b: GeoBuilder, skin: Skin, color: string, piping: string, lace?: string) => {
   // A plastron wide at the chest, narrowing to the waist.
   const shape = (u: number, v: number): [number, number] => [0.5 + (u - 0.5) * (0.62 + 0.38 * v), v];
   b.surf('wool').patch(skin, -0.115, 0.115, 0.25, 0.348, 0.0022, 8, 7, color, shape);
@@ -159,6 +159,15 @@ const lapels = (b: GeoBuilder, skin: Skin, color: string, piping: string) => {
     for (const s of [-1, 1]) {
       b.strap(skin, [[s * 0.072, 0.25], [s * 0.117, 0.347]], 0.0026, 0.003, piping, 6);
       buttons(b, skin, s * 0.066, 0.262, 0.336, 6);
+    }
+  }
+  if (lace && b.lod < 2) {
+    // A loop of lace to every button, from the lapel's edge towards the opening.
+    const n = b.lod === 0 ? 7 : 5;
+    b.surf('linen');
+    for (let i = 0; i < n; i++) {
+      const v = 0.07 + (i / (n - 1)) * 0.86, edge = 0.115 * (0.62 + 0.38 * v) - 0.006, y = 0.25 + v * 0.098;
+      for (const s of [-1, 1]) b.strap(skin, [[s * 0.009, y], [s * edge, y]], b.lod === 0 ? 0.0046 : 0.0066, 0.0034, lace, 4);
     }
   }
 };
@@ -309,7 +318,7 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
   else coatTails(b, u.coat, u.turnbacks);
   collar(b, u.collar ?? u.facing, 0, u.piping);
   if (u.litzen) collarBars(b, u.litzen);
-  if (u.lapels) lapels(b, skin, u.lapels, u.lapelEdge ?? (u.lapels === u.coat ? WHITE : u.facing));
+  if (u.lapels) lapels(b, skin, u.lapels, u.lapelEdge ?? (u.lapels === u.coat ? WHITE : u.facing), u.lapelLace);
   if (u.lace) {
     if (u.threeRows) {
       b.surf('steel');
@@ -477,7 +486,7 @@ export const buildFootHead = (kind: FootKind, n: Nation, lod: Lod = 0) => {
     case 'corsican': corsicanHat(b, { plume: u.plume, cord: cords, tall }); break;
     case 'czapka': czapka(b, { cloth: BLACK, plume: u.plume, cords, tall }); break;
     case 'bagcap': spanishCap(b, { bag: trim.patch ?? u.facing, lace: trim.lace ?? WHITE }); break;
-    case 'raupenhelm': raupenhelm(b, { plume: u.plume, base: u.plume === WHITE ? '#3f7dbd' : u.plume, tall }); break;
+    case 'raupenhelm': raupenhelm(b, { plume: u.plume, base: u.plume === WHITE ? BAVARIAN_BLUE : u.plume, tall, fullCrest: isOfficer(kind) }); break;
   }
   if (SCALED.has(u.headgear)) chinscales(b, skin);
   b.shade((_x, y, z, _nx, ny) => (y < 0.05 && y > 0.036 && z > 0 ? 0.82 : 1) * (y < 0.014 ? 0.8 : 1) * (0.9 + 0.1 * ny));
@@ -610,7 +619,7 @@ export const buildFootUpperArm = (kind: FootKind, n: Nation, lod: Lod) => {
 };
 export const buildFootForearm = (kind: FootKind, n: Nation, lod: Lod) => {
   const u = footUniform(n, kind);
-  return buildForearm(u.coat, u.facing, u.lace && (!u.threeRows || isOfficer(kind)) ? u.lace : u.piping ?? null, lod, isOfficer(kind) || u.colourBelt ? WHITE : null, kind === 'drummer' ? b => {
+  return buildForearm(u.coat, u.facing, u.lace && (!u.threeRows || isOfficer(kind)) ? u.lace : u.lapelLace ?? u.piping ?? null, lod, isOfficer(kind) || u.colourBelt ? WHITE : null, kind === 'drummer' ? b => {
     // The drumstick, tipped with its acorn, held through the fist.
     b.surf('wood', 'z').rod([0, -MAN.fore, -0.02], [0, -MAN.fore - 0.022, 0.075], 0.0024, '#7a4a26', 5).ball(0.0042, '#7a4a26', { p: [0, -MAN.fore - 0.0225, 0.077] }, 1);
   } : undefined, u.cuffFlap);

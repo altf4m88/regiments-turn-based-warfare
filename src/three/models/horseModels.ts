@@ -250,7 +250,7 @@ const riderHat = (b: GeoBuilder, u: RiderUniform, n: Nation) => {
     case 'hussarshako': return hussarShako(b, { plume: u.plume, base: u.plumeBase, cords, body: u.shako, cockade: u.hat?.cockade });
     case 'kiwer': return kiwer(b, { plume: u.plume, tall: true, cords });
     case 'crested': return crestedHelmet(b, { ridge: u.hat?.crest ?? u.plume });
-    case 'raupenhelm': return raupenhelm(b, { plume: u.plume, base: u.plumeBase ?? u.plume, tall: true });
+    case 'raupenhelm': return raupenhelm(b, { plume: u.plume, base: u.plumeBase ?? u.plume, tall: true, fullCrest: true });
     case 'bicorne': return cockedHat ? bicorne(b, cockedHat, u.hat?.lace ?? null) : undefined;
   }
   // Busby, colpack or Cossack papakha: a fur cap with its cloth bag falling to the right, cords and (but for the Cossacks) a tall plume.

@@ -2,9 +2,9 @@ import { Nation } from '../game/types';
 
 /**
  * Each army's colour, wherever it marks a side: British red, French blue, Prussian black,
- * Russian green, Austrian amber, Polish amaranth, Spanish yellow, and sky blue for the
- * Rhine. Any two may meet, so every pair was measured for telling apart, colour-blind
- * players included. Amber, yellow and sky are light: they take dark ink and a darker shade
+ * Russian green, Austrian amber, Polish amaranth, Spanish yellow and Bavarian sky blue.
+ * Any two may meet, so every pair was measured for telling apart, colour-blind players
+ * included. Amber, yellow and sky are light: they take dark ink and a darker shade
  * on pale grounds. Class names are written out so that Tailwind finds them.
  */
 interface TeamColors {
@@ -79,7 +79,7 @@ export const TEAM: Record<Nation, TeamColors> = {
     unit: 'bg-yellow-300 border-yellow-950 text-[#141414]', ring40: 'border-yellow-700/40', ring60: 'border-yellow-700/60', ring80: 'border-yellow-700/80',
     chip: 'bg-yellow-200', edge: 'border-yellow-500', archive: 'border-yellow-400 bg-yellow-50/50', pick: 'border-yellow-500 bg-yellow-50 text-yellow-950',
   },
-  rhenish: {
+  bavarian: {
     hex: '#38bdf8', onPale: '#0369a1', ink: '#141414', mini: '#38bdf8', ring: '#0ea5e9',
     dark: 'text-sky-900', text: 'text-sky-800', textSoft: 'text-sky-700', light: 'text-sky-300', title: 'text-sky-200',
     unit: 'bg-sky-400 border-sky-950 text-[#141414]', ring40: 'border-sky-700/40', ring60: 'border-sky-700/60', ring80: 'border-sky-700/80',

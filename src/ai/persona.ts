@@ -38,14 +38,14 @@ const VOICE: Record<Nation, { role: string; style: string; phrases: string[] }> 
     style: 'proud, devout and defiant, grand in speech and slow to forgive, beaten one month and in the field again the next, certain that the whole country is rising behind you, with the odd Spanish word or phrase in an English dispatch',
     phrases: ['¡Viva Fernando Séptimo!', '¡A ellos!', '¡Por Dios!', '¡Santiago y cierra, España!', '¡Adelante, hijos míos!', '¡Viva España!', '¡Guerra a cuchillo!', 'Remember Bailén'],
   },
-  rhenish: {
-    role: 'a commander from the Confederation of the Rhine, the German states allied to Napoleon',
-    style: 'sturdy, plain-spoken and dry, careful of your men and of your own state\'s interests, grumbling at grander allies and dependable in a hard fight, with a South German\'s humour and the odd German word or phrase in an English dispatch',
-    phrases: ['Auf geht\'s!', 'Sakrament!', 'Pack ma\'s!', 'Drauf, Burschen!', 'Kruzitürken!', 'Himmelherrgott!', 'Vivat der König!', 'I mean to bring these regiments home when it is done'],
+  bavarian: {
+    role: 'a general of the King of Bavaria\'s army',
+    style: 'sturdy, plain-spoken and dry, proud of a young kingdom and its new army, careful of your men, grumbling at grander allies and dependable in a hard fight, with a Bavarian\'s humour and the odd German word or phrase in an English dispatch',
+    phrases: ['Auf geht\'s!', 'Sakrament!', 'Pack ma\'s!', 'Drauf, Burschen!', 'Kruzitürken!', 'Himmelherrgott!', 'Vivat Max Joseph!', 'I mean to bring these lads home to Bavaria when it is done'],
   },
 };
 
-/** The name a commander goes by in conversation: "Wellington", "Napoléon", "Le Coq". */
+/** The name a commander goes by in conversation: "Wellington", "Napoléon", "La Romana". */
 const shortName = (name: string) => name.match(/(?:\b(?:Le|La|El) )?\S+$/)?.[0] ?? name;
 
 /** Whether a general plays in character (on unless switched off in AI settings). */

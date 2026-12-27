@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Nation } from '../../game/types';
+import { BAVARIAN_BLUE } from './palette';
 
 const ROMAN: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
 const toRoman = (n: number) => {
@@ -113,7 +114,7 @@ const burgundyCross = (g: CanvasRenderingContext2D, w: number, h: number, thick:
 /** Bavaria's slanting lozenges of white and blue, each `a` half as wide as it is and `c` half as tall. */
 const lozenges = (g: CanvasRenderingContext2D, w: number, h: number, a: number, c: number) => {
   g.fillStyle = '#f4f3ee'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#3f7dbd';
+  g.fillStyle = BAVARIAN_BLUE;
   const lean = a * 0.55; // how far the upper point stands to the left of the middle
   for (let j = 0; j * 2 * c <= h + c; j++) for (let i = -Math.ceil(j * lean / a) - 1; i * 2 * a <= w + a; i++) {
     const x = i * 2 * a + j * 2 * lean, y = j * 2 * c;
@@ -274,8 +275,8 @@ const STYLES: Record<Nation, FlagStyle> = {
       shield(g, w * 0.4, h / 2 + 4, 32, () => { g.fillStyle = '#b3202c'; g.fillRect(-0.5, -0.5, 0.5, 1.1); g.fillStyle = '#f2f0ea'; g.fillRect(0, -0.5, 0.5, 1.1); });
     },
   },
-  // Bavarian lozenges about the regiment's own colour, crowned and wreathed.
-  rhenish: {
+  // White and blue lozenges about the regiment's own colour, crowned and wreathed.
+  bavarian: {
     fringe: '#dfe4ea', edge: '#2d5f97',
     colour: (g, w, h, field) => {
       lozenges(g, w, h, 8, 11);
