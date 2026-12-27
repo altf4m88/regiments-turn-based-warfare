@@ -3,9 +3,9 @@ import { Nation } from '../game/types';
 /**
  * Each army's colour, wherever it marks a side: British red, French blue, Prussian black,
  * Russian green, Austrian amber, Polish amaranth, Spanish yellow, Bavarian sky blue,
- * Saxon sea green, Swedish ultramarine, Portuguese sage, Danish plum and Neapolitan rose.
+ * Saxon sea green, Swedish ultramarine, Portuguese terracotta, Danish plum and Neapolitan rose.
  * Any two may meet, so every pair was measured for telling apart, colour-blind players
- * included. The light ones (amber, yellow, sky blue, sea green, sage and rose) take dark ink
+ * included. The light ones (amber, yellow, sky blue, sea green, terracotta and rose) take dark ink
  * and a darker shade on pale grounds. Class names are written out so that Tailwind finds them.
  */
 interface TeamColors {
@@ -99,10 +99,10 @@ export const TEAM: Record<Nation, TeamColors> = {
     chip: 'bg-indigo-200', edge: 'border-[#210784]', archive: 'border-indigo-800 bg-indigo-50/50', pick: 'border-[#210784] bg-indigo-50 text-indigo-950',
   },
   portuguese: {
-    hex: '#a1c2a0', onPale: '#4f7a4e', ink: '#141414', mini: '#a1c2a0', ring: '#7da77c',
-    dark: 'text-[#2c4a2b]', text: 'text-[#3c603b]', textSoft: 'text-[#4b734a]', light: 'text-[#b9d6b8]', title: 'text-[#d2e6d1]',
-    unit: 'bg-[#a1c2a0] border-[#22381f] text-[#141414]', ring40: 'border-[#4f7a4e]/40', ring60: 'border-[#4f7a4e]/60', ring80: 'border-[#4f7a4e]/80',
-    chip: 'bg-[#cfe2ce]', edge: 'border-[#6f9a6e]', archive: 'border-[#8db28c] bg-[#eef5ed]/50', pick: 'border-[#6f9a6e] bg-[#eef5ed] text-[#22381f]',
+    hex: '#dfada4', onPale: '#a35b4b', ink: '#141414', mini: '#dfada4', ring: '#c0826f',
+    dark: 'text-[#5c2e22]', text: 'text-[#7a4031]', textSoft: 'text-[#94513f]', light: 'text-[#e9c3bb]', title: 'text-[#f2d9d3]',
+    unit: 'bg-[#dfada4] border-[#46221a] text-[#141414]', ring40: 'border-[#a35b4b]/40', ring60: 'border-[#a35b4b]/60', ring80: 'border-[#a35b4b]/80',
+    chip: 'bg-[#f1d5cf]', edge: 'border-[#b9705f]', archive: 'border-[#cf9386] bg-[#fbf2f0]/50', pick: 'border-[#b9705f] bg-[#fbf2f0] text-[#5c2e22]',
   },
   danish: {
     hex: '#683b5e', onPale: '#683b5e', ink: '#ffffff', mini: '#683b5e', ring: '#7d4a72',

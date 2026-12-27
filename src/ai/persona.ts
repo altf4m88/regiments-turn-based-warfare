@@ -1,4 +1,4 @@
-import { NATIONS, commanderOf, nationOf } from '../game/engine';
+import { COMMANDERS, NATIONS, commanderOf, nationOf } from '../game/engine';
 import { Nation, GameState } from '../game/types';
 
 /** How each army's officers wrote and spoke, for an AI general writing in character. */
@@ -78,8 +78,14 @@ const RULER: Partial<Record<Nation, { title: RegExp; role: string; style: string
   neapolitan: { title: /^king\b/i, role: 'the King of Naples himself, an innkeeper\'s son who won his crown at the head of Napoleon\'s cavalry', style: 'dazzling, vain and utterly fearless, happiest at the gallop and bored by any plan that keeps the horse waiting, generous with praise and plumes, with the odd French or Italian word or phrase in an English dispatch' },
 };
 
-/** The name a commander goes by in conversation: "Wellington", "Napoléon", "La Romana". */
-const shortName = (name: string) => name.match(/(?:\b(?:Le|La|El) )?\S+$/)?.[0] ?? name;
+const surname = (name: string) => name.match(/(?:\b(?:Le|La|El) )?\S+$/)?.[0] ?? name;
+
+/** The name a commander goes by in conversation: "Wellington", "La Romana", a prince's Christian names ("Karl Johan"), and more than the surname where an army has two of it ("Guglielmo Pepe"). */
+const shortName = (name: string) => {
+  const prince = name.match(/^(?:Crown )?(?:Prince|King|Emperor|Archduke|Landgrave) (.+)/i)?.[1];
+  const shared = Object.values(COMMANDERS).some(list => list.includes(name) && list.filter(c => surname(c) === surname(name)).length > 1);
+  return prince ?? (shared ? name.replace(/^\S+ /, '') : surname(name));
+};
 
 /** Whether a general plays in character (on unless switched off in AI settings). */
 export const inCharacter = (state: Pick<GameState, 'aiConfigs'>, player: number) => state.aiConfigs[player]?.inCharacter !== false;

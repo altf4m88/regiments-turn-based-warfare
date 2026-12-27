@@ -100,7 +100,7 @@ const NATION_BLURB: Record<Nation, string> = {
   saxon: 'White coats and cocked hats of 1806 · Life Grenadier Guard · Schützen · Hussars · Prince Clemens\'s Chevaulegers',
   swedish: 'Blue and yellow under tall round hats · Life Grenadiers · Finnish Jägers · Mörner\'s Hussars · Småland Light Dragoons',
   portuguese: 'Dark blue under the tall barretina · Grenadiers · Caçadores in brown · Legion of Light Troops · Alcântara Cavalry',
-  danish: 'Red coats over dark blue · Royal Foot Guard · Schleswig Jägers · Light-blue Hussars · Funen Light Dragoons',
+  danish: 'Denmark and Norway in red over dark blue · Royal Foot Guard · Schleswig Jägers · Light-blue Hussars · Funen Light Dragoons',
   neapolitan: 'Murat\'s white and amaranth · Guard Grenadiers · Voltigeurs · Horse Velites · Cavalleggeri',
 };
 
@@ -2198,8 +2198,9 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                   <div key={player} className="border border-[#141414]/15">
                     <div className="p-2 pb-1 space-y-1.5">
                       <p className="text-[10px] font-mono uppercase opacity-60">Player {player} commands</p>
-                      <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label={`Player ${player}'s army`}>
-                        {NATION_LIST.map(k => {
+                      {/* The first four armies share a row, the rest follow in threes: thirteen leave no gap */}
+                      <div className="grid grid-cols-12 gap-1" role="radiogroup" aria-label={`Player ${player}'s army`}>
+                        {NATION_LIST.map((k, i) => {
                           const taken = k === chosenNations[3 - player];
                           return (
                             <button
@@ -2210,6 +2211,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                               title={taken ? `Player ${3 - player} commands the ${NATIONS[k].people}: choose them to swap sides` : `Command the ${NATIONS[k].people}`}
                               className={cn(
                                 "py-1.5 border-2 flex flex-col items-center gap-1 transition-colors",
+                                i < 4 ? "col-span-3" : "col-span-4",
                                 n === k ? TEAM[k].pick : "border-[#141414]/15 hover:border-[#141414]/60"
                               )}
                             >
