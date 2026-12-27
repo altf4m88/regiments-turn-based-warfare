@@ -79,6 +79,7 @@ import marshalKlingspor from './marshal-klingspor.jpg';
 import generalSkjoldebrand from './general-skjoldebrand.jpg';
 import majorDuncker from './major-duncker.jpg';
 import generalSilveira from './general-silveira.jpg';
+import generalLecor from './general-lecor.jpg';
 import generalBernardimFreire from './general-bernardim-freire.jpg';
 import generalGomesFreire from './general-gomes-freire.jpg';
 import generalAlorna from './general-alorna.jpg';
@@ -190,6 +191,7 @@ export const PORTRAITS: Record<string, string> = {
   'General Skjöldebrand': generalSkjoldebrand,
   'Major Duncker': majorDuncker,
   'General Silveira': generalSilveira,
+  'General Lecor': generalLecor,
   'General Bernardim Freire': generalBernardimFreire,
   'General Gomes Freire': generalGomesFreire,
   'General Alorna': generalAlorna,
