@@ -64,6 +64,7 @@ export class Battlefield {
   private hover: { x: number; y: number } | null = null;
   private mouse: { x: number; y: number } | null = null;
   private mouseDirty = false;
+  private arrivals: { x: number; y: number }[] | null = null;
   private overlayDirty = true;
   private reachCache: { id: string; sig: string; reach: Reach } | null = null;
   private down: { x: number; y: number; button: number; t: number } | null = null;
@@ -162,6 +163,15 @@ export class Battlefield {
       }
     }
     if (state.winner && !prev.winner) this.audio.bugle(null, 'victory', 0.4);
+  }
+
+  /** Marks the tiles where reinforcements may arrive, drawing back until both edges of the field are in view as the choice opens. */
+  setArrivals(tiles: { x: number; y: number }[] | null) {
+    if (tiles && !this.arrivals) {
+      this.rig.showField(((this.rotationDeg ?? 0) * Math.PI) / 180);
+    }
+    this.arrivals = tiles;
+    this.overlayDirty = true;
   }
 
   setOptions(opts: Partial<BattlefieldOptions>) {
@@ -509,7 +519,7 @@ export class Battlefield {
     }
     if (this.overlayDirty) {
       this.overlayDirty = false;
-      const res = paintOverlay(this.overlay.data, this.state, this.hover, this.reachCache);
+      const res = paintOverlay(this.overlay.data, this.state, this.hover, this.reachCache, this.arrivals);
       this.reachCache = res.reachCache;
       this.overlay.tex.needsUpdate = true;
       const sel = this.state.regiments.find(r => r.id === this.state!.selectedUnitId);

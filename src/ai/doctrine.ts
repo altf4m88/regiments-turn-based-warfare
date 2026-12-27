@@ -1,9 +1,9 @@
 import { DOCTRINES, doctrineOf, nationOf } from '../game/engine';
 import { ArmyDoctrine, GameState, Nation } from '../game/types';
 
-/** The same words for either army, or each army's own. */
-type Advice = string | Record<Nation, string>;
-const adviceFor = (a: Advice, nation: Nation) => (typeof a === 'string' ? a : a[nation]);
+/** The same words for every army, or each army's own. */
+type Advice = string | Partial<Record<Nation, string>>;
+const adviceFor = (a: Advice, nation: Nation) => (typeof a === 'string' ? a : a[nation] ?? '');
 
 /** How to fight with each army, for an AI general commanding it. */
 const PLAYBOOK: Record<Exclude<ArmyDoctrine, 'balanced'>, Advice> = {
@@ -40,6 +40,17 @@ const PLAYBOOK: Record<Exclude<ArmyDoctrine, 'balanced'>, Advice> = {
 - The Young Guard fires in any direction at range 2, and charges with the bayonet when it attacks an adjacent enemy, without having to turn first. With 4 MP it keeps ahead of the line: use it to reach a flank and strike the same turn, and to hunt skirmishers, which it can answer. It cannot form square or block a gap, so keep it away from his hussars.
 - If he forms squares, your gun deals them double damage and your lancers ride at them. He has no safe answer to your horse, so keep it threatening him everywhere.
 - Your four line battalions cannot hold a long front. Keep them together round the center.`,
+    prussian: `You command six regiments of Landwehr and two of Volunteer Jäger with four line battalions, two guns and one hussar regiment. You have more regiments than anyone; use their numbers, get close, and win hand to hand.
+- The Landwehr fires poorly (about 90 to a line regiment at range 2) but fights hand to hand almost as hard as line infantry (about 160, and 240 in the flank). Do not let it stand and trade volleys: march it up through cover or behind your line, and charge. It forms squares, blocks gaps and entrenches like line infantry.
+- Line infantry and Landwehr standing next to a regiment of Volunteer Jäger, diagonals included, deal 15% more damage in every fight. Keep each of the two in the middle of an attack, one step behind the front, with as many battalions beside it as you can. Two of them beside the same battalion count once.
+- Volunteer Jäger also skirmish like light infantry: range 3 in any direction, and enemy line infantry cannot fire back. Keep them away from his hussars, which deal ×2.5 to them.
+- Landwehr is cheap: 240 supply, with no limit. Replace losses every turn you can afford it, and keep the tiles round your Command Center clear for them.
+- You have one hussar regiment and two guns. Let the guns soften the place you mean to break, and be ready to form squares when his horse comes.`,
+    russian: `You command two Position Batteries and two regiments of Don Cossacks with six line battalions, two light battalions and one hussar regiment. Build the battle round the big guns, and let the Cossacks trouble him everywhere else.
+- A Position Battery has range 8 and hits half as hard again as a cannon (about 70 to a line regiment). At range 1 or 2 it fires canister for double damage: about 140 from the front, 210 in the flank, 280 to a square. It has only 1 MP, so each turn it moves one tile (two along a road), or turns, or fires, or puts up palisades. Bring both up early beside your line until they cover the center, and then stay and fire every turn.
+- They cannot get away, so never leave them alone: keep line infantry on both sides of them, and dare him to come into canister range.
+- Don Cossacks have 7 MP and charge adjacent enemies, but strike lightly: about 75 to a line regiment from the front and 155 in the flank, and nothing to speak of against a square. Use them on flanks, on guns and on regiments already broken, to seize supply nodes, and to threaten his Command Center.
+- Cossacks you call up need not arrive at your Command Center: \`spawn cossacks <x>:<y>\` brings them in on the left or right edge of the map (x 0 or 19), more than 3 tiles from every enemy and outside his 4 home rows. The state lists the tiles open now. They cost 330 supply and at most four may be in the field; bring them in level with his flank or behind his line, where they act next turn.`,
   },
 };
 
@@ -52,6 +63,8 @@ const COUNTER: Record<Exclude<ArmyDoctrine, 'balanced'>, Advice> = {
   national: {
     british: 'a British National corps: two regiments of Royal Marines (IDs like p1-m1), a Rocket Troop (p1-r1) and a long line of seven battalions, but no cannon. The marines cross rivers for 1 MP a tile and fight in them without a penalty, so watch the river: they will come up it onto your flank. The rockets have range 5 and may do nothing or do terrible harm; ride them down with cavalry, and do not stand in squares near them. Your cannon outrange everything he has.',
     french: 'a French National corps: two regiments of Polish Lancers (IDs like p2-la1), two of the Young Guard (p2-yg1) and a thin line of four battalions with one gun. Squares do not protect you from the lancers, though they still give them full fire: against lancers, face them, keep your flanks covered by other regiments, and shoot them on the way in. The Young Guard fires in any direction and charges, but it cannot form square, so send your hussars at it. His line is short: press it hard.',
+    prussian: 'a Prussian National corps: six regiments of Landwehr (IDs like p2-lw1), two of Volunteer Jäger (p2-vj1), four line battalions, two guns and one hussar regiment. The Landwehr fires poorly but fights hand to hand almost as hard as line infantry, so shoot it down at range 2 or more as it comes on, and strike it before it can charge you. Line infantry and Landwehr next to Volunteer Jäger hit 15% harder: ride those down first with hussars (×2.5 against them). He has little horse, so his flanks are open to yours.',
+    russian: 'a Russian National corps: two Position Batteries (IDs like p2-pb1), two regiments of Don Cossacks (p2-co1), six line battalions, two light battalions and one hussar regiment. The batteries outrange everything but cannon and fire canister for double damage at range 1 or 2, but they move one tile a turn: go round them, take them in the flank with cavalry, or keep out of their range, and never form a square in front of them. New Cossacks can ride in on the left or right edge of the map, more than 3 tiles from your regiments and outside your 4 home rows, so watch both edges, do not leave guns or supply nodes unguarded there, and keep a regiment by your Command Center.',
   },
 };
 

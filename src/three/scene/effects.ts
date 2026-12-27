@@ -367,6 +367,15 @@ export class Effects {
   }
 
   /** Seconds until a shot fired now over this distance makes its first graze. */
+  /** Musket balls out of a tin, spreading from the muzzle across a target's front. */
+  canister(from: THREE.Vector3, to: THREE.Vector3) {
+    const d = from.distanceTo(to), dur = 0.1 + d / 16;
+    for (let i = 0; i < 30; i++) {
+      const x = to.x + rand(-1, 1), y = to.y + rand(0.05, 0.6), z = to.z + rand(-1, 1), life = dur * rand(0.85, 1.1);
+      this.fire_.spawn({ x: from.x, y: from.y, z: from.z, vx: (x - from.x) / life, vy: (y - from.y) / life, vz: (z - from.z) / life, life, s0: 0.026, s1: 0.02, stretch: 7, tile: FIRE.spark, r: 1.5, g: 1.15, b: 0.75, a: 0.85, fadeIn: 0.01 });
+    }
+  }
+
   static flightTime(dist: number) {
     return 0.18 + dist * 0.035;
   }

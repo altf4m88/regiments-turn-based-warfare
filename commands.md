@@ -39,9 +39,9 @@ This document provides a comprehensive list of commands, their usage, and the ru
 | `rtl` | `rtl <id>` | Rotates a unit 90° counter-clockwise. Costs 1 MP. |
 | `rlt` | `rlt <id>` | Alias for `rtl`. |
 | `rtn` `rte` `rts` `rtw` | `rtn <id>` | Faces a unit north, east, south or west. Costs 1 MP. |
-| `box` | `box <id>` | Toggles Box Formation (Line Infantry, Grenadiers and Royal Marines only, 1 MP). 360° fire; cavalry deal only 25% damage to it (Polish Lancers: full damage) and take full return fire. The square deals half damage to non-cavalry, cannot move, and takes double damage from cannon and rockets. |
-| `pal` | `pal <id>` | Toggles Palisades (Cannons only, all remaining MP). +70% defense, but restricts firing to a 90° cone and the gun cannot move or rotate. |
-| `spawn` | `spawn <type>` | Spawns a new unit at an adjacent empty tile near your Command Center. Types: `line_infantry`, `grenadiers` (at most 3 in the field at once), `light_infantry`, `cannon`, `hussars`, `chasseurs`; British only: `marines` (at most 2), `rockets` (at most 1); French only: `lancers` (at most 2), `young_guard` (at most 3). New units get ids like `p1-l7`. |
+| `box` | `box <id>` | Toggles Box Formation (Line Infantry, Grenadiers, Royal Marines and Landwehr only, 1 MP). 360° fire; cavalry deal only 25% damage to it (Polish Lancers: full damage) and take full return fire. The square deals half damage to non-cavalry, cannot move, and takes double damage from cannon and rockets. |
+| `pal` | `pal <id>` | Toggles Palisades (Cannons and Position Batteries only, all remaining MP). +70% defense, but restricts firing to a 90° cone and the gun cannot move or rotate. |
+| `spawn` | `spawn <type> [<x>:<y>]` | Spawns a new unit at an adjacent empty tile near your Command Center. Types: `line_infantry`, `grenadiers` (at most 3 in the field at once), `light_infantry`, `cannon`, `hussars`, `chasseurs`; British only: `marines` (at most 2), `rockets` (at most 1); French only: `lancers` (at most 2), `young_guard` (at most 3); Prussian only: `landwehr`, `volunteer_jaeger` (at most 2); Russian only: `cossacks` (at most 4), `position_battery` (at most 2). Only Don Cossacks can name their tile, with `spawn cossacks <x>:<y>`: an empty tile on the left or right edge of the map, not a river or hills, more than 3 tiles from every enemy regiment and outside the enemy's 4 home rows. New units get ids like `p1-l7`. |
 
 ---
 
@@ -59,7 +59,7 @@ This document provides a comprehensive list of commands, their usage, and the ru
     -   **Bayonet Charge**: Line Infantry (not in a square) that engages an adjacent enemy charges instead of firing. Entrenchment and palisades protect neither side, the charge deals +20%, and the defender always fights back at −10% (half that if charged in the flank or rear).
     -   **Grenades**: Grenadiers fight as Line Infantry, but when they charge they throw hand grenades first: double damage instead of +20%, no cover protects the target, and only its survivors fight back.
     -   **Cavalry**: Devastating against Light Infantry in the open and Line Infantry flanks.
-    -   **National regiments**: Royal Marines fight as Line Infantry and move freely in rivers. The Rocket Troop's salvoes do anything from nothing to 2.5 times their normal damage. Polish Lancers charge like Hussars, and squares do not stop them. The Young Guard fires and charges in any direction.
+    -   **National regiments**: Royal Marines fight as Line Infantry and move freely in rivers. The Rocket Troop's salvoes do anything from nothing to 2.5 times their normal damage. Polish Lancers charge like Hussars, and squares do not stop them. The Young Guard fires and charges in any direction. Landwehr fire poorly but fight hand to hand like Line Infantry. Volunteer Jäger fight as Light Infantry, and Line Infantry and Landwehr next to them deal 15% more damage. Don Cossacks charge like lighter Hussars and can arrive on a flank. A Position Battery deals double damage at 1 or 2 tiles.
     -   **Cannons**: Long range, but weak at close range (adjacent). Deal double damage to units in Box Formation.
     -   **Squares**: Cavalry (except Polish Lancers) deal only 25% damage to Line Infantry in Box Formation and take full return fire; the square's own fire is halved against everything except cavalry.
 4.  **Supply**:

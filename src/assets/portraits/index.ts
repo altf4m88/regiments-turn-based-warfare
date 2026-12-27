@@ -30,6 +30,46 @@ import generalRaevsky from './general-raevsky.jpg';
 import generalMiloradovich from './general-miloradovich.jpg';
 import atamanPlatov from './ataman-platov.jpg';
 import generalWittgenstein from './general-wittgenstein.jpg';
+import archdukeCharles from './archduke-charles.jpg';
+import marshalSchwarzenberg from './marshal-schwarzenberg.jpg';
+import generalRadetzky from './general-radetzky.jpg';
+import generalHiller from './general-hiller.jpg';
+import princeLiechtenstein from './prince-liechtenstein.jpg';
+import marshalBellegarde from './marshal-bellegarde.jpg';
+import generalKlenau from './general-klenau.jpg';
+import generalGyulai from './general-gyulai.jpg';
+import princePoniatowski from './prince-poniatowski.jpg';
+import generalDabrowski from './general-dabrowski.jpg';
+import generalZajaczek from './general-zajaczek.jpg';
+import generalChlopicki from './general-chlopicki.jpg';
+import generalKniaziewicz from './general-kniaziewicz.jpg';
+import generalKrasinski from './general-krasinski.jpg';
+import generalSokolnicki from './general-sokolnicki.jpg';
+import colonelKozietulski from './colonel-kozietulski.jpg';
+import generalCastanos from './general-castanos.jpg';
+import generalPalafox from './general-palafox.jpg';
+import generalBlake from './general-blake.jpg';
+import generalLaRomana from './general-la-romana.jpg';
+import generalAlvarez from './general-alvarez.jpg';
+import elEmpecinado from './el-empecinado.jpg';
+import generalMina from './general-mina.jpg';
+import generalMorillo from './general-morillo.jpg';
+import generalWrede from './general-wrede.jpg';
+import generalDeroy from './general-deroy.jpg';
+import crownPrinceLudwig from './crown-prince-ludwig.jpg';
+import generalRaglovich from './general-raglovich.jpg';
+import generalSiebein from './general-siebein.jpg';
+import generalPappenheim from './general-pappenheim.jpg';
+import colonelSeyssel from './colonel-seyssel.jpg';
+import princeKarl from './prince-karl.jpg';
+import generalThielmann from './general-thielmann.jpg';
+import generalLeCoq from './general-le-coq.jpg';
+import generalZeschau from './general-zeschau.jpg';
+import generalFunck from './general-funck.jpg';
+import generalGablenz from './general-gablenz.jpg';
+import generalLangenau from './general-langenau.jpg';
+import colonelLeysser from './colonel-leysser.jpg';
+import majorCerrini from './major-cerrini.jpg';
 
 /**
  * Portraits of the historical commanders, by the name the game uses for them (see
@@ -70,4 +110,44 @@ export const PORTRAITS: Record<string, string> = {
   'General Miloradovich': generalMiloradovich,
   'Ataman Platov': atamanPlatov,
   'General Wittgenstein': generalWittgenstein,
+  'Archduke Charles': archdukeCharles,
+  'Marshal Schwarzenberg': marshalSchwarzenberg,
+  'General Radetzky': generalRadetzky,
+  'General Hiller': generalHiller,
+  'Prince Liechtenstein': princeLiechtenstein,
+  'Marshal Bellegarde': marshalBellegarde,
+  'General Klenau': generalKlenau,
+  'General Gyulai': generalGyulai,
+  'Prince Poniatowski': princePoniatowski,
+  'General Dąbrowski': generalDabrowski,
+  'General Zajączek': generalZajaczek,
+  'General Chłopicki': generalChlopicki,
+  'General Kniaziewicz': generalKniaziewicz,
+  'General Krasiński': generalKrasinski,
+  'General Sokolnicki': generalSokolnicki,
+  'Colonel Kozietulski': colonelKozietulski,
+  'General Castaños': generalCastanos,
+  'General Palafox': generalPalafox,
+  'General Blake': generalBlake,
+  'General La Romana': generalLaRomana,
+  'General Álvarez': generalAlvarez,
+  'El Empecinado': elEmpecinado,
+  'General Mina': generalMina,
+  'General Morillo': generalMorillo,
+  'General Wrede': generalWrede,
+  'General Deroy': generalDeroy,
+  'Crown Prince Ludwig': crownPrinceLudwig,
+  'General Raglovich': generalRaglovich,
+  'General Siebein': generalSiebein,
+  'General Pappenheim': generalPappenheim,
+  'Colonel Seyssel': colonelSeyssel,
+  'Prince Karl': princeKarl,
+  'General Thielmann': generalThielmann,
+  'General Le Coq': generalLeCoq,
+  'General Zeschau': generalZeschau,
+  'General Funck': generalFunck,
+  'General Gablenz': generalGablenz,
+  'General Langenau': generalLangenau,
+  'Colonel Leyßer': colonelLeysser,
+  'Major Cerrini': majorCerrini,
 };

@@ -34,7 +34,7 @@ The Capture Point tile itself gives its occupant −30% defense, so do not leave
 
 ## 3. Regiments
 
-Regiment IDs look like `p1-l3`: the player, then the type (`l` line infantry, `g` grenadiers, `li` light infantry, `c` cannon, `h` hussars, `ch` chasseurs, `m` Royal Marines, `r` Rocket Troop, `la` Polish Lancers, `yg` Young Guard), then a number. Reinforcements get the next free number, for example `p1-l7`.
+Regiment IDs look like `p1-l3`: the player, then the type (`l` line infantry, `g` grenadiers, `li` light infantry, `c` cannon, `h` hussars, `ch` chasseurs, `m` Royal Marines, `r` Rocket Troop, `la` Polish Lancers, `yg` Young Guard, `lw` Landwehr, `vj` Volunteer Jäger, `co` Don Cossacks, `pb` Position Battery), then a number. Reinforcements get the next free number, for example `p1-l7`.
 
 | Type | Men | MP | Range | Can fire at |
 | :--- | :---: | :---: | :---: | :--- |
@@ -48,16 +48,24 @@ Regiment IDs look like `p1-l3`: the player, then the type (`l` line infantry, `g
 | Rocket Troop (British only) | 150 | 4 | 5 | Any direction. Each salvo does anything from nothing to 2.5 times its normal damage. Only 30% damage at distance 1. |
 | Polish Lancers (French only) | 400 | 6 | 1 | Any direction (lance charge, adjacent targets only). Squares give no protection against them. |
 | Young Guard (French only) | 700 | 4 | 2 | Any direction. At distance 1 it charges with the bayonet, also in any direction. |
+| Landwehr (Prussian only) | 850 | 3 | 2 | Only ahead, in the same lane as line infantry, hand to hand at distance 1. Fires poorly, fights well. |
+| Volunteer Jäger (Prussian only) | 500 | 4 | 3 | Any direction. Line infantry and Landwehr next to them deal 15% more damage. |
+| Don Cossacks (Russian only) | 400 | 7 | 1 | Any direction (lance charge, adjacent targets only). Reinforcements can arrive on the map's left and right edges. |
+| Position Battery (Russian only) | 240 | 1 | 8 | Any direction (a 90° cone ahead when palisaded). Double damage at distance 1 and 2. |
 
-**Facing.** A regiment that marches ends up facing the direction of its last step. Line infantry, grenadiers and Royal Marines usually need a rotation (1 MP) after a march to face the enemy, so leave MP for it.
+**Facing.** A regiment that marches ends up facing the direction of its last step. Line infantry, grenadiers, Royal Marines and Landwehr usually need a rotation (1 MP) after a march to face the enemy, so leave MP for it.
 
 **Grenadiers fight as line infantry** in every rule below that names line infantry (firing lane, bayonet, squares, Zone of Control, hussars in the flank, skirmishers taking no return fire), except that they also have grenades.
 
-**The national regiments.** Each army has two kinds of regiment the other cannot raise.
+**The national regiments.** The British, French, Prussian and Russian armies each have two kinds of regiment no other army can raise.
 - **Royal Marines fight as line infantry** in every rule below that names line infantry. They also enter a river for 1 MP instead of 3 and take no −20% there, so a river is an open road for them and an obstacle for everyone else.
 - **The Rocket Troop** follows the rules for cannon below (30% at distance 1, ×0.5 against entrenched regiments, ×2 against squares), but it cannot build palisades. Its salvoes are wild: against line infantry in the open it averages about 65, and any one salvo does between 0 and about 130.
 - **Polish Lancers** follow the rules for hussars below, with two differences: they do full damage to squares, and they have no bonus against light infantry. A charge deals about 125 to line infantry from the front or in a square, and about 250 in the flank.
 - **The Young Guard** charges with the bayonet as line infantry do, but needs no facing for it. It cannot form a square and exerts no Zone of Control. It is not line infantry: skirmishers that attack it take its return fire, and hussars deal +50% in its flank rather than ×2.
+- **The Landwehr fights as line infantry** in every rule below that names line infantry (firing lane, bayonet, squares, Zone of Control). Its fire is weak, about 90 to a line regiment at range 2 against line infantry's 160, but its charge deals about 160 from the front and 240 in the flank.
+- **Volunteer Jäger** fight as light infantry in every rule below that names light infantry, and their neighbors fight better: line infantry and Landwehr of the same army on any of the 8 tiles around them deal 15% more damage, when attacking and when fighting back. Several beside the same regiment count once.
+- **Don Cossacks** follow the rules for hussars below, but strike more lightly and have no bonus against light infantry: a charge deals about 75 to line infantry from the front and 155 in the flank. Called up as reinforcements, they may arrive beside the Command Center like everyone else, or on any empty tile of the map's left or right edge (x 0 or 19) that is not a river or hills, is more than 3 tiles from every enemy regiment and lies outside the enemy's 4 home rows.
+- **The Position Battery** follows the rules for cannon below, palisades included, with one difference: at distance 1 and 2 it fires canister and deals double damage, with no reduction at distance 1. It deals about 70 to line infantry at long range and about 140 with canister, also when it fires back. With 1 MP it can do one thing a turn: move a tile (two along a road, never onto hills or into a river), turn, fire, entrench or build palisades.
 
 **Damage.** A regiment's damage grows with its remaining men, so a battered regiment hits softer. The target's defense is its base defense plus terrain, +60% if entrenched and +70% if palisaded (95% at most). Modifiers:
 
@@ -86,14 +94,14 @@ Each unit command names a regiment by ID, and its cost comes out of that regimen
 | `rtn <id>` · `rte <id>` · `rts <id>` · `rtw <id>` | Face north, east, south or west | 1 MP |
 | `rtr <id>` · `rtl <id>` | Turn 90° right or left | 1 MP |
 | `ent <id>` | Dig in: +60% defense, and cannon deal half damage to it. An entrenched regiment cannot move. Not allowed on the Capture Point. `ent <id>` again leaves the earthworks. | Digging in: all remaining MP (at least 1). Leaving: 1 MP |
-| `box <id>` | Line infantry, grenadiers and Royal Marines only: form or disband a square (see Box Formation) | 1 MP |
-| `pal <id>` | Cannon only: put up or take down palisades. Palisades give +70% defense; a palisaded gun can only fire in a 90° cone ahead and cannot move or rotate. | All remaining MP (at least 1) |
-| `spawn <type>` | Call up a reinforcement: `line_infantry`, `grenadiers` (at most 3 in the field at once), `light_infantry`, `cannon`, `hussars` or `chasseurs`. The British can also raise `marines` (at most 2) and `rockets` (at most 1), and the French `lancers` (at most 2) and `young_guard` (at most 3). It appears on an empty tile next to your Command Center (not river or hills) with no MP, and cannot act until your next turn. | Supply: line infantry 300, light infantry 360, hussars 450, chasseurs 540, cannon 600, grenadiers 750, marines 360, rockets 540, lancers 600, young guard 480 (also listed in each turn's state) |
+| `box <id>` | Line infantry, grenadiers, Royal Marines and Landwehr only: form or disband a square (see Box Formation) | 1 MP |
+| `pal <id>` | Cannon and Position Batteries only: put up or take down palisades. Palisades give +70% defense; a palisaded gun can only fire in a 90° cone ahead and cannot move or rotate. | All remaining MP (at least 1) |
+| `spawn <type>` | Call up a reinforcement: `line_infantry`, `grenadiers` (at most 3 in the field at once), `light_infantry`, `cannon`, `hussars` or `chasseurs`. The British can also raise `marines` (at most 2) and `rockets` (at most 1), and the French `lancers` (at most 2) and `young_guard` (at most 3), the Prussians `landwehr` and `volunteer_jaeger` (at most 2), and the Russians `cossacks` (at most 4) and `position_battery` (at most 2). It appears on an empty tile next to your Command Center (not river or hills) with no MP, and cannot act until your next turn. Only Don Cossacks can choose their tile, with `spawn cossacks <x>:<y>`: see The national regiments. | Supply: line infantry 300, light infantry 360, hussars 450, chasseurs 540, cannon 600, grenadiers 750, marines 360, rockets 540, lancers 600, young guard 480, landwehr 240, volunteer jaeger 390, cossacks 330, position battery 750 (also listed in each turn's state) |
 | `end` | End your turn | |
 
 You also have free information commands: `status`, `whoami`, `ls` (your regiments), `ls all`, `ls map`, `ls tile <x>:<y>`, `ls info <id>` and `ls costs`. You rarely need them, because the state you receive already shows everything.
 
-**Box Formation.** Use it when enemy cavalry is close. A square fires in every direction, cannot be flanked, and takes only 25% damage from hussars and chasseurs, which also take its full return fire. It is **no protection from Polish Lancers**, who deal their full damage to it, though they take its full fire too. A square cannot move, deals only half damage to infantry and cannon, and takes **double damage from cannon and rockets**. Disband it once the cavalry threat has passed.
+**Box Formation.** Use it when enemy cavalry is close. A square fires in every direction, cannot be flanked, and takes only 25% damage from hussars and chasseurs, which also take its full return fire. It is **no protection from Polish Lancers**, who deal their full damage to it, though they take its full fire too. A square cannot move, deals only half damage to infantry and cannon, and takes **double damage from cannon, Position Batteries and rockets**. Disband it once the cavalry threat has passed.
 
 **Supply.** You gain +50 supply at the start of each of your turns while you hold your Command Center, plus +25 for each supply node you own. Capture a node by moving any regiment onto it; it stays yours until an enemy steps on it. Keep the tiles around your Command Center clear, or reinforcements will have nowhere to appear.
 

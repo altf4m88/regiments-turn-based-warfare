@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Lod, V3 } from '../core/GeoBuilder';
-import { Faction } from '../../game/types';
+import { Nation } from '../../game/types';
 import { clamp } from '../core/constants';
 import { Batch, BatchSet } from './batches';
 import {
@@ -129,6 +129,9 @@ export const FOOT = {
   // Charge bayonets, and the thrust.
   level: pose({ w: [-0.066, 0.262, 0.036], dir: [0.12, 0.16, 1], up: [0, 1, 0], r: -0.012, l: 0.092, re: [-0.8, -0.1, -0.9], le: [0.4, -1, 0.1], torso: [-0.55, 0.12, 0], head: [0.5, -0.06, 0] }),
   thrust: pose({ w: [-0.05, 0.292, 0.128], dir: [0.1, 0.12, 1], up: [0, 1, 0], r: -0.012, l: 0.075, re: [-0.8, 0.2, -0.7], le: [0.5, -1, 0], torso: [-0.35, 0.3, 0], head: [0.32, -0.16, 0] }),
+  // The musket clubbed: swung up by the barrel, and the butt brought down on the enemy.
+  clubUp: pose({ w: [-0.108, 0.57, -0.028], dir: [0.26, -0.72, 0.52], up: [0, 0.5, 0.8], r: 0.2, l: 0.27, re: [-0.9, 0.2, -0.3], le: [0.8, 0.1, 0.3], torso: [-0.3, -0.12, -0.05], head: [0.22, 0.02, 0] }),
+  clubDown: pose({ w: [-0.052, 0.27, 0.35], dir: [0.06, 0.2, -0.96], up: [0, 0.96, 0.2], r: 0.2, l: 0.27, re: [-0.9, -0.3, -0.4], le: [0.8, -0.6, 0], torso: [0.18, 0.42, 0], head: [-0.1, -0.22, 0] }),
   // A grenade: the match blown on, the arm drawn back, and the throw; the musket waits in the left hand.
   light: pose({ w: [0.08, 0.262, 0.05], dir: [0.12, 1, -0.02], up: [0.2, 0, 1], l: 0.01, r: [-0.034, 0.33, 0.112], le: [0.9, -0.3, -0.5], re: [-1, -0.6, 0], head: [-0.1, 0.24, 0] }),
   windup: pose({ w: [0.074, 0.268, 0.082], dir: [0.2, 1, 0.12], up: [0.2, 0, 1], l: 0.01, r: [-0.15, 0.425, -0.105], le: [0.9, -0.4, -0.3], re: [-0.8, -0.2, -0.7], torso: [-0.62, -0.16, -0.08], head: [0.5, -0.06, 0] }),
@@ -195,8 +198,8 @@ export interface RiderKit extends HumanKit {
   legs: { frontUpper: Batch; frontLower: Batch; hindUpper: Batch; hindLower: Batch };
 }
 
-export const footKit = (B: BatchSet, kind: FootKind, weapon: FootWeapon | null, n: Faction, lod: Lod): FootKit => {
-  const many = kind === 'line' || kind === 'grenadier' ? 192 : kind === 'youngGuard' || kind === 'marine' ? 96 : 48;
+export const footKit = (B: BatchSet, kind: FootKind, weapon: FootWeapon | null, n: Nation, lod: Lod): FootKit => {
+  const many = kind === 'line' || kind === 'grenadier' || kind === 'landwehr' ? 192 : kind === 'youngGuard' || kind === 'marine' ? 96 : 48;
   const k = `${kind}:${n}:${lod}`;
   return {
     body: B.get(`f-body:${k}`, () => buildFootBody(kind, n, lod), many),
@@ -209,7 +212,7 @@ export const footKit = (B: BatchSet, kind: FootKind, weapon: FootWeapon | null, 
   };
 };
 
-export const riderKit = (B: BatchSet, body: RiderBody, weapon: RiderWeapon, coat: number, n: Faction, lod: Lod): RiderKit => {
+export const riderKit = (B: BatchSet, body: RiderBody, weapon: RiderWeapon, coat: number, n: Nation, lod: Lod): RiderKit => {
   const k = `${body}:${n}:${lod}`, h = `${coat}:${lod}`;
   return {
     body: B.get(`r-body:${k}`, () => buildRiderBody(body, n, lod), 32),

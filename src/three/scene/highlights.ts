@@ -64,6 +64,7 @@ const COLORS = {
   range: new THREE.Color('#f87171'),
   path: new THREE.Color('#e0ecff'),
   friendly: new THREE.Color('#fde68a'),
+  arrival: new THREE.Color('#ffc53d'),
 };
 
 export interface HoverInfo {
@@ -77,18 +78,20 @@ export interface HoverInfo {
 /**
  * Paints the per-tile overlay texture: movement range, dangerous gaps, firing
  * arcs and attackable targets for the selected regiment, plus a path preview
- * to the hovered tile.
+ * to the hovered tile. Or, while the player chooses where reinforcements arrive,
+ * the tiles open to them.
  */
 export const paintOverlay = (
   data: Uint8Array,
   state: GameState,
   hover: { x: number; y: number } | null,
   reachCache: { id: string; sig: string; reach: Reach } | null,
+  arrivals: { x: number; y: number }[] | null = null,
 ): { hover: HoverInfo | null; reachCache: { id: string; sig: string; reach: Reach } | null } => {
   data.fill(0);
   const sel = state.regiments.find(r => r.id === state.selectedUnitId);
   let hoverInfo: HoverInfo | null = hover ? { x: hover.x, y: hover.y, path: null, cost: null, attack: false } : null;
-  if (!sel) return { hover: hoverInfo, reachCache: null };
+  if (!sel && !arrivals) return { hover: hoverInfo, reachCache: null };
 
   const set = (x: number, y: number, c: THREE.Color, a: number) => {
     const i = (y * MAP_N + x) * 4;
@@ -99,6 +102,9 @@ export const paintOverlay = (
     data[i + 2] = Math.round(c.b * 255);
     data[i + 3] = Math.round(a * 255);
   };
+
+  if (arrivals) for (const t of arrivals) set(t.x, t.y, COLORS.arrival, hover?.x === t.x && hover?.y === t.y ? 0.92 : 0.66);
+  if (!sel) return { hover: hoverInfo, reachCache: null };
 
   const mine = sel.owner === state.currentPlayer && !state.winner && !isAiPlayer(state, state.currentPlayer);
   const occupiedBy = new Map(state.regiments.map(r => [key(r.x, r.y), r]));

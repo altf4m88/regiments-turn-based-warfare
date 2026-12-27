@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Nation, Regiment, UnitType } from '../../game/types';
-import { UNIT_LABELS, isArtillery, isCavalry, isHeavyInfantry, isShockCavalry } from '../../game/engine';
-import { NATION_CSS, TILE, WATER_LEVEL, angleDelta, clamp, facingToHeading, smoothstep } from '../core/constants';
+import { CANISTER, UNIT_LABELS, isArtillery, isCavalry, isGuns, isHeavyInfantry, isLightInfantry, isShockCavalry } from '../../game/engine';
+import { TEAM } from '../../ui/teamColors';
+import { TILE, WATER_LEVEL, angleDelta, clamp, facingToHeading, smoothstep } from '../core/constants';
 import { hashString } from '../core/noise';
 import { FootKind, FootWeapon, COLOUR_HANG, MUSKET, ROCKET_TAIL, buildRocket } from '../models/soldierModels';
 import { GUIDON_HANG, HORSE_VARIANTS, LANCE_TIP, RiderBody, RiderWeapon, SABRE } from '../models/horseModels';
-import { GUN, RACK, WHEEL_R, WHEEL_X, buildBatteryKit, buildGun, buildRocketCar, buildRocketKit, buildWheel } from '../models/gunModels';
-import { FOOT_KIT } from '../models/uniforms';
+import { GUNS, GunPiece, RACK, WHEEL_R, WHEEL_X, buildBatteryKit, buildGun, buildRocketCar, buildRocketKit, buildWheel } from '../models/gunModels';
+import { FOOT_KIT, hasOwnUniform } from '../models/uniforms';
 import { buildEarthworks, buildPalisade } from '../models/fieldworks';
 import { disposeFlagMesh, makeFlagMesh, makeFlagTexture } from '../models/flags';
 import { Effects } from '../scene/effects';
@@ -17,10 +18,10 @@ import { TerrainModel } from '../world/TerrainModel';
 import { Lod } from '../core/GeoBuilder';
 import { BatchSet } from './batches';
 import { ContactShadows } from './contactShadows';
-import { FormationMode, RAMMING, RANK_FIGURES, Slot, isFront, modeFor, rankSlots, specialSlot } from './formations';
+import { FormationMode, RAMMING, RANK_FIGURES, Slot, TWIN_X, isFront, modeFor, rankSlots, specialSlot } from './formations';
 import { FOOT, FootKit, MOUNTED, Pose, RiderKit, STAFF, Sink, clonePose, footKit, lieFlat, mixPose, onWeapon, pushDropped, pushFoot, pushRider, riderKit, weaponPoint } from './rig';
 
-type Role = 'rank' | 'bearer' | 'officer' | 'drummer' | 'gun' | 'guidon';
+type Role = 'rank' | 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon';
 
 export interface Figure {
   role: Role;
@@ -141,6 +142,10 @@ const RANK_KIND: Record<UnitType, FootKind | RiderBody> = {
   young_guard: 'youngGuard',
   marines: 'marine',
   rockets: 'rocketeer',
+  landwehr: 'landwehr',
+  volunteer_jaeger: 'volunteerJaeger',
+  cossacks: 'cossack',
+  position_battery: 'gunner',
 };
 
 const SPEED: Record<UnitType, number> = {
@@ -154,6 +159,10 @@ const SPEED: Record<UnitType, number> = {
   young_guard: 2.0,
   marines: 1.7,
   rockets: 2.0,
+  landwehr: 1.7,
+  volunteer_jaeger: 2.1,
+  cossacks: 3.6,
+  position_battery: 1.1,
 };
 
 const GLYPH: Record<UnitType, string> = {
@@ -167,7 +176,12 @@ const GLYPH: Record<UnitType, string> = {
   young_guard: '★',
   marines: '⚓︎',
   rockets: '☄',
+  landwehr: '✚',
+  volunteer_jaeger: '⁘',
+  cossacks: '➹',
+  position_battery: '◉',
 };
+
 
 /** Reinforcements get long ids (`1-hussars-1712345678901`); abbreviate unless hovered/selected. */
 const idHtml = (id: string) => {
@@ -217,6 +231,8 @@ export class RegimentVisual {
   /** Fights in close ranks: volleys, bayonet charges, and columns on the march. */
   private readonly formed: boolean;
   private readonly mounted: boolean;
+  /** Fights in open order on foot, from cover and on one knee. */
+  private readonly skirmisher: boolean;
   readonly nation: Nation;
   readonly anchor = new THREE.Vector2();
   heading: number;
@@ -268,6 +284,7 @@ export class RegimentVisual {
     this.heavy = isHeavyInfantry(data);
     this.formed = this.heavy || data.type === 'young_guard';
     this.mounted = isCavalry(data);
+    this.skirmisher = isLightInfantry(data);
     this.nation = opts.nation;
     this.seed = hashString(data.id);
     this.anchor.set((data.x + 0.5) * TILE, (data.y + 0.5) * TILE);
@@ -319,37 +336,41 @@ export class RegimentVisual {
     switch (this.type) {
       case 'line_infantry':
       case 'grenadiers': return ['bearer', 'officer', 'drummer'];
+      case 'landwehr':
       case 'marines': return ['bearer', 'officer'];
       case 'young_guard': return ['officer', 'drummer'];
+      case 'volunteer_jaeger':
       case 'light_infantry': return ['officer'];
       case 'cannon':
       case 'rockets': return ['gun'];
+      case 'position_battery': return ['gun', 'gun2'];
       default: return ['guidon'];
     }
   }
 
   private makeFigure(role: Role): Figure {
     const kind = RANK_KIND[this.type];
-    const { mounted } = this;
+    const { mounted } = this, gun = role === 'gun' || role === 'gun2';
     let foot: FootKind | null = null;
-    if (!mounted && role !== 'gun') {
+    if (!mounted && !gun) {
       foot = role === 'rank' ? (kind as FootKind) : role === 'guidon' ? 'bearer' : (role as FootKind);
-      if (foot === 'officer' && this.type === 'light_infantry') foot = 'lightOfficer';
-      if (this.type === 'grenadiers') foot = foot === 'officer' ? 'grenadierOfficer' : foot === 'bearer' ? 'grenadierBearer' : foot;
+      if (foot === 'officer' && this.skirmisher) foot = 'lightOfficer';
+      if (this.type === 'grenadiers') foot = foot === 'officer' ? 'grenadierOfficer' : foot === 'bearer' ? 'grenadierBearer' : foot === 'drummer' && hasOwnUniform(this.nation, 'grenadierDrummer') ? 'grenadierDrummer' : foot;
       if (this.type === 'marines') foot = foot === 'officer' ? 'marineOfficer' : foot === 'bearer' ? 'marineBearer' : foot;
+      if (this.type === 'landwehr') foot = foot === 'officer' ? 'landwehrOfficer' : foot === 'bearer' ? 'landwehrBearer' : foot;
     }
     return {
       role,
       foot,
       rider: mounted ? (kind as RiderBody) : null,
       horse: Math.random() < 0.42 ? 0 : Math.random() < 0.55 ? 1 : Math.random() < 0.72 ? 2 : HORSE_VARIANTS - 1,
-      gun: role === 'gun',
+      gun,
       x: 0, z: 0, heading: 0, slot: 0,
       phase: Math.random() * Math.PI * 2,
       speed: 0,
       rnd: Math.random(),
       seed: 0.05 + Math.random() * 0.94,
-      pose: clonePose(mounted ? (role === 'guidon' ? MOUNTED.guidon : kind === 'hussar' ? MOUNTED.carry : kind === 'lancer' ? MOUNTED.lance : MOUNTED.carbine) : FOOT.shoulder),
+      pose: clonePose(mounted ? (role === 'guidon' ? MOUNTED.guidon : kind === 'hussar' ? MOUNTED.carry : kind === 'lancer' || kind === 'cossack' ? MOUNTED.lance : MOUNTED.carbine) : FOOT.shoulder),
       aimFrom: -1, aimTo: -1, fireAt: -1, firedAt: -9, loadTo: -1, poseUntil: -1, throwAt: -1, throwTo: null, cuts: [],
       doomed: false, dying: false, deathStart: 0, fall: 1, twist: 0, blast: null, dropped: null,
       recoil: 0, wheel: 0, kit: 1,
@@ -368,7 +389,7 @@ export class RegimentVisual {
 
   private slotOf(f: Figure): Slot {
     if (f.role === 'rank') {
-      if (this.type === 'cannon' && f.slot === 0 && this.ramming(f)) return RAMMING;
+      if (isGuns(this.data) && f.slot % 4 === 0 && this.ramming(f)) return this.type === 'cannon' ? RAMMING : { ...RAMMING, x: RAMMING.x + TWIN_X[this.pieceOf(f)] };
       return this.slots[f.slot] ?? { x: 0, z: 0, h: 0 };
     }
     return specialSlot(this.mode, f.role as 'bearer', this.rankFigures().length);
@@ -475,10 +496,13 @@ export class RegimentVisual {
     switch (this.type) {
       case 'line_infantry':
       case 'grenadiers':
+      case 'landwehr':
       case 'marines': audio.march(pos, dur, 'line'); break;
       case 'young_guard':
+      case 'volunteer_jaeger':
       case 'light_infantry': audio.march(pos, dur, 'light'); break;
       case 'cannon':
+      case 'position_battery':
       case 'rockets': audio.wheels(pos, dur); break;
       default: audio.hooves(pos, dur, 0, dist > TILE * 1.5);
     }
@@ -507,7 +531,7 @@ export class RegimentVisual {
 
   private formationWidth() {
     if (this.formed) return Math.max(0.7, Math.ceil(this.rankFigures().length / 3) * 0.17 + 0.25);
-    if (isArtillery(this.data)) return 0.8;
+    if (isArtillery(this.data)) return this.type === 'position_battery' ? 1.55 : 0.8;
     return 1.3;
   }
 
@@ -554,7 +578,7 @@ export class RegimentVisual {
     f.twist = rand(-0.9, 0.9);
     f.aimFrom = f.aimTo = f.fireAt = f.throwAt = -1;
     f.cuts.length = 0;
-    if (f.gun || f.role === 'bearer' || f.role === 'guidon' || f.foot === 'drummer') return;
+    if (f.gun || f.role === 'bearer' || f.role === 'guidon' || f.role === 'drummer') return;
     // His weapon flies from his hands and lies where it lands.
     const root = this.figureMatrix(f, new THREE.Matrix4(), this.now - 1);
     const p0 = f.pose.w.clone().applyMatrix4(root), q0 = new THREE.Quaternion().setFromRotationMatrix(root).multiply(f.pose.q);
@@ -599,14 +623,14 @@ export class RegimentVisual {
     const fx = dx / (dist || 1), fz = dz / (dist || 1);
 
     if (isShockCavalry(this.data)) {
-      const lances = this.type === 'lancers';
+      const lances = this.type === 'lancers' || this.type === 'cossacks', balks = !!opts.intoSquare && this.type !== 'lancers';
       this.aimHeading = toward;
       this.aimUntil = t0 + 3.2;
       // Horses balk at a hedge of bayonets: against a square the charge pulls up short,
-      // but lances reach the men inside it.
-      const reach = Math.max(0, dist - (opts.intoSquare ? (lances ? 1.12 : 1.15) : lances ? 0.8 : 0.62));
+      // but the Polish lances reach the men inside it.
+      const reach = Math.max(0, dist - (balks ? 1.15 : opts.intoSquare ? 1.12 : lances ? 0.8 : 0.62));
       const dur = 0.35 + reach / 3.6;
-      const hold = opts.intoSquare && !lances ? 0.8 : 1.75;
+      const hold = balks ? 0.8 : 1.75;
       const contact = t0 + 0.15 + dur;
       this.charge = { start: t0 + 0.15, contact, hold, back: 1.4, dx: fx * reach, dz: fz * reach, target: target.clone() };
       this.busyAt = contact + hold + 1.4;
@@ -620,7 +644,7 @@ export class RegimentVisual {
           this.ctx.audio.melee(target, hold + 0.3);
           this.ctx.shake(target, 0.05);
           // Each trooper cuts his way through: right, then left, then right again. A lancer thrusts.
-          const strokes = opts.intoSquare && !lances ? 1 : 3;
+          const strokes = balks ? 1 : 3;
           for (const f of this.figures) {
             if (!f.rider || f.dying || f.role === 'guidon') continue;
             const first = this.now + Math.random() * 0.3, side = Math.random() < 0.3;
@@ -663,33 +687,39 @@ export class RegimentVisual {
 
     if (this.type === 'rockets') return this.fireRockets(target, t0, opts);
 
-    if (this.type === 'cannon') {
+    if (isGuns(this.data)) {
       if (!this.data.isPalisaded) {
         this.aimHeading = toward;
         this.aimUntil = t0 + 3.5;
       }
-      const fireAt = t0 + 0.55;
-      for (const f of this.figures) if (f.role === 'rank') f.fireAt = fireAt;
-      const flight = Effects.flightTime(dist);
-      this.timeline.push({
-        at: fireAt,
-        fn: () => {
-          const g = this.figures.find(f => f.gun && !f.dying);
-          const root = g ? this.figureMatrix(g, _m, this.now) : null;
-          const src = root ? GUN.muzzle.clone().applyMatrix4(root) : me.clone().setY(me.y + 0.25);
-          const vent = root ? GUN.vent.clone().applyMatrix4(root) : src.clone();
-          const h = g ? g.heading : toward;
-          this.ctx.effects.cannonBlast(src, vent, _dir.set(Math.sin(h), GUN.tilt, Math.cos(h)));
-          const aim = target.clone().add(new THREE.Vector3(rand(-0.3, 0.3), 0, rand(-0.3, 0.3)));
-          aim.y = this.ctx.model.ground(aim.x, aim.z);
-          this.ctx.effects.cannonball(src, aim, p => this.ctx.audio.impact(p));
-          this.ctx.audio.cannon(src);
-          this.ctx.shake(src, 0.12);
-          if (g) g.recoil = 1;
-          for (const f of this.figures) if (f.role === 'rank') { f.firedAt = this.now; f.loadTo = this.now + 5.4; }
-        },
+      // A Position Battery's two pieces fire one after the other, with canister when the enemy is close.
+      const pieces: Role[] = this.type === 'cannon' ? ['gun'] : ['gun', 'gun2'];
+      const canister = this.type === 'position_battery' && Math.max(Math.abs(dx), Math.abs(dz)) < (CANISTER.range + 0.5) * TILE;
+      const flight = canister ? 0.1 + dist / 16 : Effects.flightTime(dist);
+      pieces.forEach((role, i) => {
+        const fireAt = t0 + 0.55 + i * 0.42, crew = this.figures.filter(f => f.role === 'rank' && this.pieceOf(f) === i);
+        for (const f of crew) f.fireAt = fireAt;
+        this.timeline.push({
+          at: fireAt,
+          fn: () => {
+            const g = this.figures.find(f => f.role === role && !f.dying), laid = GUNS[this.pieceKind(role)];
+            const root = g ? this.pieceMatrix(g, _m, this.now) : null;
+            const src = root ? laid.muzzle.clone().applyMatrix4(root) : me.clone().setY(me.y + 0.25);
+            const vent = root ? laid.vent.clone().applyMatrix4(root) : src.clone();
+            const h = g ? g.heading : toward;
+            this.ctx.effects.cannonBlast(src, vent, _dir.set(Math.sin(h), laid.tilt, Math.cos(h)));
+            const aim = target.clone().add(new THREE.Vector3(rand(-0.3, 0.3), 0, rand(-0.3, 0.3)));
+            aim.y = this.ctx.model.ground(aim.x, aim.z);
+            if (canister) this.canister(src, target, flight);
+            else this.ctx.effects.cannonball(src, aim, p => this.ctx.audio.impact(p));
+            this.ctx.audio.cannon(src);
+            this.ctx.shake(src, 0.12);
+            if (g) g.recoil = 1;
+            for (const f of this.figures) if (f.role === 'rank' && this.pieceOf(f) === i) { f.firedAt = this.now; f.loadTo = this.now + 5.4; }
+          },
+        });
       });
-      return fireAt + flight;
+      return t0 + 0.55 + flight;
     }
 
     // Musketry: line volley, skirmish fire or carbines from the saddle.
@@ -733,6 +763,31 @@ export class RegimentVisual {
       });
     }
     return volley ? t0 + base + 0.08 : t0 + base + 0.3;
+  }
+
+  /** A tin of musket balls bursts at the muzzle and sweeps the target's whole front, kicking up the ground around it. */
+  private canister(from: THREE.Vector3, target: THREE.Vector3, flight: number) {
+    this.ctx.effects.canister(from, target);
+    for (let i = 0; i < 16; i++) {
+      const x = target.x + rand(-1.05, 1.05), z = target.z + rand(-1.05, 1.05);
+      this.timeline.push({ at: this.now + flight * rand(0.75, 1.2), fn: () => this.ctx.effects.dustKick(_v.set(x, this.ctx.model.ground(x, z), z)) });
+    }
+  }
+
+  /** Which of a regiment's pieces a gunner serves: always the first, but in a Position Battery. */
+  private pieceOf(f: Figure) {
+    return this.type === 'position_battery' ? Math.floor(f.slot / 4) % 2 : 0;
+  }
+
+  private pieceKind(role: Role): GunPiece {
+    return this.type !== 'position_battery' ? 'field' : role === 'gun2' ? 'unicorn' : 'heavy';
+  }
+
+  /** Where a gun stands, at its own size. */
+  private pieceMatrix(f: Figure, out: THREE.Matrix4, now: number) {
+    const s = GUNS[this.pieceKind(f.role)].scale;
+    this.figureMatrix(f, out, now);
+    return s === 1 ? out : out.multiply(_m3.makeScale(s, s, s));
   }
 
   /**
@@ -839,7 +894,7 @@ export class RegimentVisual {
 
   /** Levels bayonets to receive a charge that strikes at `contact`. */
   brace(now: number, contact: number) {
-    if (!this.formed && this.type !== 'light_infantry') return;
+    if (!this.formed && !this.skirmisher) return;
     this.bayonets = { from: Math.max(now, contact - 1.2), to: contact + 0.9 };
     this.busyAt = contact + 2;
     this.timeline.push({ at: contact, fn: () => this.thrusts() });
@@ -1087,7 +1142,7 @@ export class RegimentVisual {
         if (f.cuts.length) return [MOUNTED.raise, 9];
         return now < f.poseUntil ? [MOUNTED.charge, 7] : [MOUNTED.carry, 5];
       }
-      if (f.rider === 'lancer') {
+      if (f.rider === 'lancer' || f.rider === 'cossack') {
         const c = f.cuts[0];
         if (c && now >= c.at) {
           const t = now - c.at;
@@ -1104,17 +1159,22 @@ export class RegimentVisual {
       case 'grenadier':
       case 'youngGuard':
       case 'marine':
+      case 'landwehr':
+      case 'volunteerJaeger':
       case 'light': return this.infantryDrill(f, now, marching);
       case 'officer':
       case 'lightOfficer':
       case 'grenadierOfficer':
+      case 'landwehrOfficer':
       case 'marineOfficer':
         // Sword up for "present", down with "fire".
         if (now < f.poseUntil) return f.poseUntil - now < 0.16 && this.bayonets.to < now ? [STAFF.swordPoint, 26] : [this.bayonets.to > now ? STAFF.swordPoint : STAFF.swordUp, 12];
         return now < f.poseUntil + 0.6 ? [STAFF.swordPoint, 20] : [STAFF.sword, 5];
-      case 'drummer': return [STAFF.drum, 10];
+      case 'drummer':
+      case 'grenadierDrummer': return [STAFF.drum, 10];
       case 'bearer':
       case 'grenadierBearer':
+      case 'landwehrBearer':
       case 'marineBearer': return [STAFF.colour, 8];
       case 'rocketeer':
       case 'gunner': return this.gunDrill(f, now, marching);
@@ -1132,6 +1192,11 @@ export class RegimentVisual {
     const front = isFront(this.mode, f.slot, ranks);
     if (now >= this.bayonets.from && now <= this.bayonets.to) {
       const c = f.cuts[0];
+      if (this.type === 'landwehr' && c) {
+        // The Landwehr club their muskets and lay about them with the butt.
+        if (now > c.at + 0.4) f.cuts.shift();
+        return now >= c.at && now < c.at + 0.24 ? [FOOT.clubDown, 26] : [FOOT.clubUp, 15];
+      }
       if (c && now >= c.at) {
         if (now > c.at + 0.4) f.cuts.shift();
         else if (now < c.at + 0.2) return [FOOT.thrust, 24];
@@ -1140,7 +1205,7 @@ export class RegimentVisual {
     }
     if (f.aimFrom >= 0 && now >= f.aimFrom && now <= f.aimTo) {
       // The front rank drops to one knee so all three can fire.
-      const low = !marching && front && (this.mode === 'square' || (this.mode === 'line' && ranks >= 9)) || (this.type === 'light_infantry' && f.rnd < 0.42);
+      const low = !marching && front && (this.mode === 'square' || (this.mode === 'line' && ranks >= 9)) || (this.skirmisher && f.rnd < 0.42);
       if (now < f.firedAt + 0.13) return [low ? KNEEL.recoil : FOOT.recoil, 42];
       if (now < f.aimFrom + 0.15 && f.fireAt >= 0) return [low ? KNEEL.ready : FOOT.ready, 16];
       return [low ? KNEEL.present : FOOT.present, 15];
@@ -1154,9 +1219,9 @@ export class RegimentVisual {
       if (t < 0.82) return [Math.sin(now * 8.5 + f.seed * 6) > 0 ? FOOT.ram : FOOT.charge, 13];
       return [FOOT.ready, 7];
     }
-    if (marching) return this.type === 'light_infantry' ? [FOOT.guard, 6] : [FOOT.shoulder, 6];
+    if (marching) return this.skirmisher ? [FOOT.guard, 6] : [FOOT.shoulder, 6];
     // Left standing a while, the ranks order arms.
-    return now - this.busyAt > 6 + f.rnd * 1.2 || this.type === 'light_infantry' && f.rnd > 0.35 ? [FOOT.order, 5] : [FOOT.shoulder, 6];
+    return now - this.busyAt > 6 + f.rnd * 1.2 || this.skirmisher && f.rnd > 0.35 ? [FOOT.order, 5] : [FOOT.shoulder, 6];
   }
 
   /** Four gunners serving their piece. */
@@ -1183,19 +1248,23 @@ export class RegimentVisual {
       case 'grenadier':
       case 'youngGuard':
       case 'marine': return 'musket';
+      case 'landwehr': return 'oldmusket';
+      case 'volunteerJaeger':
       case 'light': return 'rifle';
       case 'rocketeer':
       case 'gunner': return this.gunnerWeapon(f);
       case 'bearer':
+      case 'landwehrBearer':
       case 'marineBearer':
       case 'grenadierBearer': return 'colour';
-      case 'drummer': return null;
+      case 'drummer':
+      case 'grenadierDrummer': return null;
       default: return 'sword';
     }
   }
 
   private riderWeapon(f: Figure): RiderWeapon {
-    return f.role === 'guidon' ? 'guidon' : f.rider === 'hussar' ? 'sabre' : f.rider === 'lancer' ? 'lance' : 'carbine';
+    return f.role === 'guidon' ? 'guidon' : f.rider === 'hussar' ? 'sabre' : f.rider === 'lancer' || f.rider === 'cossack' ? 'lance' : 'carbine';
   }
 
   private footKitFor(B: BatchSet, f: Figure, w: FootWeapon | null, lod: Lod) {
@@ -1224,7 +1293,11 @@ export class RegimentVisual {
         if (now >= (fires[i] ?? Infinity) && now < until - (RACK.x.length - 1 - i) * 0.35) return;
         sink(B.get(`w-rocket:${n}:${lod}`, () => buildRocket(lod), 48), _m3.multiplyMatrices(root, _m2.makeRotationX(-RACK.tilt).setPosition(x, RACK.y, RACK.z)));
       });
-    } else sink(B.get(`gun:${n}:${lod}`, () => buildGun(n, lod), 12), root);
+    } else {
+      const piece = this.pieceKind(f.role), s = GUNS[piece].scale;
+      if (s !== 1) root = root.clone().multiply(_m2.makeScale(s, s, s));
+      sink(B.get(piece === 'field' ? `gun:${n}:${lod}` : `gun-${piece}:${n}:${lod}`, () => buildGun(n, lod, piece), 12), root);
+    }
     for (const side of [1, -1]) {
       if (f.dying && side < 0) {
         // A wheel is off, flat on the ground beside it.
@@ -1289,7 +1362,7 @@ export class RegimentVisual {
       ctx.contact.push(f.x, gy, f.z, f.heading, 0.2, 0.2 + p.kneel * 0.12, sl.x, sl.z);
       const w = this.weaponOf(f);
       const amp = f.dying ? 0 : clamp(f.speed / 0.45, 0, 1) + clamp((f.speed - 2.1) / 1.4, 0, 1);
-      if (f.foot === 'drummer' && !f.dying) {
+      if (f.role === 'drummer' && !f.dying) {
         // Beating the step on the march, the long roll in action, taps at rest.
         const hot = now < this.busyAt, beat = now * (hot ? 26 : amp > 0.2 ? 13 : 5) + f.seed * 6, h = hot ? 0.016 : amp > 0.2 ? 0.026 : 0.009;
         p.l.at.y = STAFF.drum.l.at.y + Math.max(0, Math.sin(beat)) * h;
@@ -1297,11 +1370,11 @@ export class RegimentVisual {
       }
       // Free arms swing with the step.
       const lz = p.l.at.z, rz = p.r.at.z, sw = Math.sin(f.phase) * 0.052 * Math.min(1.4, amp);
-      if (p.r.on < 0.5 && f.foot !== 'drummer') p.r.at.z += sw;
-      if (p.l.on < 0.5 && f.foot !== 'drummer') p.l.at.z -= sw;
+      if (p.r.on < 0.5 && f.role !== 'drummer') p.r.at.z += sw;
+      if (p.l.on < 0.5 && f.role !== 'drummer') p.l.at.z -= sw;
       const space = pushFoot(root, p, { phase: f.phase, amp, sprawl: smoothstep(0, 0.8, fell), seed: f.seed }, this.footKitFor(ctx.batches, f, w, lod), this.sink, !f.dropped);
       p.l.at.z = lz; p.r.at.z = rz;
-      if ((f.foot === 'bearer' || f.foot === 'grenadierBearer' || f.foot === 'marineBearer') && this.flag && !f.dying) onWeapon(space, p, [0, 0, COLOUR_HANG], this.flag.position);
+      if (f.role === 'bearer' && this.flag && !f.dying) onWeapon(space, p, [0, 0, COLOUR_HANG], this.flag.position);
       if (f.fireAt >= 0 && now >= f.fireAt && !f.dying) {
         if (f.foot === 'gunner' || f.foot === 'rocketeer') f.fireAt = -1;
         else this.discharge(f, space, w === 'rifle' && FOOT_KIT[this.nation].rifles ? 0.76 : 1, 1);
@@ -1403,11 +1476,12 @@ export class RegimentVisual {
     }
     if (this.pal) {
       this.palT = clamp(this.palT + (wantPal ? dt * 0.9 : -dt * 1.2), 0, 1);
-      const gun = this.figures.find(f => f.gun);
+      const gun = this.type === 'cannon' ? this.figures.find(f => f.gun) : null;
       const cx = gun ? gun.x : this.anchor.x, cz = gun ? gun.z : this.anchor.y;
       this.pal.position.set(cx, this.ctx.model.ground(cx, cz) - 0.02, cz);
       this.pal.rotation.y = facingToHeading(d.facing);
-      this.pal.scale.set(1, Math.max(0.001, ease(this.palT)), 1);
+      const wide = this.type === 'position_battery' ? 1.75 : 1;
+      this.pal.scale.set(wide, Math.max(0.001, ease(this.palT)), wide > 1 ? 1.15 : 1);
       if (!wantPal && this.palT <= 0) {
         this.pal.geometry.dispose();
         this.pal.removeFromParent();
@@ -1426,7 +1500,8 @@ export class RegimentVisual {
     const status = [d.isEntrenched ? '⛨' : '', d.isBoxFormation ? '◻' : '', d.isPalisaded ? '⋔' : ''].join('');
     const mp = Math.max(0, Math.round(d.mp * 2) / 2);
     this.labelEl.className = `rg-label${this.selected ? ' sel' : ''}${this.hovered ? ' hov' : ''}${spent ? ' spent' : ''}${this.destroyed ? ' dead' : ''}`;
-    this.labelEl.style.setProperty('--team', NATION_CSS[this.nation]);
+    this.labelEl.style.setProperty('--team', TEAM[this.nation].hex);
+    this.labelEl.style.setProperty('--team-pale', TEAM[this.nation].onPale);
     this.labelEl.innerHTML = this.destroyed
       ? `<div class="rg-row"><span class="rg-id">${d.id}</span><span class="rg-st">routed</span></div>`
       : `<div class="rg-row"><span class="rg-ico">${GLYPH[d.type]}</span>${idHtml(d.id)}${status ? `<span class="rg-st">${status}</span>` : ''}</div>` +

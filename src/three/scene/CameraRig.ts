@@ -15,6 +15,9 @@ interface Fly {
   dur: number;
 }
 
+/** How far the camera zooms out, and how steeply it looks down when it takes in the whole field. */
+const MAX_DISTANCE = 85, FIELD_POLAR = 0.42;
+
 const isTyping = (e: KeyboardEvent) => {
   const el = e.target as HTMLElement | null;
   if (!el) return false;
@@ -45,7 +48,7 @@ export class CameraRig {
     c.dampingFactor = 0.09;
     c.screenSpacePanning = false;
     c.minDistance = 2.4;
-    c.maxDistance = 85;
+    c.maxDistance = MAX_DISTANCE;
     c.minPolarAngle = 0.12;
     c.maxPolarAngle = 1.36;
     c.zoomSpeed = 1.1;
@@ -222,6 +225,20 @@ export class CameraRig {
   resize(w: number, h: number) {
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
+    this.controls.maxDistance = Math.max(MAX_DISTANCE, this.fieldDistance());
+  }
+
+  /** How far back the map fits from edge to edge in a window of this shape. */
+  private fieldDistance() {
+    const half = (MAP_N * TILE) / 2, tan = Math.tan((this.camera.fov * Math.PI) / 360);
+    // Its near edge looms largest. Some height is kept free for the panels over the view.
+    return half * Math.sin(FIELD_POLAR) + Math.max((half * Math.cos(FIELD_POLAR)) / (tan * 0.8), (half + 1.5) / (tan * this.camera.aspect));
+  }
+
+  /** Draws back until the whole map is in view, from edge to edge. */
+  showField(azimuth: number) {
+    const half = (MAP_N * TILE) / 2;
+    this.flyTo(new THREE.Vector3(half, 0, half), { distance: this.fieldDistance(), polar: FIELD_POLAR, azimuth, duration: 1 });
   }
 
   dispose() {

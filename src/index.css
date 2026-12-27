@@ -45,6 +45,8 @@
 
 .rg-label {
   --team: #2563eb;
+  /* the same colour, dark enough for this pale label */
+  --team-pale: #2563eb;
   pointer-events: auto;
   cursor: pointer;
   min-width: 44px;
@@ -129,7 +131,7 @@
 }
 
 .rg-ico {
-  color: var(--team);
+  color: var(--team-pale);
   font-size: 9px;
 }
 
@@ -151,7 +153,7 @@
 .rg-bar i {
   display: block;
   height: 100%;
-  background: var(--team);
+  background: linear-gradient(to top, var(--team-pale) 1px, var(--team) 0);
 }
 
 .rg-sub {

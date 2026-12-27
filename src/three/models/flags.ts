@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Faction } from '../../game/types';
+import { Nation } from '../../game/types';
+import { BAVARIAN_BLUE } from './palette';
 
 const ROMAN: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
 const toRoman = (n: number) => {
@@ -11,7 +12,7 @@ const toRoman = (n: number) => {
 /** Shared time uniform so every flag waves with one update. */
 export const flagUniforms = { uTime: { value: 0 } };
 
-/** A heraldic eagle about (x, y), `s` tall: one head for Prussia, two for Russia, crowned in gold. */
+/** A heraldic eagle about (x, y), `s` tall, crowned in gold: one head for Prussia and Poland, two for Russia and Austria. */
 const eagle = (g: CanvasRenderingContext2D, x: number, y: number, s: number, heads: 1 | 2, ink = '#1c1a1a') => {
   g.save();
   g.translate(x, y); g.scale(s, s);
@@ -59,76 +60,301 @@ const flaredCross = (g: CanvasRenderingContext2D, w: number, h: number, inner: n
   g.beginPath(); g.moveTo(cx, cy - inner); g.lineTo(0, cy - o - 4); g.lineTo(0, cy + o + 4); g.lineTo(cx, cy + inner); g.lineTo(w, cy + o + 4); g.lineTo(w, cy - o - 4); g.closePath(); g.fill();
 };
 
-/** The metal of each army's borders and fringes. */
-const FRINGE: Record<Faction, string> = { british: '#d9b44a', french: '#d9b44a', prussian: '#c9ccd1', russian: '#d9b44a' };
+/** A shield about (x, y), `s` tall and crowned unless told otherwise, its field left to `paint` (in units of its own height), which must leave the current path alone. */
+const shield = (g: CanvasRenderingContext2D, x: number, y: number, s: number, paint: () => void, crowned = true) => {
+  g.save();
+  g.translate(x, y); g.scale(s, s);
+  g.save();
+  g.beginPath(); g.moveTo(-0.4, -0.45); g.lineTo(0.4, -0.45); g.lineTo(0.4, 0.05); g.quadraticCurveTo(0.38, 0.36, 0, 0.5); g.quadraticCurveTo(-0.38, 0.36, -0.4, 0.05); g.closePath();
+  g.save(); g.clip(); paint(); g.restore();
+  g.strokeStyle = '#d9b44a'; g.lineWidth = 0.09; g.stroke();
+  g.restore();
+  if (crowned) {
+    g.fillStyle = '#d9b44a';
+    g.beginPath(); g.moveTo(-0.3, -0.5); g.lineTo(-0.38, -0.82); g.lineTo(-0.16, -0.66); g.lineTo(0, -0.95); g.lineTo(0.16, -0.66); g.lineTo(0.38, -0.82); g.lineTo(0.3, -0.5); g.closePath(); g.fill();
+  }
+  g.restore();
+};
 
-/**
- * Regimental colours drawn on a canvas: British colours with a union canton, French
- * 1804-pattern lozenge colours, white Prussian colours with the King's eagle, or Russian
- * 1803-pattern colours with the double-headed eagle on an orange medallion.
- * The field uses the regiment's own `standardColor` from the game state.
- */
-export const makeFlagTexture = (nation: Faction, field: string, number: number, guidon = false) => {
+/** The red shield with its white bar: Austria. */
+const austrianArms = (g: CanvasRenderingContext2D) => () => {
+  g.fillStyle = '#b3242c'; g.fillRect(-0.5, -0.5, 1, 1.1);
+  g.fillStyle = '#f2f0ea'; g.fillRect(-0.5, -0.16, 1, 0.3);
+};
+
+/** A border of pointed flames, their bases on the edge of the flag, in turn of each colour given. */
+const flames = (g: CanvasRenderingContext2D, w: number, h: number, depth: number, ground: string, colors: string[]) => {
+  g.save();
+  g.beginPath(); g.rect(0, 0, w, h); g.rect(w - depth, depth, 2 * depth - w, h - 2 * depth); g.clip('evenodd');
+  g.fillStyle = ground; g.fillRect(0, 0, w, h);
+  const run = (len: number, at: (d: number, out: number) => [number, number]) => {
+    const n = Math.round(len / (depth * 1.05)), step = len / n;
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = colors[i % colors.length];
+      g.beginPath(); g.moveTo(...at(i * step, 0)); g.lineTo(...at((i + 0.65) * step, depth)); g.lineTo(...at((i + 1) * step, 0)); g.closePath(); g.fill();
+    }
+  };
+  run(w, (d, o) => [d, o]); run(w, (d, o) => [w - d, h - o]); run(h, (d, o) => [o, h - d]); run(h, (d, o) => [w - o, d]);
+  g.restore();
+};
+
+/** The ragged cross of Burgundy: two knotted staves laid corner to corner. */
+const burgundyCross = (g: CanvasRenderingContext2D, w: number, h: number, thick: number, color: string) => {
+  g.strokeStyle = color; g.lineCap = 'butt';
+  for (const s of [1, -1]) {
+    const ax = w * 0.09, ay = s > 0 ? h * 0.09 : h * 0.91, dx = w * 0.82, dy = (h * 0.82) * s, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    g.lineWidth = thick; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + dx, ay + dy); g.stroke();
+    // Stubs of lopped branches, slanting outwards along both sides.
+    g.lineWidth = thick * 0.62;
+    for (let i = 0; i < 6; i++) for (const k of [1, -1]) {
+      const d = (0.09 + i * 0.165 + (k > 0 ? 0 : 0.05)) * len, out = d < len / 2 ? -1 : 1, px = ax + ux * d, py = ay + uy * d;
+      g.beginPath(); g.moveTo(px, py); g.lineTo(px + (-uy * k + ux * out * 0.75) * thick * 1.15, py + (ux * k + uy * out * 0.75) * thick * 1.15); g.stroke();
+    }
+  }
+};
+
+/** Bavaria's slanting lozenges of white and blue, each `a` half as wide as it is and `c` half as tall. */
+const lozenges = (g: CanvasRenderingContext2D, w: number, h: number, a: number, c: number) => {
+  g.fillStyle = '#f4f3ee'; g.fillRect(0, 0, w, h);
+  g.fillStyle = BAVARIAN_BLUE;
+  const lean = a * 0.55; // how far the upper point stands to the left of the middle
+  for (let j = 0; j * 2 * c <= h + c; j++) for (let i = -Math.ceil(j * lean / a) - 1; i * 2 * a <= w + a; i++) {
+    const x = i * 2 * a + j * 2 * lean, y = j * 2 * c;
+    g.beginPath(); g.moveTo(x - lean, y - c); g.lineTo(x + a, y); g.lineTo(x + lean, y + c); g.lineTo(x - a, y); g.closePath(); g.fill();
+  }
+};
+
+/** Saxony's arms over a field at (x, y): ten bars of black and gold, and slanting across them the green crown of rue, its leaves along the upper edge. */
+const rueCrown = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
+  for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#e3b53c' : '#1f1d1c'; g.fillRect(x, y + (i * h) / 10, w, h / 9.5); }
+  const at = (t: number): [number, number] => [x + w * (t + 0.09 * Math.sin(t * Math.PI)), y + h * (t - 0.09 * Math.sin(t * Math.PI))];
+  g.strokeStyle = g.fillStyle = '#3f8f4c'; g.lineWidth = h * 0.12;
+  const band = new Path2D(), leaves = new Path2D();
+  for (let i = 0; i <= 12; i++) band.lineTo(...at(-0.08 + i * 0.097));
+  for (let i = 0; i < 6; i++) {
+    const [cx, cy] = at(0.04 + i * 0.18), r = h * 0.052;
+    for (const [dx, dy] of [[1.5, -1.5], [2.9, -1.9], [1.9, -2.9]]) { leaves.moveTo(cx + (dx + 1) * r, cy + dy * r); leaves.arc(cx + dx * r, cy + dy * r, r, 0, Math.PI * 2); }
+  }
+  g.stroke(band); g.fill(leaves);
+};
+
+/** A king's mantle hung about (x, y), `s` tall: crimson without and ermine within, caught up at both corners and falling from a crown. */
+const mantle = (g: CanvasRenderingContext2D, x: number, y: number, s: number) => {
+  g.save();
+  g.translate(x, y); g.scale(s, s);
+  const drape = (kx: number, ky: number) => {
+    const P = (px: number, py: number): [number, number] => [px * kx, py * ky];
+    g.beginPath(); g.moveTo(...P(0, -0.48));
+    g.quadraticCurveTo(...P(0.22, -0.5), ...P(0.5, -0.32)); g.quadraticCurveTo(...P(0.34, 0.02), ...P(0.56, 0.44)); g.quadraticCurveTo(...P(0.28, 0.54), ...P(0, 0.46));
+    g.quadraticCurveTo(...P(-0.28, 0.54), ...P(-0.56, 0.44)); g.quadraticCurveTo(...P(-0.34, 0.02), ...P(-0.5, -0.32)); g.quadraticCurveTo(...P(-0.22, -0.5), ...P(0, -0.48));
+    g.closePath();
+  };
+  g.fillStyle = '#a92438'; g.strokeStyle = '#d9b44a'; g.lineWidth = 0.035; drape(1, 1); g.fill(); g.stroke();
+  g.fillStyle = '#f7f4ec'; drape(0.74, 0.84); g.fill();
+  g.fillStyle = '#26241f';
+  for (const [px, py] of [[0.31, -0.2], [0.27, 0.04], [0.31, 0.26], [0.13, 0.37]]) for (const d of [-1, 1]) { g.beginPath(); g.ellipse(px * d, py, 0.014, 0.028, 0, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#d9b44a';
+  g.beginPath(); g.moveTo(-0.17, -0.42); g.lineTo(-0.22, -0.63); g.lineTo(-0.09, -0.54); g.lineTo(0, -0.71); g.lineTo(0.09, -0.54); g.lineTo(0.22, -0.63); g.lineTo(0.17, -0.42); g.closePath(); g.fill();
+  g.restore();
+};
+
+type Canvas = [g: CanvasRenderingContext2D, w: number, h: number];
+
+/** How one army's flags are drawn. */
+interface FlagStyle {
+  /** Its pattern of regimental colour, over a ground already filled with the regiment's own colour. */
+  colour: (...a: [...Canvas, field: string, number: number]) => void;
+  /** The border and fringe of its colours, where they have one. */
+  fringe: string | null;
+  /** The plain banner that marks what it holds, and that banner's edge. */
+  banner: (...a: Canvas) => void;
+  edge: string;
+}
+
+const STYLES: Record<Nation, FlagStyle> = {
+  // A union canton on the regiment's facing colour, with its number.
+  british: {
+    fringe: '#d9b44a', edge: '#d9b44a',
+    colour: (g, _w, _h, _field, number) => {
+      const cw = 56, ch = 40;
+      g.save();
+      g.beginPath(); g.rect(0, 0, cw, ch); g.clip();
+      g.fillStyle = '#1b2a5e'; g.fillRect(0, 0, cw, ch);
+      g.strokeStyle = '#f2f0ea'; g.lineWidth = 9;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(cw, ch); g.moveTo(cw, 0); g.lineTo(0, ch); g.stroke();
+      g.strokeStyle = '#c8102e'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(cw, ch); g.moveTo(cw, 0); g.lineTo(0, ch); g.stroke();
+      g.fillStyle = '#f2f0ea'; g.fillRect(cw / 2 - 7, 0, 14, ch); g.fillRect(0, ch / 2 - 7, cw, 14);
+      g.fillStyle = '#c8102e'; g.fillRect(cw / 2 - 4, 0, 8, ch); g.fillRect(0, ch / 2 - 4, cw, 8);
+      g.restore();
+      g.strokeStyle = '#d9b44a'; g.lineWidth = 4;
+      g.beginPath(); g.arc(86, 50, 20, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#d9b44a';
+      g.font = 'bold 20px Georgia, serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(toRoman(number), 86, 51);
+    },
+    banner: (g, w, h) => {
+      g.fillStyle = '#22408a'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#f2f0ea'; g.lineWidth = 12;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
+      g.fillStyle = '#f2f0ea'; g.fillRect(w / 2 - 10, 0, 20, h); g.fillRect(0, h / 2 - 10, w, 20);
+      g.fillStyle = '#c8102e'; g.fillRect(w / 2 - 5, 0, 10, h); g.fillRect(0, h / 2 - 5, w, 10);
+    },
+  },
+  // The 1804 pattern: a white lozenge between corners of blue and red.
+  french: {
+    fringe: '#d9b44a', edge: '#d9b44a',
+    colour: (g, w, h, _field, number) => {
+      g.fillStyle = '#f4f1e8';
+      g.beginPath(); g.moveTo(w / 2, 4); g.lineTo(w - 6, h / 2); g.lineTo(w / 2, h - 4); g.lineTo(6, h / 2); g.closePath(); g.fill();
+      g.fillStyle = '#1f3a8f';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 0); g.lineTo(0, 18); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(w, h); g.lineTo(w - 26, h); g.lineTo(w, h - 18); g.closePath(); g.fill();
+      g.fillStyle = '#c8102e';
+      g.beginPath(); g.moveTo(w, 0); g.lineTo(w - 26, 0); g.lineTo(w, 18); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(0, h); g.lineTo(26, h); g.lineTo(0, h - 18); g.closePath(); g.fill();
+      g.fillStyle = '#b8922e';
+      g.font = 'bold 26px Georgia, serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(`${number}e`, w / 2, h / 2 + 1);
+    },
+    banner: (g, w, h) => {
+      g.fillStyle = '#1f3a8f'; g.fillRect(0, 0, w / 3, h);
+      g.fillStyle = '#f4f1e8'; g.fillRect(w / 3, 0, w / 3, h);
+      g.fillStyle = '#c8102e'; g.fillRect((2 * w) / 3, 0, w / 3 + 1, h);
+      g.fillStyle = '#b8922e';
+      g.beginPath(); g.arc(w / 2, h / 2, 13, 0, Math.PI * 2); g.fill();
+    },
+  },
+  // White silk with a flame of the regiment's own colour from each corner, and the King's eagle in green laurel.
+  prussian: {
+    fringe: '#c9ccd1', edge: '#c9ccd1',
+    colour: (g, w, h, field) => {
+      g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, h);
+      g.fillStyle = field;
+      for (const sx of [0, w]) for (const sy of [0, h]) {
+        const dx = sx ? -1 : 1, dy = sy ? -1 : 1;
+        g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + dx * 27, sy); g.lineTo(w / 2, h / 2); g.lineTo(sx, sy + dy * 19); g.closePath(); g.fill();
+      }
+      g.fillStyle = '#f2f0ea'; g.beginPath(); g.ellipse(w / 2, h / 2, 33, 31, 0, 0, Math.PI * 2); g.fill();
+      laurel(g, w / 2, h / 2, 29, '#5f7f45');
+      eagle(g, w / 2, h / 2 + 2, 50, 1);
+    },
+    banner: (g, w, h) => {
+      g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#222226'; g.fillRect(0, 0, w, 13); g.fillRect(0, h - 13, w, 13);
+      eagle(g, w / 2, h / 2 + 1, 52, 1);
+    },
+  },
+  // The 1803 pattern: white corners, a cross in the regiment's own colour, and the Emperor's eagle on orange.
+  russian: {
+    fringe: '#d9b44a', edge: '#222226',
+    colour: (g, w, h, field) => {
+      g.fillStyle = '#efece2'; g.fillRect(0, 0, w, h);
+      flaredCross(g, w, h, 8, 30, field);
+      g.fillStyle = '#d98a2b'; g.beginPath(); g.ellipse(w / 2, h / 2, 25, 24, 0, 0, Math.PI * 2); g.fill();
+      laurel(g, w / 2, h / 2, 23, '#f0d27a');
+      eagle(g, w / 2, h / 2 + 1, 37, 2);
+      for (const [cx, cy] of [[17, 15], [w - 17, 15], [17, h - 15], [w - 17, h - 15]]) laurel(g, cx, cy, 6.5, '#b8922e');
+    },
+    // The Emperor's standard: a black double-headed eagle on gold.
+    banner: (g, w, h) => {
+      g.fillStyle = '#e0b03a'; g.fillRect(0, 0, w, h);
+      eagle(g, w / 2, h / 2 + 2, 68, 2);
+      g.fillStyle = '#b22f26'; g.beginPath(); g.ellipse(w / 2, h / 2 + 2, 6, 8, 0, 0, Math.PI * 2); g.fill();
+    },
+  },
+  // Yellow silk with the double eagle, bordered with flames of black, white and the regiment's own colour.
+  austrian: {
+    fringe: null, edge: '#b08a2a',
+    colour: (g, w, h, field) => {
+      g.fillStyle = '#dcae3a'; g.fillRect(0, 0, w, h);
+      eagle(g, w / 2, h / 2 + 2, 62, 2);
+      shield(g, w / 2, h / 2 + 3, 19, austrianArms(g));
+      flames(g, w, h, 11, '#f0ece0', ['#1f1d1c', field]);
+    },
+    // Black over gold, the colours of the House of Habsburg.
+    banner: (g, w, h) => {
+      g.fillStyle = '#26241f'; g.fillRect(0, 0, w, h / 2);
+      g.fillStyle = '#e3b23c'; g.fillRect(0, h / 2, w, h / 2);
+      shield(g, w / 2, h / 2 + 4, 42, austrianArms(g));
+    },
+  },
+  // Crimson with the white eagle, framed in the regiment's own colour.
+  polish: {
+    fringe: '#dfe1e4', edge: '#dfe1e4',
+    colour: (g, w, h, field, number) => {
+      g.fillStyle = '#9c1f3c'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = field; g.lineWidth = 5; g.strokeRect(9.5, 9.5, w - 19, h - 19);
+      eagle(g, w / 2, h / 2 + 1, 50, 1, '#f3f1ea');
+      g.fillStyle = '#e6c25a'; g.font = 'bold 13px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(number), 25, h - 22); g.fillText(String(number), w - 25, h - 22);
+    },
+    banner: (g, w, h) => {
+      g.fillStyle = '#a8213f'; g.fillRect(0, 0, w, h);
+      eagle(g, w / 2, h / 2 + 2, 64, 1, '#f5f3ee');
+    },
+  },
+  // White with the ragged red cross of Burgundy, and shields in the regiment's own colour between its arms.
+  spanish: {
+    fringe: null, edge: '#a51f2b',
+    colour: (g, w, h, field) => {
+      g.fillStyle = '#f1ede0'; g.fillRect(0, 0, w, h);
+      burgundyCross(g, w, h, 6.5, '#b3202c');
+      for (const [x, y] of [[w / 2, 18], [w / 2, h - 14], [21, h / 2 + 2], [w - 21, h / 2 + 2]]) shield(g, x, y, 17, () => { g.fillStyle = field; g.fillRect(-0.5, -0.5, 1, 1.1); });
+    },
+    // The red and gold of the King's ships and fortresses.
+    banner: (g, w, h) => {
+      g.fillStyle = '#b3202c'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#efc33d'; g.fillRect(0, h / 4, w, h / 2);
+      shield(g, w * 0.4, h / 2 + 4, 32, () => { g.fillStyle = '#b3202c'; g.fillRect(-0.5, -0.5, 0.5, 1.1); g.fillStyle = '#f2f0ea'; g.fillRect(0, -0.5, 0.5, 1.1); });
+    },
+  },
+  // White and blue lozenges about the regiment's own colour, crowned and wreathed.
+  bavarian: {
+    fringe: '#dfe4ea', edge: '#2d5f97',
+    colour: (g, w, h, field) => {
+      lozenges(g, w, h, 8, 11);
+      g.fillStyle = '#f4f3ee'; g.beginPath(); g.ellipse(w / 2, h / 2, 26, 25, 0, 0, Math.PI * 2); g.fill();
+      laurel(g, w / 2, h / 2, 22, '#5f7f45');
+      shield(g, w / 2, h / 2 + 3, 25, () => { g.fillStyle = field; g.fillRect(-0.5, -0.5, 1, 1.1); });
+    },
+    banner: (g, w, h) => lozenges(g, w, h, 10.7, 14),
+  },
+  // White silk framed in the regiment's own colour, with the King's arms on his mantle: the pattern given out in 1802.
+  saxon: {
+    fringe: null, edge: '#d9b44a',
+    colour: (g, w, h, field) => {
+      g.fillStyle = '#f4f1e7'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = field; g.lineWidth = 7; g.strokeRect(6, 6, w - 12, h - 12);
+      g.fillStyle = '#f4f1e7';
+      const dot = (x: number, y: number) => { g.beginPath(); g.ellipse(x, y, 2.6, 1.5, 0, 0, Math.PI * 2); g.fill(); };
+      for (let i = 0; i < 15; i++) for (const y of [6, h - 6]) dot(8 + i * 8, y);
+      for (let i = 0; i < 9; i++) for (const x of [6, w - 6]) dot(x, 12 + i * 8);
+      mantle(g, w / 2, h / 2 + 5.5, 58);
+      shield(g, w / 2, h / 2 + 6, 35, () => rueCrown(g, -0.42, -0.46, 0.84, 0.97), false);
+    },
+    // The bars and the green crown alone, as on the King's own arms.
+    banner: (g, w, h) => rueCrown(g, 0, 0, w, h),
+  },
+};
+
+/** Regimental colours drawn on a canvas in their army's pattern, using the regiment's own `standardColor` from the game state. */
+export const makeFlagTexture = (nation: Nation, field: string, number: number, guidon = false) => {
   const w = 128, h = 88;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d')!;
+  const { colour, fringe } = STYLES[nation];
   g.fillStyle = field;
   g.fillRect(0, 0, w, h);
-  if (nation === 'british') {
-    const cw = 56, ch = 40;
-    g.save();
-    g.beginPath(); g.rect(0, 0, cw, ch); g.clip();
-    g.fillStyle = '#1b2a5e'; g.fillRect(0, 0, cw, ch);
-    g.strokeStyle = '#f2f0ea'; g.lineWidth = 9;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(cw, ch); g.moveTo(cw, 0); g.lineTo(0, ch); g.stroke();
-    g.strokeStyle = '#c8102e'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(cw, ch); g.moveTo(cw, 0); g.lineTo(0, ch); g.stroke();
-    g.fillStyle = '#f2f0ea'; g.fillRect(cw / 2 - 7, 0, 14, ch); g.fillRect(0, ch / 2 - 7, cw, 14);
-    g.fillStyle = '#c8102e'; g.fillRect(cw / 2 - 4, 0, 8, ch); g.fillRect(0, ch / 2 - 4, cw, 8);
-    g.restore();
-    g.strokeStyle = '#d9b44a'; g.lineWidth = 4;
-    g.beginPath(); g.arc(86, 50, 20, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#d9b44a';
-    g.font = 'bold 20px Georgia, serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(toRoman(number), 86, 51);
-  } else if (nation === 'prussian') {
-    // White silk with a flame of the regiment's own colour from each corner, and the King's eagle in green laurel.
-    g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, h);
-    g.fillStyle = field;
-    for (const sx of [0, w]) for (const sy of [0, h]) {
-      const dx = sx ? -1 : 1, dy = sy ? -1 : 1;
-      g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + dx * 27, sy); g.lineTo(w / 2, h / 2); g.lineTo(sx, sy + dy * 19); g.closePath(); g.fill();
-    }
-    g.fillStyle = '#f2f0ea'; g.beginPath(); g.ellipse(w / 2, h / 2, 33, 31, 0, 0, Math.PI * 2); g.fill();
-    laurel(g, w / 2, h / 2, 29, '#5f7f45');
-    eagle(g, w / 2, h / 2 + 2, 50, 1);
-  } else if (nation === 'russian') {
-    // White corners, a cross in the regiment's own colour, and the Emperor's eagle.
-    g.fillStyle = '#efece2'; g.fillRect(0, 0, w, h);
-    flaredCross(g, w, h, 8, 30, field);
-    g.fillStyle = '#d98a2b'; g.beginPath(); g.ellipse(w / 2, h / 2, 25, 24, 0, 0, Math.PI * 2); g.fill();
-    laurel(g, w / 2, h / 2, 23, '#f0d27a');
-    eagle(g, w / 2, h / 2 + 1, 37, 2);
-    for (const [cx, cy] of [[17, 15], [w - 17, 15], [17, h - 15], [w - 17, h - 15]]) laurel(g, cx, cy, 6.5, '#b8922e');
-  } else {
-    g.fillStyle = '#f4f1e8';
-    g.beginPath(); g.moveTo(w / 2, 4); g.lineTo(w - 6, h / 2); g.lineTo(w / 2, h - 4); g.lineTo(6, h / 2); g.closePath(); g.fill();
-    g.fillStyle = '#1f3a8f';
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 0); g.lineTo(0, 18); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(w, h); g.lineTo(w - 26, h); g.lineTo(w, h - 18); g.closePath(); g.fill();
-    g.fillStyle = '#c8102e';
-    g.beginPath(); g.moveTo(w, 0); g.lineTo(w - 26, 0); g.lineTo(w, 18); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(0, h); g.lineTo(26, h); g.lineTo(0, h - 18); g.closePath(); g.fill();
-    g.fillStyle = '#b8922e';
-    g.font = 'bold 26px Georgia, serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(`${number}e`, w / 2, h / 2 + 1);
+  colour(g, w, h, field, number);
+  if (fringe) {
+    g.strokeStyle = fringe;
+    g.lineWidth = 5;
+    g.strokeRect(2.5, 2.5, w - 5, h - 5);
   }
-  g.strokeStyle = FRINGE[nation];
-  g.lineWidth = 5;
-  g.strokeRect(2.5, 2.5, w - 5, h - 5);
   if (guidon) {
     g.globalCompositeOperation = 'destination-out';
     g.beginPath(); g.moveTo(w + 1, 10); g.lineTo(w * 0.68, h / 2); g.lineTo(w + 1, h - 10); g.closePath(); g.fill();
@@ -192,38 +418,18 @@ export const disposeFlagMesh = (m: THREE.Mesh) => {
 };
 
 /** Plain ownership banners for command centres, depots and the capture point (null = unclaimed). */
-export const makeBannerTexture = (nation: Faction | null) => {
+export const makeBannerTexture = (nation: Nation | null) => {
   const w = 128, h = 84;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d')!;
-  if (nation === 'british') {
-    g.fillStyle = '#22408a'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#f2f0ea'; g.lineWidth = 12;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
-    g.fillStyle = '#f2f0ea'; g.fillRect(w / 2 - 10, 0, 20, h); g.fillRect(0, h / 2 - 10, w, 20);
-    g.fillStyle = '#c8102e'; g.fillRect(w / 2 - 5, 0, 10, h); g.fillRect(0, h / 2 - 5, w, 10);
-  } else if (nation === 'french') {
-    g.fillStyle = '#1f3a8f'; g.fillRect(0, 0, w / 3, h);
-    g.fillStyle = '#f4f1e8'; g.fillRect(w / 3, 0, w / 3, h);
-    g.fillStyle = '#c8102e'; g.fillRect((2 * w) / 3, 0, w / 3 + 1, h);
-    g.fillStyle = '#b8922e';
-    g.beginPath(); g.arc(w / 2, h / 2, 13, 0, Math.PI * 2); g.fill();
-  } else if (nation === 'prussian') {
-    g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#222226'; g.fillRect(0, 0, w, 13); g.fillRect(0, h - 13, w, 13);
-    eagle(g, w / 2, h / 2 + 1, 52, 1);
-  } else if (nation === 'russian') {
-    // The Emperor's standard: a black double-headed eagle on gold.
-    g.fillStyle = '#e0b03a'; g.fillRect(0, 0, w, h);
-    eagle(g, w / 2, h / 2 + 2, 68, 2);
-    g.fillStyle = '#b22f26'; g.beginPath(); g.ellipse(w / 2, h / 2 + 2, 6, 8, 0, 0, Math.PI * 2); g.fill();
+  if (nation) {
+    const { banner, edge } = STYLES[nation];
+    banner(g, w, h);
+    g.strokeStyle = edge; g.lineWidth = 5; g.strokeRect(2.5, 2.5, w - 5, h - 5);
   } else {
     g.fillStyle = '#e9e5d9'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#9b968a'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
-  }
-  if (nation) {
-    g.strokeStyle = nation === 'russian' ? '#222226' : FRINGE[nation]; g.lineWidth = 5; g.strokeRect(2.5, 2.5, w - 5, h - 5);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

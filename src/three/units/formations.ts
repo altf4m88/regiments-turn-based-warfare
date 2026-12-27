@@ -9,7 +9,7 @@ export interface Slot {
   h: number;
 }
 
-export type FormationMode = 'line' | 'column' | 'square' | 'skirmish' | 'battery' | 'squadron' | 'loose';
+export type FormationMode = 'line' | 'column' | 'square' | 'skirmish' | 'battery' | 'twinbattery' | 'squadron' | 'loose';
 
 /** Figures representing a full-strength regiment (rank and file only). */
 export const RANK_FIGURES: Record<UnitType, number> = {
@@ -23,22 +23,33 @@ export const RANK_FIGURES: Record<UnitType, number> = {
   young_guard: 18,
   marines: 21,
   rockets: 4,
+  landwehr: 21,
+  volunteer_jaeger: 11,
+  cossacks: 6,
+  position_battery: 8,
 };
 
 export const modeFor = (type: UnitType, box: boolean): FormationMode => {
   switch (type) {
     case 'line_infantry':
     case 'grenadiers':
-    case 'marines': return box ? 'square' : 'line';
+    case 'marines':
+    case 'landwehr': return box ? 'square' : 'line';
     case 'young_guard': return 'line';
-    case 'light_infantry': return 'skirmish';
+    case 'light_infantry':
+    case 'volunteer_jaeger': return 'skirmish';
     case 'cannon':
     case 'rockets': return 'battery';
+    case 'position_battery': return 'twinbattery';
     case 'lancers':
     case 'hussars': return 'squadron';
+    case 'cossacks':
     case 'chasseurs': return 'loose';
   }
 };
+
+/** How far the two pieces of a Position Battery stand to either side of its middle: the 12-pounder on the right. */
+export const TWIN_X = [-0.41, 0.41];
 
 const LINE_DX = 0.17;
 const LINE_DZ = 0.2;
@@ -100,7 +111,8 @@ export const rankSlots = (mode: FormationMode, n: number, seed: number): Slot[] 
       }
       break;
     }
-    case 'battery': {
+    case 'battery':
+    case 'twinbattery': {
       // Spongeman and loader at the muzzle, firer at the breech, gun captain by the trail.
       const crew: Slot[] = [
         { x: -0.29, z: 0.36, h: 0.35 },
@@ -108,7 +120,10 @@ export const rankSlots = (mode: FormationMode, n: number, seed: number): Slot[] 
         { x: 0.26, z: -0.14, h: -0.45 },
         { x: -0.16, z: -0.5, h: 0.12 },
       ];
-      for (let i = 0; i < n; i++) out.push(crew[i % crew.length]);
+      for (let i = 0; i < n; i++) {
+        const c = crew[i % crew.length];
+        out.push(mode === 'battery' ? c : { ...c, x: c.x + TWIN_X[Math.floor(i / 4) % 2] });
+      }
       break;
     }
     case 'squadron':
@@ -130,7 +145,7 @@ export const rankSlots = (mode: FormationMode, n: number, seed: number): Slot[] 
 };
 
 /** Slots for the colour party, officer and drummer, and the gun itself. */
-export const specialSlot = (mode: FormationMode, role: 'bearer' | 'officer' | 'drummer' | 'gun' | 'guidon', n: number): Slot => {
+export const specialSlot = (mode: FormationMode, role: 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon', n: number): Slot => {
   if (mode === 'square') {
     if (role === 'bearer') return { x: 0, z: 0, h: 0 };
     if (role === 'officer') return { x: 0.2, z: 0.12, h: 0.4 };
@@ -150,7 +165,7 @@ export const specialSlot = (mode: FormationMode, role: 'bearer' | 'officer' | 'd
     if (role === 'officer') return { x: half + 0.2, z: 0.26, h: -0.3 };
     return { x: -half - 0.16, z: 0.0, h: 0.2 };
   }
-  if (role === 'gun') return { x: 0, z: 0.12, h: 0 };
+  if (role === 'gun' || role === 'gun2') return { x: mode === 'twinbattery' ? TWIN_X[role === 'gun' ? 0 : 1] : 0, z: 0.12, h: 0 };
   // The guidon rides on the right of the front rank.
   if (role === 'guidon') { const front = n > 4 ? Math.ceil(n / 2) : n; return { x: -((front + 1) / 2) * (mode === 'loose' ? 0.38 : 0.3), z: 0.34, h: 0 }; }
   if (role === 'officer') return { x: 0, z: -0.46, h: 0 };

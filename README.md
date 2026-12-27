@@ -3,29 +3,31 @@ It's kinda mix of chess and Total War mechanics, you move your Regiments per tur
 This game specifically made to be playable by Large-Language Model, my purpose is to study LLM tactical awareness and how LLM compete strategically to achieve desired objectives with resource in mind.
 
 # Game modes
-On the start screen, choose the army Player 1 commands (British or French; Player 2 takes the other), then a mode:
+On the start screen, choose the army each player commands, one of nine: British, French, Prussian, Russian, Austrian, Polish (the Duchy of Warsaw), Spanish (as in 1808), Bavarian or Saxon. Then choose a mode. Any two different armies can meet; choosing the one the other side holds swaps the two.
 
 - **Manual Play**: you command both armies, taking turns at the same screen.
 - **Human vs AI**: you command one army and an AI general commands the other. In the dialog that opens, choose your side (Player 1 in the south moves first; Player 2 in the north moves second) and the general's provider, model and thinking level. On its turn the general moves by itself: you can watch, select regiments to inspect them and use the CLI's information commands (`ls`, `status` and so on), but your orders wait until your turn. Facing a human, the general is held to account for every regiment: each reply shows it a roll call of the regiments it has not used yet (`ls idle`), and its `end` is refused while any remain unless it orders them to `hold`, up to its fifth and last reply. AI Gameplay keeps the generals unassisted, so model comparisons stay clean. In 3D the camera stays on your side of the field and follows the enemy's moves.
 - **AI Gameplay**: an AI general commands each army, and you watch.
 
-**Commanders.** Each army is led by a named general: General Wellington and Emperor Napoléon unless you choose otherwise. On the start screen, type any name for each army's commander, or roll another marshal or general of the period (Picton, Hill, Uxbridge… for the British; Ney, Davout, Soult, Murat… for the French). Names are kept in this browser and appear in the turn banner, the header, the AI's dispatches, the battle report and the records. When an AI general's turn begins, the banner shows the commander's bust and names its model with its provider's logo, e.g. *Marshal Ney is thinking with Claude Sonnet 5.5*. The sixteen historical commanders have portraits, cropped from public-domain paintings on Wikimedia Commons (Lawrence's Wellington, David's Napoléon, Gérard's Ney and Murat, and others; credits in `src/assets/portraits/README.md`); a name you type yourself is drawn as an officer's silhouette in the army's colours.
+**Commanders.** Each army is led by a named general: General Wellington, Emperor Napoléon, Marshal Blücher, Marshal Kutuzov, Archduke Charles, Prince Poniatowski, General Castaños, General Wrede or General Thielmann unless you choose otherwise. On the start screen, type any name for each army's commander, or roll another marshal or general of the period (Picton, Hill, Uxbridge… for the British; Ney, Davout, Soult, Murat… for the French; Gneisenau, Yorck, Zieten… for the Prussians; Bagration, Barclay, Platov… for the Russians; Schwarzenberg, Radetzky, Klenau… for the Austrians; Dąbrowski, Chłopicki, Kozietulski… for the Poles; Palafox, La Romana, El Empecinado… for the Spaniards; Deroy, Raglovich, Crown Prince Ludwig… for the Bavarians; Le Coq, Zeschau, Funck… for the Saxons). Names are kept in this browser and appear in the turn banner, the header, the AI's dispatches, the battle report and the records. When an AI general's turn begins, the banner shows the commander's bust and names its model with its provider's logo, e.g. *Marshal Ney is thinking with Claude Sonnet 5.5*. The seventy-two historical commanders have portraits, cropped from public-domain paintings on Wikimedia Commons (Lawrence's Wellington, David's Napoléon, Gérard's Ney and Murat, and others; credits in `src/assets/portraits/README.md`); a name you type yourself is drawn as an officer's silhouette in the army's colours.
 
 **Your own generals.** Tap a commander's portrait on the start screen to give them a picture of your choosing, a painting or a photo: pick or drop the file, drag it and zoom to frame the head and shoulders in the circle, and save. The portrait is kept in this browser under the general's name (up to 24 of them, as 256×256 JPEGs), and appears everywhere the general does: the turn banner, the dispatch bubble, AI settings and the battle report. It replaces the game's portrait for a historical commander until you remove it, and generals you made are offered again in the name list for their army. Pictures never leave the browser.
 
-**Armies.** Below each commander, choose the army they field. All six cost about the same at reinforcement prices (5,040 to 5,160 supply), so none is simply stronger; they play differently.
+**Armies.** Below each commander, choose the army they field. They all cost about the same at reinforcement prices (5,040 to 5,160 supply), so none is simply stronger; they play differently. The same kind of regiment is equally strong in every nation's service. The British, French, Prussian and Russian armies also have a National corps, built round the two kinds of regiment only they can raise; the Austrian, Polish, Spanish, Bavarian and Saxon armies choose among the other five.
 
 | Army | Order of battle | Plays as |
 | :--- | :--- | :--- |
 | Combined arms | 6 line · 2 light · 2 guns · 2 hussars · 1 chasseur (13 regiments, 8,700 men) | The standard army, deployed as before |
 | National corps (British) | 2 Royal Marines · 1 Rocket Troop · 7 line · 2 light · 1 hussar · 1 chasseur (14, 10,950) | A long line that holds the front while the marines come up the river |
 | National corps (French) | 2 Polish Lancers · 2 Young Guard · 4 line · 2 light · 1 gun · 1 hussar (12, 7,950) | Attack: lancers no square can stop, and the Young Guard pressing on ahead of a thin line |
+| National corps (Prussian) | 6 Landwehr · 2 Volunteer Jäger · 4 line · 2 guns · 1 hussar (15, 10,800) | Numbers: a mass of militia that comes to close quarters, with volunteers to hearten it |
+| National corps (Russian) | 2 Position Batteries · 2 Don Cossacks · 6 line · 2 light · 1 hussar (13, 8,880) | Heavy guns that crush whatever comes near, and Cossacks who can turn up on either flank |
 | Guard corps | 3 grenadiers · 5 line · 1 light · 1 gun · 1 hussar (11, 8,550) | Assault: grenadiers storm the center with grenade and bayonet, if they survive the approach |
 | Cavalry corps | 4 line · 1 light · 1 gun · 4 hussars · 2 chasseurs (12, 7,150) | Swift flanking: the horse rides round the flanks for guns, skirmishers and exposed lines |
 | Light division | 4 line · 5 light · 1 gun · 1 hussar · 2 chasseurs (13, 8,350) | A skirmishing battle from woods and villages, out of reach of line musketry |
 | Grand battery | 5 line · 2 light · 4 guns · 1 hussar (12, 7,200) | Attrition: guns break the enemy as it crosses the killing ground before an entrenched line |
 
-**National regiments.** Each army can raise two kinds of regiment that the other cannot, as reinforcements in any battle or in its National corps:
+**National regiments.** The British, French, Prussian and Russian armies can each raise two kinds of regiment that no other army can, as reinforcements in any battle or in their National corps:
 
 | Regiment | Army | Supply | What only it does |
 | :--- | :--- | :---: | :--- |
@@ -33,12 +35,18 @@ On the start screen, choose the army Player 1 commands (British or French; Playe
 | Young Guard | French | 480 (at most 3) | Fires in any direction, and charges with the bayonet without turning first |
 | Royal Marines | British | 360 (at most 2) | Cross rivers for 1 MP and fight in them without a penalty |
 | Rocket Troop | British | 540 (at most 1) | Wildly unreliable: each salvo does anything from nothing to 2.5 times its normal damage |
+| Landwehr | Prussian | 240 | Cheap and unlimited: fires poorly, but fights hand to hand as hard as line infantry, man for man |
+| Volunteer Jäger | Prussian | 390 (at most 2) | Line infantry and Landwehr next to them deal 15% more damage |
+| Don Cossacks | Russian | 330 (at most 4) | Arrive as reinforcements on the left or right edge of the map, away from the enemy and his home rows |
+| Position Battery | Russian | 750 (at most 2) | Double damage at 1 or 2 tiles, but only 1 MP a turn |
+
+To bring in Don Cossacks, press their button under *Reinforcements* and then pick one of the tiles marked on the map (Esc or **Cancel** stops). On the command line, `spawn cossacks 0:9` names the tile, and `spawn cossacks` alone brings them to the Command Center.
 
 An AI general gets a short briefing on how to fight with its army, and a note on how to answer the enemy's. When both sides field combined arms nothing is added, so standard games keep the standard prompts and comparisons between models stay valid. The choice is kept per army in this browser, like the commander; a rematch keeps each side's army, and the report and the records name them.
 
 Each AI dispatch appears as a speech bubble from its general over the top right of the map, beside the HUD: three lines at first, **Read full dispatch** for the rest. **−** minimises it to a tab (remembered, with a dot when a new dispatch arrives) and **×** closes it until the next one. The last dispatch stays up during your turn so you can read it; every dispatch is kept in the HUD's *Strategic Archive*.
 
-AI generals play **in character**: each knows its own name and its opponent's, and writes its dispatches in the voice of its army, a French marshal with the odd *Mon Dieu !* or *En avant !*, a British general with a dry *Steady, lads!*. The persona only colours the dispatches; orders are the same commands. Each general has an *In character* switch in AI settings; turn it off to send the neutral prompts, for example when comparing models. The Claude and Gemini logos come from [Simple Icons](https://simpleicons.org), and the OpenAI, OpenRouter and model makers' logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (see `src/assets/providers/`).
+AI generals play **in character**: each knows its own name and its opponent's, and writes its dispatches in the voice of its army, a French marshal with the odd *Mon Dieu !* or *En avant !*, a British general with a dry *Steady, lads!*, a Prussian with a blunt *Vorwärts, Kinder!*, a Russian with a grave *S nami Bog!*, an Austrian with a courteous *Nur Ruhe, meine Herren!*, a Pole with a fiery *Naprzód, wiara!*, a Spaniard with a defiant *¡Viva Fernando Séptimo!*, a Bavarian with a dry *Auf geht's!*, a Saxon with a long-suffering *Herrjemine!*. The persona only colours the dispatches; orders are the same commands. Each general has an *In character* switch in AI settings; turn it off to send the neutral prompts, for example when comparing models. The Claude and Gemini logos come from [Simple Icons](https://simpleicons.org), and the OpenAI, OpenRouter and model makers' logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (see `src/assets/providers/`).
 
 **On a phone or tablet.** On a narrow screen, or a phone held sideways, the header shrinks to one line (view, AI settings and abandon move into its ⋮ menu). The Intel and HUD panels slide over the map from a command bar at the bottom, which also carries the selected regiment's orders (turn, entrench, square, palisade) and End Turn. In 3D, drag to pan, pinch to zoom, twist with two fingers to rotate, and double-tap to focus.
 
@@ -83,13 +91,25 @@ The battle now plays out on a fully 3D field (toggle **3D / 2D** in the header; 
 
 **The map.** The 20×20 tile map becomes a continuous landscape with rolling hills, wooded copses, villages with churches and garden walls, a river that winds across the field (stone bridges wherever the road crosses it), and dirt roads lined with poplars beyond the battlefield. Each army's headquarters (a manor, tents, an artillery park and horse lines) sits behind its command centre. Supply depots have wagons and crates and fly their owner's banner. At the capture point, one brazier is lit for every turn it has been held.
 
-**The regiments.** Napoleonic miniatures, about half a unit tall, in period uniforms. On the start screen Player 1 chooses to command the British or the French, and Player 2 takes the other army. British regiments wear red coats, with rifle-green Rifles and blue Royal Artillery and hussars. French regiments wear imperial blue, with chamois-collared voltigeurs and green hussars and chasseurs à cheval. Team colours across the 2D and 3D views follow the army: British red, French blue.
+**The regiments.** Napoleonic miniatures, about half a unit tall, in period uniforms. British regiments wear red coats, with rifle-green Rifles and blue Royal Artillery and hussars. French regiments wear imperial blue, with chamois-collared voltigeurs and green hussars and chasseurs à cheval. Prussian regiments wear dark blue with covered shakos and rolled greatcoats, with green Jäger, black Death's Head hussars and Lithuanian dragoons. Russian regiments wear dark green with tall black plumes, with Pavlovsky grenadiers in mitre caps, brown Akhtyrka hussars and green Mounted Yegers.
+- Austrian regiments wear white coats and black leather helmets with a yellow crest, with Hungarian grenadiers in sky-blue breeches, pike-grey Jäger in *Corsican* hats, Hessen-Homburg hussars in parrot green, white-coated Chevauxlegers and gunners in roe-deer brown.
+- Polish regiments wear navy with white lapels and square-topped *czapkas* with a silver eagle, with bearskinned grenadiers, yellow-plumed voltigeurs, the blue 10th Hussars and green mounted chasseurs.
+- Spanish regiments wear the white coats, red lapels and bicornes of 1808, with grenadiers whose tall fur caps trail an embroidered red bag, Volunteers of Catalonia in braided green, the red María Luisa hussars and dragoons in yellow.
+- Bavarian regiments wear cornflower blue under the crested *Raupenhelm*, as in 1808 and 1809, with the red-plumed grenadiers of the King's Leib Regiment in white-laced lapels, green light battalions and Chevaulegers, and blue hussars, who were raised only in 1813.
+- Saxon regiments wear the white coats, white-edged cocked hats and powdered hair of 1806, kept until the reform of 1810, with the red Life Grenadier Guard in bearskins, *Schützen* in light green facings and plumes, light-blue hussars, Prince Clemens's Chevaulegers in red, and green-coated gunners whose dark grey carriages have brass fittings.
+
+Every regiment carries flags of its army's pattern with its own colour worked into them, such as Austria's double eagle bordered with flames, Poland's white eagle on crimson, Spain's ragged cross of Burgundy, the Bavarian lozenges and the Saxon arms on their royal mantle. Team colours across the 2D and 3D views follow the army: British red, French blue, Prussian black, Russian green, Austrian amber, Polish amaranth, Spanish yellow, Bavarian sky blue and Saxon sea green.
+
+How each arm fights and looks:
 - Line infantry stand in three ranks with their colours (painted with each regiment's own `standardColor`), an officer and a drummer.
 - Light infantry deploy in a loose skirmish chain.
 - Gunners crew their field pieces.
 - Royal Marines wear scarlet faced with blue and black round hats; the Young Guard, tall-plumed shakos and red shoulder straps.
 - The Rocket Troop, in crested helmets, serves a light car with a rack of Congreve rockets and no barrel at all.
 - Polish Lancers ride in crimson-fronted jackets and square-topped *czapkas*, a crimson and white pennon on every lance.
+- The Landwehr turns out in long blue coats and soft caps with a white metal cross; the Volunteer Jäger, in hunting green and field caps, with a blanket roll and a game bag.
+- Don Cossacks ride in long blue coats and fur caps with a red bag, with long red lances.
+- A Position Battery serves two pieces, a long 12-pounder and a short, wide-mouthed unicorn, each with its own crew.
 - Hussars ride in busbies and pelisses, chasseurs carry carbines, and each squadron has a guidon.
 
 The number of figures tracks each regiment's strength. Shakos, crossbelts, lapels, packs and saddlery are modelled, and wool, leather, walnut, brass, steel and horsehide each have their own surface. Faces are left plain on purpose, since the men are seen from afar. Figures switch to simpler models with distance; zoom right in to inspect a regiment.
@@ -101,10 +121,13 @@ The number of figures tracks each regiment's strength. Shakos, crossbelts, lapel
 - Cannon recoil, and the round shot arcs, grazes and bounces through its target. The crew stop their ears as it fires, then heave the gun back into line, sponge and ram.
 - Hussars charge in with sabres raised and cut left and right. Their blades leave a gleam in the air and strike sparks. Then they wheel back.
 - Polish Lancers couch their lances for the charge, thrust home, and ride right up to the bayonets of a square.
+- Cossacks called up on a flank ride in from beyond the edge of the map.
+- The Landwehr club their muskets and lay about them with the butt.
+- A Position Battery's two guns fire one after the other, with ball at long range and a spray of canister close to.
 - Rockets leave the rack one after another in a gout of flame and arc over on trails of smoke, each drifting off the line of fire in its own way, to burst among the enemy or fall wide, short or long; some never go off. The worse the salvo went, the more of them miss.
 - Cavalry riding through a gap in an enemy line draw a volley from the regiments either side, which wheel to fire into the gap as the riders pass.
 - Line infantry engaging an adjacent enemy level their bayonets and charge to the drum behind their officer; the defenders brace to meet them, and both sides' losses fall at the clash.
-- Grenadiers, the British Foot Guards in bearskins and the French Old Guard, light and throw hand grenades before they charge. The grenades burst among the enemy with flying iron, smoke and scorched turf, and the men go in behind them.
+- Grenadiers (the British Foot Guards and the French Old Guard in bearskins, the Prussian Guard in plumed shakos, the Pavlovsky in mitres, and so on) light and throw hand grenades before they charge. The grenades burst among the enemy with flying iron, smoke and scorched turf, and the men go in behind them.
 - Men fall when the shot lands and stay on the field. Regiments that are wiped out drop their colours with a "ROUTED" marker.
 - Entrenching throws up earthworks, cannon erect palisades, units wade through fords, and reinforcements march out of the command centre.
 - Flags, trees and grass move in the wind, and the water flows.

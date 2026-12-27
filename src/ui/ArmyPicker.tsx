@@ -1,13 +1,10 @@
-import { DOCTRINES, armyOf, doctrineMen, doctrineSummary } from '../game/engine';
+import { DOCTRINES, armyOf, doctrineMen, doctrineSummary, doctrinesFor } from '../game/engine';
 import { ArmyDoctrine, Nation } from '../game/types';
+import { TEAM } from './teamColors';
 
 const ORDER: ArmyDoctrine[] = ['balanced', 'national', 'guard', 'cavalry', 'light', 'artillery'];
-const PICK: Record<Nation, string> = {
-  british: 'border-red-700 bg-red-50 text-red-900',
-  french: 'border-blue-700 bg-blue-50 text-blue-900',
-};
 
-/** The six starting armies for one side, with the chosen one's order of battle. */
+/** The starting armies one side may choose from, with the chosen one's order of battle. */
 export function ArmyPicker({ nation, player, value, onChange }: {
   nation: Nation;
   player: number;
@@ -17,14 +14,14 @@ export function ArmyPicker({ nation, player, value, onChange }: {
   return (
     <div className="px-2 pb-2 space-y-1.5">
       <div role="radiogroup" aria-label={`Player ${player}'s order of battle`} className="grid grid-cols-2 gap-1">
-        {ORDER.map(d => (
+        {ORDER.filter(d => doctrinesFor(nation).includes(d)).map(d => (
           <button
             key={d}
             role="radio"
             aria-checked={value === d}
             onClick={() => onChange(d)}
             title={armyOf(d, nation).blurb}
-            className={'px-2 py-1.5 border text-left transition-colors ' + (value === d ? PICK[nation] : 'border-[#141414]/15 hover:border-[#141414]/60')}
+            className={'px-2 py-1.5 border text-left transition-colors ' + (value === d ? TEAM[nation].pick : 'border-[#141414]/15 hover:border-[#141414]/60')}
           >
             <span className="block text-[11px] font-bold uppercase tracking-tight leading-tight">{DOCTRINES[d].name}</span>
             <span className="block text-[9px] font-mono opacity-60 leading-tight">

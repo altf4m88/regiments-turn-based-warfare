@@ -1,5 +1,5 @@
 import { PROVIDERS, describeModel, resolveAiModel } from '../ai/models';
-import { DOCTRINES, RULES_VERSION, commanderOf, doctrineOf, isAiPlayer, isDoctrine, nationOf, sideStats, victoryReason, VictoryReason } from './engine';
+import { DOCTRINES, RULES_VERSION, commanderOf, doctrineOf, isAiPlayer, isDoctrine, isNation, nationOf, sideStats, victoryReason, VictoryReason } from './engine';
 import { AiProvider, ArmyDoctrine, GameMode, GameState, Nation, ThinkingLevelSetting } from './types';
 
 /** Who commanded a side: a person, or an AI general with its provider, model and thinking level. */
@@ -113,7 +113,7 @@ export const normalizeRecord = (raw: unknown): BattleRecord | null => {
   if (!['manual', 'ai', 'versus'].includes(r.mode) || ![1, 2].includes(r.winner)) return null;
   if (!['capture_point', 'command_center', 'annihilation'].includes(r.reason)) return null;
   const side = (s: Record<string, any>): SideRecord | null => {
-    if (!s || (s.nation !== 'british' && s.nation !== 'french')) return null;
+    if (!s || !isNation(s.nation)) return null;
     const label = str(s.general) || str(s.who?.label) || 'Unknown';
     // Version 1 records only had the label: "You"/"Human" for people, a model name otherwise.
     const who: GeneralInfo = s.who && (s.who.kind === 'human' || s.who.kind === 'ai')

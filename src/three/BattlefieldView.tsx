@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Crosshair, Eye, Grid3x3, Map as MapIcon, Sparkles, Tag, Video, Volume2, VolumeX } from 'lucide-react';
-import { GameState, Nation, Tile } from '../game/types';
+import { GameState, Tile } from '../game/types';
 import { NATIONS, getTerrainDefenseBonus, getTerrainMpCost, isArtillery, nationOf } from '../game/engine';
 import { Battlefield, BattlefieldOptions, CameraView } from './scene/Battlefield';
 import { HoverInfo } from './scene/highlights';
 import { MAP_N, TILE } from './core/constants';
+import { TEAM } from '../ui/teamColors';
 
 interface Props {
   gameState: GameState;
@@ -12,6 +13,8 @@ interface Props {
   aiMode: boolean;
   /** Phone-sized layout: icon-only toolbar and a smaller minimap. */
   compact?: boolean;
+  /** The tiles open to reinforcements, while the player chooses where they arrive. */
+  arrivals?: { x: number; y: number }[] | null;
   onTileClick: (x: number, y: number) => void;
   onTileHover: (tile: Tile | null) => void;
 }
@@ -38,12 +41,6 @@ const MINI_COLORS: Record<Tile['terrain'], string> = {
   command_center: '#e8e4d8',
   supply_node: '#e0b84a',
   capture_point: '#d9d3c2',
-};
-
-/** Per-army colours for the minimap and overlays: British red, French blue (literal Tailwind classes). */
-const ARMY: Record<Nation, { tile: string; unit: string; light: string; banner: string; dark: string }> = {
-  british: { tile: '#dc2626', unit: '#b91c1c', light: 'text-red-300', banner: 'text-red-200', dark: 'text-red-800' },
-  french: { tile: '#2563eb', unit: '#1d4ed8', light: 'text-blue-300', banner: 'text-blue-200', dark: 'text-blue-800' },
 };
 
 const loadOpts = (aiMode: boolean): BattlefieldOptions => {
@@ -88,14 +85,18 @@ const Minimap = ({ state, view, onPick, size = 156 }: { state: GameState; view: 
       g.fillStyle = MINI_COLORS[t.terrain];
       g.fillRect(t.x * s, t.y * s, s + 0.5, s + 0.5);
       if (t.owner) {
-        g.strokeStyle = ARMY[nationOf(state, t.owner)].tile;
+        g.strokeStyle = TEAM[nationOf(state, t.owner)].onPale;
         g.lineWidth = 1.5;
         g.strokeRect(t.x * s + 1, t.y * s + 1, s - 2, s - 2);
       }
     }
     for (const r of state.regiments) {
-      g.fillStyle = ARMY[nationOf(state, r.owner)].unit;
       const pad = isArtillery(r) ? 2.2 : 1.4;
+      const team = TEAM[nationOf(state, r.owner)];
+      // A pale edge, or a dark one round a light colour, so that no army is lost in the woods or the hills.
+      g.fillStyle = team.ink === '#ffffff' ? '#f4f1e8' : team.ink;
+      g.fillRect(r.x * s + pad - 1, r.y * s + pad - 1, s - pad * 2 + 2, s - pad * 2 + 2);
+      g.fillStyle = team.mini;
       g.fillRect(r.x * s + pad, r.y * s + pad, s - pad * 2, s - pad * 2);
       if (r.id === state.selectedUnitId) {
         g.strokeStyle = '#facc15';
@@ -132,7 +133,7 @@ const Minimap = ({ state, view, onPick, size = 156 }: { state: GameState; view: 
   );
 };
 
-export default function BattlefieldView({ gameState, mapRotation, aiMode, compact = false, onTileClick, onTileHover }: Props) {
+export default function BattlefieldView({ gameState, mapRotation, aiMode, compact = false, arrivals = null, onTileClick, onTileHover }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const bfRef = useRef<Battlefield | null>(null);
   const clickRef = useRef(onTileClick);
@@ -189,6 +190,10 @@ export default function BattlefieldView({ gameState, mapRotation, aiMode, compac
   useEffect(() => {
     bfRef.current?.setRotation(mapRotation);
   }, [mapRotation]);
+
+  useEffect(() => {
+    bfRef.current?.setArrivals(arrivals);
+  }, [arrivals]);
 
   useEffect(() => {
     bfRef.current?.setOptions(opts);
@@ -254,7 +259,7 @@ export default function BattlefieldView({ gameState, mapRotation, aiMode, compac
         <Minimap state={gameState} view={view} size={compact ? 92 : 156} onPick={(x, z) => bfRef.current?.focusWorld(x, z)} />
         <div className="flex justify-between px-1.5 py-0.5 text-[8px] font-mono uppercase text-[#E4E3E0]/70">
           <span>Turn {gameState.turn}</span>
-          <span className={ARMY[nationOf(gameState, gameState.currentPlayer)].light}>P{gameState.currentPlayer} to move</span>
+          <span className={TEAM[nationOf(gameState, gameState.currentPlayer)].light}>P{gameState.currentPlayer} to move</span>
         </div>
       </div>
 
@@ -290,11 +295,12 @@ export default function BattlefieldView({ gameState, mapRotation, aiMode, compac
             {tooltip.tile.owner ? ` · P${tooltip.tile.owner}` : ''}
           </div>
           {tooltip.unit && (
-            <div className={'mt-1 pt-1 border-t border-[#141414]/20 ' + ARMY[nationOf(gameState, tooltip.unit.owner)].dark}>
+            <div className={'mt-1 pt-1 border-t border-[#141414]/20 ' + TEAM[nationOf(gameState, tooltip.unit.owner)].dark}>
               <div className="font-bold">{tooltip.unit.name}</div>
               <div className="opacity-80">{tooltip.unit.id} · {tooltip.unit.men}/{tooltip.unit.maxMen} men · {tooltip.unit.mp} MP</div>
             </div>
           )}
+          {arrivals?.some(t => t.x === tooltip.info.x && t.y === tooltip.info.y) && <div className="mt-1 font-bold text-amber-800 uppercase">→ Arrive here</div>}
           {tooltip.info.attack && <div className="mt-1 font-bold text-red-700 uppercase">⚔ Click to engage</div>}
           {tooltip.info.path && tooltip.info.cost !== null && (
             <div className="mt-1 font-bold text-blue-800 uppercase">→ March here · {tooltip.info.cost} MP</div>

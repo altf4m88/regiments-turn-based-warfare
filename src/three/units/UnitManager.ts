@@ -169,8 +169,7 @@ export class UnitManager {
     for (const r of state.regiments) {
       const v = this.regs.get(r.id);
       if (!v) {
-        const cc = this.findCommandCentre(state, r.owner);
-        const nv = new RegimentVisual(this.ctx, r, { nation: nationOf(state, r.owner), spawnFrom: cc ?? undefined });
+        const nv = new RegimentVisual(this.ctx, r, { nation: nationOf(state, r.owner), spawnFrom: this.arrivesFrom(state, r) });
         nv.setLabelVisible(this.labelsVisible);
         this.regs.set(r.id, nv);
         this.audio.bugle(nv.pos3(), 'reinforce');
@@ -205,11 +204,12 @@ export class UnitManager {
     return res && res.path.length ? res.path : [{ x: r.x, y: r.y }];
   }
 
-  private findCommandCentre(state: GameState, owner: number) {
-    for (const row of state.map) for (const t of row) {
-      if (t.terrain === 'command_center' && t.owner === owner) return tileCenter(t.x, t.y);
-    }
-    return null;
+  /** Where reinforcements come from: out of their Command Center, or in over the edge of the map. */
+  private arrivesFrom(state: GameState, r: Regiment) {
+    const cc = state.map.flat().find(t => t.terrain === 'command_center' && t.owner === r.owner);
+    const c = tileCenter(r.x, r.y);
+    if (cc && Math.max(Math.abs(cc.x - r.x), Math.abs(cc.y - r.y)) <= 1) return tileCenter(cc.x, cc.y);
+    return r.x === 0 ? { x: c.x - TILE * 1.6, z: c.z } : { x: c.x + TILE * 1.6, z: c.z };
   }
 
   applySelection(state: GameState, hover: { x: number; y: number } | null) {
