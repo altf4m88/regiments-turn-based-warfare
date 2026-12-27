@@ -60,6 +60,7 @@ import crownPrinceLudwig from './crown-prince-ludwig.jpg';
 import generalRaglovich from './general-raglovich.jpg';
 import generalSiebein from './general-siebein.jpg';
 import generalPappenheim from './general-pappenheim.jpg';
+import colonelSeyssel from './colonel-seyssel.jpg';
 import princeKarl from './prince-karl.jpg';
 
 /**
@@ -131,5 +132,6 @@ export const PORTRAITS: Record<string, string> = {
   'General Raglovich': generalRaglovich,
   'General Siebein': generalSiebein,
   'General Pappenheim': generalPappenheim,
+  'Colonel Seyssel': colonelSeyssel,
   'Prince Karl': princeKarl,
 };

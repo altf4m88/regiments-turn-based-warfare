@@ -66,6 +66,7 @@ Head-and-shoulders crops (256×256 JPEG) of portraits on Wikimedia Commons, one 
 | General Raglovich | `general-raglovich.jpg` | Barbara Krafft (1764–1825) | circa 1813 | [Barbara Krafft - Generalleutnant Clemens Freiherr von Raglovich (ca.1813).jpg](https://commons.wikimedia.org/wiki/File:Barbara_Krafft_-_Generalleutnant_Clemens_Freiherr_von_Raglovich_(ca.1813).jpg) |
 | General Siebein | `general-siebein.jpg` | Unknown contemporary painter | 1810 | [General Siebein Joachim Specht 1.jpg](https://commons.wikimedia.org/wiki/File:General_Siebein_Joachim_Specht_1.jpg) |
 | General Pappenheim | `general-pappenheim.jpg` | Blasius Höfel (1792–1863), after Friedrich Lieder (1780–1859) | 1815 | [CarlPappenheim1771BlasiusHöfel1815 (cropped).jpg](https://commons.wikimedia.org/wiki/File:CarlPappenheim1771BlasiusH%C3%B6fel1815_(cropped).jpg) |
+| Colonel Seyssel | `colonel-seyssel.jpg` | Gottlieb Bodmer (1804–1837) | by 1837 (Commons: circa 1850) | [Litho - Portrait des Maximilian von Seyssel d Aix - um 1850.jpg](https://commons.wikimedia.org/wiki/File:Litho_-_Portrait_des_Maximilian_von_Seyssel_d_Aix_-_um_1850.jpg) |
 | Prince Karl | `prince-karl.jpg` | Franz Hanfstaengl (1804–1877) | 1835 | [Karl von Bayern Litho.jpg](https://commons.wikimedia.org/wiki/File:Karl_von_Bayern_Litho.jpg) |
 
 To add another commander: crop a public-domain portrait to a square bust, save it here, import it in `index.ts` under the exact name used in `COMMANDERS` (`src/game/engine.ts`), and add a row above.
