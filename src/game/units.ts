@@ -191,14 +191,14 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   cavalry_battery: {
     arm: 'gun', id: 'cb', label: 'Cavalry Battery', brief: ['cavalry battery', 'cavalry batteries'], aliases: ['wurst', 'battery'], nation: 'austrian',
     cost: 690, limit: 2, men: 150, attack: 0.33, defense: 0.03, mp: 4, range: 8, fromAdjacent: 0.5,
-    trait: { label: 'Mounted in ten seconds', detail: 'The gunners ride astride the gun. Any enemy that attacks a Cavalry Battery from the next tile does it only half damage.' },
+    trait: { label: 'Mounted in ten seconds', detail: 'The gunners ride astride the gun. An enemy on the next tile does a Cavalry Battery only half damage, whether he attacks it or hits back.' },
   },
 
   // Poland
   krakusi: {
     arm: 'shock', id: 'kr', label: 'Krakusi', brief: ['Krakusi', 'Krakusi'], aliases: ['krakus', 'cracus'], nation: 'polish',
     cost: 420, limit: 3, men: 400, attack: 0.25, defense: 0.05, mp: 7, range: 1, standard: '#a02045', against: { shock: 1.6, mounted: 1.6 },
-    trait: { label: 'Cossack hunters', detail: 'Krakusi deal 60% more damage to cavalry, also when they strike back. They charge everyone else like hussars, but more lightly.' },
+    trait: { label: 'Cossack hunters', detail: 'Krakusi deal 60% more damage to cavalry, also when they strike back. They charge everyone else more lightly than hussars do.' },
   },
   cuirassiers: {
     arm: 'shock', id: 'cu', label: '14th Cuirassiers', brief: ['cuirassier', 'cuirassiers'], aliases: ['polish cuirassiers'], nation: 'polish',

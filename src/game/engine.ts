@@ -639,8 +639,8 @@ export const arrivalRule = (type: UnitType) => {
 
 /**
  * The tiles where a reinforcement may arrive, best first: the empty ones beside its army's
- * Command Center, then for those that choose their arrival the ones open to them elsewhere.
- * No one arrives on a hill, and only boats on the river.
+ * Command Center, then for those that choose their arrival the ones open to them elsewhere,
+ * the farthest forward first. No one arrives on a hill, and only boats on the river.
  */
 export const arrivalTiles = (state: Pick<GameState, 'map' | 'regiments'>, owner: number, type: UnitType): { x: number; y: number }[] => {
   const { map, regiments } = state, a = arrivalOf(type);
@@ -650,8 +650,8 @@ export const arrivalTiles = (state: Pick<GameState, 'map' | 'regiments'>, owner:
   if (cc && !a?.only) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     if (free(cc.x + dx, cc.y + dy) && dry(map[cc.y + dy][cc.x + dx])) tiles.push({ x: cc.x + dx, y: cc.y + dy });
   }
-  if (a) for (const t of map.flat()) {
-    // Player 1's enemy lives in the north, Player 2's in the south.
+  // Player 1's enemy lives in the north, Player 2's in the south.
+  if (a) for (const t of (owner === 1 ? map : [...map].reverse()).flat()) {
     const fromEnemyEdge = owner === 1 ? t.y : MAP_SIZE - 1 - t.y;
     if (!a.open(t) || fromEnemyEdge < a.homeRows || !free(t.x, t.y) || tiles.some(o => o.x === t.x && o.y === t.y)) continue;
     if (regiments.some(r => r.owner !== owner && Math.max(Math.abs(r.x - t.x), Math.abs(r.y - t.y)) <= a.clearOf)) continue;
