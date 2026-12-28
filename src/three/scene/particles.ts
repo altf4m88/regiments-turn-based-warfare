@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WIND, clamp } from '../core/constants';
+import { WATER_LEVEL, WIND, clamp } from '../core/constants';
 import { makeRng } from '../core/noise';
 import { SUN_DIR } from '../world/environment';
 
@@ -342,6 +342,8 @@ export class ParticlePool {
       p.rot += p.vrot * dt;
       if (p.land) {
         const gy = ground(p.x, p.z);
+        // What falls in the river is gone.
+        if (p.y < gy && gy === WATER_LEVEL) continue;
         if (p.y < gy) { p.y = gy; p.vx *= 0.3; p.vz *= 0.3; p.vy = Math.abs(p.vy) > 0.6 ? -p.vy * 0.25 : 0; p.vrot *= 0.4; if (p.vy === 0) p.grav = 0; }
       }
       list[n++] = p;

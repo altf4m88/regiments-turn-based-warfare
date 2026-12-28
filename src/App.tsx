@@ -45,6 +45,22 @@ import {
   Cross,
   UserPlus,
   Grip,
+  Pickaxe,
+  ChevronsRight,
+  ShieldHalf,
+  Repeat2,
+  HandCoins,
+  Telescope,
+  Crown,
+  Hand,
+  HeartPulse,
+  MoveHorizontal,
+  EyeOff,
+  Sailboat,
+  Snowflake,
+  Castle,
+  Medal,
+  Check,
   CircleDot,
   Terminal,
   Settings,
@@ -55,14 +71,16 @@ import {
   X,
   Box,
   LayoutGrid,
-  Camera
+  Camera,
+  type LucideIcon
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 import { Client } from "langsmith";
 import { Regiment, Tile, GameState, GameMode, UnitType, Facing, GameAnimation, AiConfig, Nation, ThinkingLevelSetting, ArmyDoctrine } from './game/types';
-import { getInitialState, getTerrainMpCost, isTargetInFiringLine, getZoCStatus, getTerrainDefenseBonus, UNIT_COSTS, UNIT_LABELS, UNIT_LIMITS, CANISTER, COSSACK_ARRIVAL_RULE, arrivalTiles, choosesArrival, describeArrivals, hasJaegerAid, isGuns, raiseRegiment, reinforcementProblem, atUnitLimit, mayField, unitTypesFor, isCavalry, isHeavyInfantry, SUPPLY_PER_TURN, SUPPLY_NODE_BONUS, findPath, resolveAttack, parseUnitType, NATIONS, nationOf, DEFAULT_NATIONS, NATION_LIST, chooseNation, doctrinesFor, isNation, isAiPlayer, aiPlayerOf, humanPlayerOf, VERSUS_AI_PLAYER, idleRegiments, describeIdle, COMMANDERS, DEFAULT_COMMANDERS, normalizeCommander, commanderOf, DOCTRINES, doctrineOf, isDoctrine, bumpTally, snapshot, sideStats, victoryReason, randomSeed, normalizeSeed } from './game/engine';
+import { getInitialState, getTerrainMpCost, isTargetInFiringLine, getZoCStatus, getTerrainDefenseBonus, advantages, rangeAt, canStrike, stepCost, facingAfter, fightEvents, fightNotes, raiderOf, supplyIncome, arrivalPlace, arrivalRule, arrivalTiles, choosesArrival, describeArrivals, hasJaegerAid, raiseRegiment, reinforcementProblem, atUnitLimit, SUPPLY_NODE_BONUS, findPath, resolveAttack, applyAttack, NATIONS, nationOf, DEFAULT_NATIONS, NATION_LIST, chooseNation, doctrinesFor, isNation, isAiPlayer, aiPlayerOf, humanPlayerOf, VERSUS_AI_PLAYER, idleRegiments, describeIdle, COMMANDERS, DEFAULT_COMMANDERS, normalizeCommander, commanderOf, DOCTRINES, doctrineOf, isDoctrine, bumpTally, snapshot, sideStats, victoryReason, randomSeed, normalizeSeed } from './game/engine';
+import { UNITS, isAfloat, isCavalry, isGuns, isHeavyInfantry, mayField, parseUnitType, unitTypesFor } from './game/units';
 import { AI_MODELS, AI_PROVIDERS, PROVIDERS, THINKING_LEVELS, describeModel, isOpenRouterId, keyPatch, modelPatch, resolveAiModel, thinkingLevelsFor } from './ai/models';
 import { AiSession, startAiSession } from './ai/session';
 import { Markdown, plainText } from './ui/Markdown';
@@ -73,6 +91,7 @@ import { startsCompact, useCompact } from './ui/useCompact';
 import { RecordsView } from './ui/RecordsView';
 import { inCharacter, personaBriefing, whoIsWho } from './ai/persona';
 import { doctrineBriefing } from './ai/doctrine';
+import { nationalBriefing } from './ai/national';
 import { TurnBanner } from './ui/TurnBanner';
 import { DispatchBubble } from './ui/DispatchBubble';
 import { CommanderPortrait } from './ui/CommanderPortrait';
@@ -93,15 +112,15 @@ const NATION_BLURB: Record<Nation, string> = {
   french: 'Imperial blue · Old and Young Guard · Voltigeurs · Hussards · Polish Lancers',
   prussian: 'Prussian blue · Guard Grenadiers · Death\'s Head Hussars · Landwehr · Volunteer Jäger',
   russian: 'Dark green · Pavlovsky Grenadiers · Yegers · Akhtyrka Hussars · Don Cossacks · Position Battery',
-  austrian: 'White coats · Hungarian Grenadiers · Jäger · Hessen-Homburg Hussars · O\'Reilly\'s Chevauxlegers',
-  polish: 'The Duchy of Warsaw in navy and crimson · Grenadiers · Voltigeurs · 10th Hussars · Mounted Chasseurs',
-  spanish: 'White coats of 1808 · Provincial Grenadiers · Volunteers of Catalonia · María Luisa Hussars · King\'s Dragoons',
-  bavarian: 'Cornflower blue under the crested Raupenhelm · Leib Grenadiers · Light battalions · Hussars · Chevaulegers',
-  saxon: 'White coats and cocked hats of 1806 · Life Grenadier Guard · Schützen · Hussars · Prince Clemens\'s Chevaulegers',
-  swedish: 'Blue and yellow under tall round hats · Life Grenadiers · Finnish Jägers · Mörner\'s Hussars · Småland Light Dragoons',
-  portuguese: 'Dark blue under the tall barretina · Grenadiers · Caçadores in brown · Legion of Light Troops · Alcântara Cavalry',
-  danish: 'Denmark and Norway in red over dark blue · Royal Foot Guard · Schleswig Jägers · Light-blue Hussars · Funen Light Dragoons',
-  neapolitan: 'Murat\'s white and amaranth · Guard Grenadiers · Light infantry · Horse Velites · Cavalleggeri',
+  austrian: 'White coats · Hungarian Grenadiers · Jäger · Hessen-Homburg Hussars · O\'Reilly\'s Chevauxlegers · Grenzer · Cavalry Battery',
+  polish: 'The Duchy of Warsaw in navy and crimson · Grenadiers · Voltigeurs · 10th Hussars · Mounted Chasseurs · Krakusi · 14th Cuirassiers',
+  spanish: 'White coats of 1808 · Provincial Grenadiers · Volunteers of Catalonia · María Luisa Hussars · King\'s Dragoons · Garrochistas · Guerrilleros',
+  bavarian: 'Cornflower blue under the crested Raupenhelm · Leib Grenadiers · Light battalions · Hussars · Chevaulegers · Taxis Dragoons · Mountain Riflemen',
+  saxon: 'White coats and cocked hats of 1806 · Life Grenadier Guard · Schützen · Hussars · Prince Clemens\'s Chevaulegers · Garde du Corps · Zastrow Cuirassiers',
+  swedish: 'Blue and yellow under tall round hats · Life Grenadiers · Finnish Jägers · Mörner\'s Hussars · Småland Light Dragoons · Finnish Infantry · Wendes Horse Battery',
+  portuguese: 'Dark blue under the tall barretina · Grenadiers · Caçadores in brown · Legion of Light Troops · Alcântara Cavalry · Lusitanian Legion · Ordenança',
+  danish: 'Denmark and Norway in red over dark blue · Royal Foot Guard · Schleswig Jägers · Light-blue Hussars · Funen Light Dragoons · Gunboats · Norwegian Ski Battalion',
+  neapolitan: 'Murat\'s white and amaranth · Guard Grenadiers · Light infantry · Horse Velites · Cavalleggeri · Real Africano · Guards of Honour',
 };
 
 /** How each army's generals sound in character, for the switch in AI settings. */
@@ -149,6 +168,9 @@ function cn(...inputs: ClassValue[]) {
 }
 
 const TILE_SIZE = 48;
+
+/** An event for the views to play, marked so that each is played once. */
+const stamped = (anim: Omit<GameAnimation, 'id' | 'timestamp'>): GameAnimation => ({ ...anim, id: Math.random().toString(36).substr(2, 9), timestamp: Date.now() });
 
 const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation[], mapRotation: number }) => {
   return (
@@ -225,7 +247,7 @@ const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation
                   className="absolute w-8 h-8 -ml-4 -mt-4 rounded-full bg-orange-400 blur-sm"
                 />
                 
-                {anim.unitType === 'position_battery' && Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY)) <= (CANISTER.range + 0.5) * TILE_SIZE ? (
+                {anim.unitType && Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY)) <= ((UNITS[anim.unitType].canister?.range ?? -1) + 0.5) * TILE_SIZE ? (
                   // Canister: a spreading cone of shot rather than a ball.
                   [...Array(16)].map((_, i) => {
                     const u = (i % 8) / 7 - 0.5, len = Math.hypot(toX - fromX, toY - fromY) || 1, far = 0.75 + (i * 7 % 10) / 18;
@@ -240,7 +262,7 @@ const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation
                       />
                     );
                   })
-                ) : anim.unitType && isGuns({ type: anim.unitType }) ? (
+                ) : anim.unitType && (isGuns({ type: anim.unitType }) || isAfloat({ type: anim.unitType })) ? (
                   <motion.div
                     initial={{ x: fromX, y: fromY, opacity: 1, scale: 1.5 }}
                     animate={{ x: toX, y: toY, opacity: 0.5, scale: 1 }}
@@ -248,7 +270,7 @@ const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation
                     transition={{ duration: 0.6, ease: "easeOut" }}
                     className="absolute w-6 h-6 -ml-3 -mt-3 rounded-full bg-gray-800 shadow-[0_0_15px_#1f2937]"
                   />
-                ) : anim.unitType === 'rockets' ? (
+                ) : anim.unitType && UNITS[anim.unitType].arm === 'rocket' ? (
                   [0, 1, 2, 3].map(i => {
                     // One smooth curve each, drifting steadily off the line of fire to its own landing place.
                     const len = Math.hypot(toX - fromX, toY - fromY) || 1, ax = (toX - fromX) / len, ay = (toY - fromY) / len;
@@ -312,6 +334,21 @@ const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation
                 className="absolute -ml-4 -mt-8 text-red-600 font-bold text-lg z-[60] drop-shadow-sm"
               >
                 -{anim.damage}
+              </motion.div>
+            );
+          }
+
+          if (anim.type === 'notice') {
+            return (
+              <motion.div
+                key={anim.id}
+                initial={{ x: fromX, y: fromY + 14, opacity: 0, scale: 0.7, rotate: -mapRotation }}
+                animate={{ y: fromY + 6, opacity: 1, scale: 1, rotate: -mapRotation }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3, delay: 0.25 }}
+                className="absolute w-0 flex justify-center z-[60]"
+              >
+                <span className="whitespace-nowrap font-serif italic font-bold text-[13px] text-[#141414] [text-shadow:0_1px_0_#fff,0_0_5px_#fff,0_0_5px_#fff]">{anim.text}</span>
               </motion.div>
             );
           }
@@ -391,38 +428,50 @@ const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation
   );
 };
 
-const UnitIcon = ({ type }: { type: UnitType }) => {
-  switch (type) {
-    case 'line_infantry': return <Users size={24} strokeWidth={2.5} />;
-    case 'grenadiers': return <Bomb size={24} strokeWidth={2.5} />;
-    case 'light_infantry': return <Footprints size={22} />;
-    case 'cannon': return <Crosshair size={24} strokeWidth={2.5} />;
-    case 'hussars': return <Sword size={24} />;
-    case 'chasseurs': return <Wind size={22} />;
-    case 'lancers': return <MoveUpRight size={24} strokeWidth={2.5} />;
-    case 'young_guard': return <Star size={22} strokeWidth={2.5} />;
-    case 'marines': return <Anchor size={22} strokeWidth={2.5} />;
-    case 'rockets': return <Rocket size={22} strokeWidth={2.5} />;
-    case 'landwehr': return <Cross size={22} strokeWidth={2.5} />;
-    case 'volunteer_jaeger': return <UserPlus size={22} strokeWidth={2.5} />;
-    case 'cossacks': return <Compass size={22} strokeWidth={2.5} />;
-    case 'position_battery': return <Grip size={22} strokeWidth={3} />;
-    default: return <Users size={20} />;
-  }
+/** An icon for each kind of regiment: the figure, its size on the 2D map and how heavily it is drawn. */
+const UNIT_ICONS: Record<UnitType, [icon: LucideIcon, size?: number, stroke?: number]> = {
+  line_infantry: [Users, 24, 2.5],
+  grenadiers: [Bomb, 24, 2.5],
+  light_infantry: [Footprints],
+  cannon: [Crosshair, 24, 2.5],
+  hussars: [Sword, 24],
+  chasseurs: [Wind],
+  lancers: [MoveUpRight, 24, 2.5],
+  young_guard: [Star, 22, 2.5],
+  marines: [Anchor, 22, 2.5],
+  rockets: [Rocket, 22, 2.5],
+  landwehr: [Cross, 22, 2.5],
+  volunteer_jaeger: [UserPlus, 22, 2.5],
+  cossacks: [Compass, 22, 2.5],
+  position_battery: [Grip, 22, 3],
+  grenzer: [Pickaxe, 22, 2.5],
+  cavalry_battery: [ChevronsRight, 24, 3],
+  krakusi: [Swords, 24, 2.25],
+  cuirassiers: [ShieldHalf, 22, 2.5],
+  garrochistas: [Repeat2, 24, 2.5],
+  guerrilleros: [HandCoins, 22, 2.25],
+  dragoons: [Trophy, 22, 2.5],
+  mountain_riflemen: [Telescope, 22, 2.25],
+  garde_du_corps: [Crown, 22, 2.5],
+  zastrow_cuirassiers: [Hand, 22, 2.5],
+  finnish_infantry: [HeartPulse, 22, 2.5],
+  horse_battery: [Target, 22, 2.5],
+  lusitanian_legion: [MoveHorizontal, 24, 2.75],
+  ordenanca: [EyeOff, 22, 2.5],
+  gunboats: [Sailboat, 22, 2.5],
+  ski_battalion: [Snowflake, 22, 2.25],
+  real_africano: [Castle, 22, 2.5],
+  guards_of_honour: [Medal, 22, 2.5],
 };
 
-/** What sets a special regiment apart, for its panel and the reinforcement list. */
-const SPECIAL_TRAITS: { [key in UnitType]?: { icon: React.ReactNode; label: string; detail: string } } = {
-  grenadiers: { icon: <Bomb size={10} />, label: 'Grenades at close quarters', detail: 'Grenadiers attacking an adjacent enemy throw grenades and charge. No cover protects against them, and only the survivors fight back.' },
-  lancers: { icon: <MoveUpRight size={10} />, label: 'Lances break squares', detail: 'A square gives no protection against Polish Lancers, but it still answers with its full fire.' },
-  young_guard: { icon: <Star size={10} />, label: 'Fires any way, and charges', detail: 'The Young Guard fires in any direction and charges adjacent enemies with the bayonet. It cannot form a square or block gaps in a line.' },
-  marines: { icon: <Anchor size={10} />, label: 'At home in rivers', detail: 'Royal Marines cross rivers for 1 MP a tile and fight in them without a penalty.' },
-  rockets: { icon: <Rocket size={10} />, label: 'Wildly unreliable', detail: 'Every rocket salvo does anything from nothing to 2.5 times its normal damage.' },
-  landwehr: { icon: <Cross size={10} />, label: 'Clubbed muskets', detail: 'The Landwehr fires poorly, but hand to hand it strikes as hard as line infantry, man for man.' },
-  volunteer_jaeger: { icon: <UserPlus size={10} />, label: 'Hearten their neighbours', detail: 'Line infantry and Landwehr standing next to Volunteer Jäger deal 15% more damage.' },
-  cossacks: { icon: <Compass size={10} />, label: 'Arrive from the flanks', detail: `Don Cossacks choose where they arrive as reinforcements. ${COSSACK_ARRIVAL_RULE} They charge like hussars, but strike more lightly.` },
-  position_battery: { icon: <Grip size={10} />, label: 'Canister up close', detail: 'A Position Battery deals double damage at 1 or 2 tiles, but it has only 1 MP: it can move, turn or fire, not two of them.' },
+const UnitIcon = ({ type, size }: { type: UnitType; size?: number }) => {
+  const [Icon, full = 22, stroke = 2] = UNIT_ICONS[type];
+  // Small icons keep the ordinary line: a heavy one would close up.
+  return <Icon size={size ?? full} strokeWidth={size ? 2 : stroke} />;
 };
+
+/** What sets a special regiment apart, in full, for its panel and the reinforcement list. */
+const traitDetail = (type: UnitType) => [UNITS[type].trait?.detail, choosesArrival(type) && arrivalRule(type)].filter(Boolean).join(' ');
 
 const AiConfigModal = ({ 
   isOpen, 
@@ -722,13 +771,13 @@ const AiConfigModal = ({
  */
 const VERSUS_BRIEFING = `
 
-## 8. Against a human commander
+## Against a human commander
 
 In this battle your opponent is a human general, who will punish any regiment you leave idle. Every turn:
 - Give every regiment an order: march, attack, turn to face, entrench, form square or raise palisades. If you mean a regiment to stay where it is, order \`hold <id>\` (free; it can still fight) so the choice is deliberate.
 - Each of your replies shows a ROLL CALL of the regiments you have not used yet this turn, with the enemies each can engage now and the nearest enemy. \`ls idle\` shows the same list at any time.
 - Your \`end\` is refused while any regiment is unaccounted for, except on your fifth and last reply. Use your replies to work through the roll call.
-- Do not forget your cavalry. Horse of every kind have 6 MP: every turn, send them round the flanks, after enemy light infantry and cannon, into the flank of line infantry, or toward the enemy Command Center.
+- Do not forget your cavalry. Horse of every kind have 6 MP or more: every turn, send them round the flanks, after enemy light infantry and cannon, into the flank of line infantry, or toward the enemy Command Center.
 - Reinforcements count too: from the turn after they arrive, march them to the fight.`;
 
 /** CLI commands that only show information, so they also work on an AI general's turn. */
@@ -906,8 +955,8 @@ export default function App() {
     stateStr += `Armies: Player 1 = ${army(1)}, Player 2 = ${army(2)}\n`;
     stateStr += `Current Player: Player ${state.currentPlayer}\n`;
     stateStr += `Supply: P1: ${state.supply[1]}, P2: ${state.supply[2]}\n`;
-    stateStr += `Reinforcement costs: ${unitTypesFor(nationOf(state, state.currentPlayer)).map(t => `${t} ${UNIT_COSTS[t]}${UNIT_LIMITS[t] ? ` (at most ${UNIT_LIMITS[t]} in the field at once)` : ''}`).join(', ')}\n`;
-    if (mayField(nationOf(state, state.currentPlayer), 'cossacks')) stateStr += `Don Cossacks called up now may arrive at (\`spawn cossacks <x>:<y>\`): ${describeArrivals(state, state.currentPlayer, 'cossacks')}\n`;
+    stateStr += `Reinforcement costs: ${unitTypesFor(nationOf(state, state.currentPlayer)).map(t => `${t} ${UNITS[t].cost}${UNITS[t].limit ? ` (at most ${UNITS[t].limit} in the field at once)` : ''}`).join(', ')}\n`;
+    for (const type of unitTypesFor(nationOf(state, state.currentPlayer)).filter(choosesArrival)) stateStr += `${UNITS[type].label} called up now may arrive at (\`spawn ${type} <x>:<y>\`): ${describeArrivals(state, state.currentPlayer, type)}\n`;
     stateStr += `Capture Point (10:10): ${state.capturePointOwner ? `Owned by P${state.capturePointOwner} (${state.capturePointTurns}/5 turns)` : 'Uncaptured'}\n`;
     stateStr += `Strength: ${[1, 2].map(p => {
       const s = sideStats(state, p);
@@ -917,9 +966,10 @@ export default function App() {
     // Objectives and terrain, so a general never has to spend an iteration on reconnaissance.
     const tiles = state.map.flat();
     const at = (t: Tile) => `${t.x}:${t.y}`;
+    const waylaid = (t: Tile) => { const raider = raiderOf(t, state.regiments); return raider ? `, but ${raider.id} takes its supply` : ''; };
     stateStr += `--- OBJECTIVES ---\n`;
-    stateStr += `Command Centers (move any regiment onto the enemy's to win at once): ${tiles.filter(t => t.terrain === 'command_center').map(t => `P${t.owner} at ${at(t)}`).join(', ')}\n`;
-    stateStr += `Supply Nodes (+${SUPPLY_NODE_BONUS} supply per turn each to the owner; move onto one to take it): ${tiles.filter(t => t.terrain === 'supply_node').map(t => `${at(t)} (${t.owner ? `P${t.owner}` : 'neutral'})`).join(', ') || 'none'}\n\n`;
+    stateStr += `Command Centers (move any regiment onto the enemy's to win at once): ${tiles.filter(t => t.terrain === 'command_center').map(t => `P${t.owner} at ${at(t)}${waylaid(t)}`).join(', ')}\n`;
+    stateStr += `Supply Nodes (+${SUPPLY_NODE_BONUS} supply per turn each to the owner; move onto one to take it): ${tiles.filter(t => t.terrain === 'supply_node').map(t => `${at(t)} (${t.owner ? `P${t.owner}` : 'neutral'}${waylaid(t)})`).join(', ') || 'none'}\n\n`;
     const glyph: Partial<Record<Tile['terrain'], string>> = { grass: '.', road: '=', forest: 'F', mountain: 'H', river: '~', buildings: 'B', supply_node: 'S', capture_point: 'X' };
     stateStr += `--- MAP (x = column 0-19 west to east, y = row 0-19 north to south) ---\n`;
     stateStr += `Legend: . open field, = road (0.5 MP), F forest, H hills (2 MP), ~ river (3 MP), B village, S supply node, X capture point, 1/2 command centers\n`;
@@ -931,7 +981,7 @@ export default function App() {
     
     stateStr += `--- REGIMENTS ---\n`;
     state.regiments.forEach(r => {
-      stateStr += `ID: ${r.id} | Name: ${r.name} | Owner: P${r.owner} | Type: ${r.type} | Pos: ${r.x}:${r.y} | Facing: ${r.facing} | Men: ${r.men}/${r.maxMen} | MP: ${r.mp}/${r.maxMp} | Range: ${r.range} | Entrenched: ${r.isEntrenched} | Box: ${r.isBoxFormation} | Palisaded: ${r.isPalisaded} | Attacked: ${r.hasAttacked}\n`;
+      stateStr += `ID: ${r.id} | Name: ${r.name} | Owner: P${r.owner} | Type: ${r.type} | Pos: ${r.x}:${r.y} | Facing: ${r.facing} | Men: ${r.men}/${r.maxMen} | MP: ${r.mp}/${r.maxMp} | Range: ${rangeAt(r, state.map)} | Entrenched: ${r.isEntrenched} | Box: ${r.isBoxFormation} | Palisaded: ${r.isPalisaded} | Attacked: ${r.hasAttacked}${advantages(state, r).map(a => ` | ${a}`).join('')}\n`;
     });
 
     stateStr += `\n--- RECENT BATTLEFIELD LOGS ---\n`;
@@ -958,12 +1008,8 @@ export default function App() {
   };
 
   const addAnimation = (anim: Omit<GameAnimation, 'id' | 'timestamp'>) => {
-    const id = Math.random().toString(36).substr(2, 9);
-    const timestamp = Date.now();
-    setGameState(prev => ({
-      ...prev,
-      animations: [...prev.animations, { ...anim, id, timestamp }]
-    }));
+    const event = stamped(anim);
+    setGameState(prev => ({ ...prev, animations: [...prev.animations, event] }));
   };
 
   useEffect(() => {
@@ -1048,7 +1094,11 @@ export default function App() {
         const dist = Math.max(Math.abs(selectedUnit.x - x), Math.abs(selectedUnit.y - y));
         const inFiringLine = isTargetInFiringLine(selectedUnit, x, y);
         
-        if (dist <= selectedUnit.range && !selectedUnit.hasAttacked && selectedUnit.mp >= 1) {
+        if (dist <= rangeAt(selectedUnit, gameState.map) && !selectedUnit.hasAttacked && selectedUnit.mp >= 1) {
+          if (!canStrike(selectedUnit, unitAtTile)) {
+            addBattlefieldLog(`[${selectedUnit.id}] ${selectedUnit.name} cannot ride out to ${unitAtTile.name}: only fire reaches a boat.`);
+            return;
+          }
           if (!inFiringLine) {
             if (selectedUnit.isPalisaded) {
               addBattlefieldLog("Palisaded cannons have a limited firing arc!");
@@ -1071,11 +1121,13 @@ export default function App() {
           addBattlefieldLog("Entrenched troops must leave their earthworks before they can move!");
           return;
         }
-        const dist = Math.max(Math.abs(selectedUnit.x - x), Math.abs(selectedUnit.y - y));
-        const tile = gameState.map[y][x];
-        const cost = getTerrainMpCost(tile.terrain, selectedUnit);
-        
-        if (dist === 1 && selectedUnit.mp >= cost) {
+        const cost = stepCost(selectedUnit, x, y, gameState.map);
+        if (cost == null && isAfloat(selectedUnit) && Math.max(Math.abs(selectedUnit.x - x), Math.abs(selectedUnit.y - y)) === 1) {
+          addBattlefieldLog(`[${selectedUnit.id}] ${selectedUnit.name} cannot leave the river!`);
+          return;
+        }
+
+        if (cost != null && selectedUnit.mp >= cost) {
           const zocStatus = getZoCStatus(x, y, selectedUnit, gameState.regiments);
           if (!zocStatus.canPass) {
             addBattlefieldLog("Infantry cannot bypass enemy line formation!");
@@ -1120,11 +1172,7 @@ export default function App() {
       addBattlefieldLog(`[${unit.id}] ${unit.name} must leave its earthworks before it can move!`);
       return;
     }
-    let newFacing = unit.facing;
-    if (x > unit.x) newFacing = 'east';
-    else if (x < unit.x) newFacing = 'west';
-    else if (y > unit.y) newFacing = 'south';
-    else if (y < unit.y) newFacing = 'north';
+    const newFacing = facingAfter(unit, { x, y }, unit.facing);
 
     const zocStatus = getZoCStatus(x, y, unit, gameState.regiments);
     let damageTaken = 0;
@@ -1213,48 +1261,24 @@ export default function App() {
   };
 
   const performAttack = (attacker: Regiment, defender: Regiment) => {
-    const { damage: actualDamage, counterDamage: actualCounterDamage, bayonet, grenades } = resolveAttack(attacker, defender, gameState.map, gameState.regiments);
+    const fight = resolveAttack(attacker, defender, gameState.map, gameState.regiments);
+    const { damage: actualDamage, counterDamage: actualCounterDamage, bayonet, grenades } = fight;
+    setGameState(prev => applyAttack(prev, attacker.id, defender.id, fight));
 
-    setGameState(prev => {
-      const tally = bumpTally(prev.tally, attacker.owner, { attacks: 1, charges: bayonet ? 1 : 0 });
-      let newRegiments = prev.regiments.map(r => {
-        if (r.id === defender.id) {
-          return { ...r, men: Math.max(0, r.men - actualDamage) };
-        }
-        if (r.id === attacker.id) {
-          return { ...r, men: Math.max(0, r.men - actualCounterDamage), hasAttacked: true, mp: Math.max(0, r.mp - 1) };
-        }
-        return r;
-      });
+    fightEvents(attacker, defender, fight).forEach(addAnimation);
 
-      newRegiments = newRegiments.filter(r => r.men > 0);
-
-      const p1Units = newRegiments.filter(r => r.owner === 1);
-      const p2Units = newRegiments.filter(r => r.owner === 2);
-      let winner = null;
-      if (p1Units.length === 0) winner = 2;
-      else if (p2Units.length === 0) winner = 1;
-
-      return { ...prev, regiments: newRegiments, winner, tally };
-    });
-
-    addAnimation({ type: 'attack', fromX: attacker.x, fromY: attacker.y, toX: defender.x, toY: defender.y, unitType: attacker.type, bayonet, grenades });
-    addAnimation({ type: 'damage', fromX: defender.x, fromY: defender.y, damage: actualDamage });
-    if (actualCounterDamage > 0) {
-      addAnimation({ type: 'damage', fromX: attacker.x, fromY: attacker.y, damage: actualCounterDamage });
-    }
-    
     addBattlefieldLog(bayonet
-      ? `[${attacker.id}] ${attacker.name} charged [${defender.id}] ${defender.name} with ${grenades ? 'grenades and ' : ''}${attacker.type === 'landwehr' ? 'clubbed muskets' : 'the bayonet'}!`
+      ? `[${attacker.id}] ${attacker.name} charged [${defender.id}] ${defender.name} with ${grenades ? 'grenades and ' : ''}${UNITS[attacker.type].steel ?? 'the bayonet'}!`
       : `[${attacker.id}] ${attacker.name} engaged [${defender.id}] ${defender.name}.`);
     addBattlefieldLog(`Casualties - Enemy: ${actualDamage}, Own: ${actualCounterDamage}`);
     
     if (defender.isBoxFormation && isCavalry(attacker)) {
-      addBattlefieldLog(attacker.type === 'lancers'
+      addBattlefieldLog(UNITS[attacker.type].breaksSquares
         ? `[${attacker.id}] ${attacker.name}' lances reach over the bayonets of ${defender.name}'s square!`
         : `[${defender.id}] ${defender.name}'s square holds firm against the cavalry!`);
     }
-    if (defender.men <= actualDamage) {
+    fightNotes(attacker, defender, fight).forEach(addBattlefieldLog);
+    if (defender.men <= actualDamage && !fight.prisoners) {
       addBattlefieldLog(`[${defender.id}] ${defender.name} has been routed!`);
     }
     if (attacker.men <= actualCounterDamage) {
@@ -1263,7 +1287,7 @@ export default function App() {
   };
 
   const handleEntrench = () => {
-    if (!commandable(selectedUnit) || selectedUnit.mp < 1) return;
+    if (!commandable(selectedUnit) || selectedUnit.mp < 1 || isAfloat(selectedUnit)) return;
     if (selectedUnit.isEntrenched) {
       // Leaving the earthworks costs 1 MP; the regiment can march on with what is left.
       setGameState(prev => ({
@@ -1364,22 +1388,10 @@ export default function App() {
       }
     }
 
-    // Check if next player has a Command Center and Supply Nodes
-    let hasCC = false;
-    let supplyNodesCount = 0;
-    for (const row of prev.map) {
-      for (const tile of row) {
-        if (tile.terrain === 'command_center' && tile.owner === nextPlayer) {
-          hasCC = true;
-        }
-        if (tile.terrain === 'supply_node' && tile.owner === nextPlayer) {
-          supplyNodesCount++;
-        }
-      }
-    }
-
-    const supplyGain = (hasCC ? SUPPLY_PER_TURN : 0) + (supplyNodesCount * SUPPLY_NODE_BONUS);
-    let tally = bumpTally(prev.tally, nextPlayer, { supplyEarned: supplyGain });
+    // The next player's Command Center and supply nodes pay, some of it perhaps to the enemy.
+    const { gained, taken, raids } = supplyIncome(prev, nextPlayer);
+    let tally = bumpTally(prev.tally, nextPlayer, { supplyEarned: gained });
+    if (taken) tally = bumpTally(tally, prev.currentPlayer, { supplyEarned: taken });
     if (newCapturePointTurns > prev.capturePointTurns) tally = bumpTally(tally, prev.currentPlayer, { capturePointTurns: 1 });
 
     return {
@@ -1392,13 +1404,16 @@ export default function App() {
       winner,
       capturePointTurns: newCapturePointTurns,
       supply: {
-        ...prev.supply,
-        [nextPlayer]: prev.supply[nextPlayer] + supplyGain
+        [nextPlayer]: prev.supply[nextPlayer] + gained,
+        [prev.currentPlayer]: prev.supply[prev.currentPlayer] + taken
       },
+      animations: [...prev.animations, ...[...raids].map(([r, supply]) => stamped({ type: 'notice', fromX: r.x, fromY: r.y, text: `+${supply} supply` }))],
+      battlefieldLogs: taken ? [`Player ${prev.currentPlayer} waylaid ${taken} supply on its way to Player ${nextPlayer}.`, ...prev.battlefieldLogs].slice(0, 20) : prev.battlefieldLogs,
       regiments: prev.regiments.map(r => ({
         ...r,
         mp: r.maxMp,
         hasAttacked: false,
+        ...(r.attacksMade && { attacksMade: 0 }),
         holding: false
       })),
       cliHistory: []
@@ -1464,7 +1479,8 @@ export default function App() {
       }
 
       if (action === 'help') {
-        localAddCliOutput("Commands: ls [all|idle|types|map|supply|info <id>|tile <x>:<y>|costs], whoami, status, mv <id> <x>:<y>, eg <id> <targetId>, ent <id>, rtr <id>, rtl <id>, rlt <id>, box <id>, pal <id>, hold <id>, sel <id>, spawn <type> [<x>:<y> for Don Cossacks], end, clear, help, export");
+        const choosy = unitTypesFor(nationOf(currentState, currentState.currentPlayer)).filter(choosesArrival).map(t => UNITS[t].label);
+        localAddCliOutput(`Commands: ls [all|idle|types|map|supply|info <id>|tile <x>:<y>|costs], whoami, status, mv <id> <x>:<y>, eg <id> <targetId>, ent <id>, rtr <id>, rtl <id>, rlt <id>, box <id>, pal <id>, hold <id>, sel <id>, spawn <type>${choosy.length ? ` [<x>:<y> for ${choosy.join(' and ')}]` : ''}, end, clear, help, export`);
         continue;
       }
 
@@ -1527,9 +1543,10 @@ export default function App() {
           const target = currentState.regiments.find(r => r.id.toLowerCase() === targetId);
           if (!target) { error = `Unit "${targetId}" not found.`; break; }
           localAddCliOutput(`--- Unit Info: ${target.id} ---`);
-          localAddCliOutput(`${target.name} (${UNIT_LABELS[target.type]})`);
+          localAddCliOutput(`${target.name} (${UNITS[target.type].label})`);
           localAddCliOutput(`Pos: (${target.x},${target.y}) | Men: ${target.men} | MP: ${target.mp}/${target.maxMp}`);
-          localAddCliOutput(`Atk: ${target.attack} | Range: ${target.range} | Facing: ${target.facing}`);
+          localAddCliOutput(`Atk: ${target.attack} | Range: ${rangeAt(target, currentState.map)} | Facing: ${target.facing}`);
+          advantages(currentState, target).forEach(a => localAddCliOutput(a));
         } else if (sub === 'tile') {
           const coords = parts[2]?.split(':');
           if (!coords || coords.length !== 2) { error = 'Usage: ls tile <x>:<y>'; break; }
@@ -1541,10 +1558,10 @@ export default function App() {
           if (tile.owner) localAddCliOutput(`Owner: P${tile.owner}`);
         } else if (sub === 'costs') {
           localAddCliOutput("--- Unit Costs ---");
-          unitTypesFor(nationOf(currentState, currentState.currentPlayer)).forEach(type => localAddCliOutput(`${UNIT_LABELS[type]}: ${UNIT_COSTS[type]} supply${UNIT_LIMITS[type] ? ` (at most ${UNIT_LIMITS[type]} in the field at once)` : ''}`));
+          unitTypesFor(nationOf(currentState, currentState.currentPlayer)).forEach(type => localAddCliOutput(`${UNITS[type].label}: ${UNITS[type].cost} supply${UNITS[type].limit ? ` (at most ${UNITS[type].limit} in the field at once)` : ''}`));
         } else {
           localAddCliOutput("--- Your Regiments ---");
-          currentState.regiments.filter(r => r.owner === currentState.currentPlayer).forEach(r => localAddCliOutput(`[${r.id}] ${r.name} (${UNIT_LABELS[r.type]}) at (${r.x},${r.y}) MP:${r.mp}`));
+          currentState.regiments.filter(r => r.owner === currentState.currentPlayer).forEach(r => localAddCliOutput(`[${r.id}] ${r.name} (${UNITS[r.type].label}) at (${r.x},${r.y}) MP:${r.mp}`));
         }
         continue;
       }
@@ -1553,7 +1570,7 @@ export default function App() {
         const words = parts.slice(1).filter(Boolean);
         const spot = words.length > 1 ? words[words.length - 1].match(/^(\d+):(\d+)$/) : null;
         const typeInput = (spot ? words.slice(0, -1) : words).join('_');
-        const type = parseUnitType(typeInput);
+        const type = parseUnitType(typeInput, nationOf(currentState, currentState.currentPlayer));
         if (!type) { error = `Invalid unit type: ${typeInput}. Use: ${unitTypesFor(nationOf(currentState, currentState.currentPlayer)).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`; break; }
         const res = raiseRegiment(currentState, type, spot ? { x: +spot[1], y: +spot[2] } : undefined);
         if ('error' in res) { error = res.error; break; }
@@ -1587,7 +1604,7 @@ export default function App() {
           if (unit.isEntrenched) { error = "Unit is entrenched. Leave the earthworks first with 'ent' (1 MP)."; break; }
 
           const pathResult = findPath({ x: unit.x, y: unit.y }, { x, y }, unit, currentState.regiments, currentState.map);
-          if (!pathResult) { error = "No valid path found."; break; }
+          if (!pathResult) { error = isAfloat(unit) ? "No way there by water. Boats move only along the river (~) and cannot stop under a bridge." : "No valid path found."; break; }
           if (unit.mp < pathResult.cost) { error = `Insufficient MP. Need ${pathResult.cost}, have ${unit.mp}.`; break; }
 
           // Apply movement step by step to handle ZoC damage
@@ -1599,13 +1616,7 @@ export default function App() {
           const gauntlets: GameAnimation[] = [];
 
           for (const step of pathResult.path) {
-            if (step.x > currentX) currentFacing = 'east';
-            else if (step.x < currentX) currentFacing = 'west';
-            else if (step.y > currentY) currentFacing = 'south';
-            else if (step.y < currentY) currentFacing = 'north';
-
-            const tile = currentState.map[step.y][step.x];
-            const cost = getTerrainMpCost(tile.terrain, unit);
+            currentFacing = facingAfter({ x: currentX, y: currentY }, step, currentFacing);
             const zocStatus = getZoCStatus(step.x, step.y, unit, currentState.regiments);
             
             let stepDamage = 0;
@@ -1617,7 +1628,7 @@ export default function App() {
 
             currentX = step.x;
             currentY = step.y;
-            currentMp -= cost;
+            currentMp -= step.mp;
             currentMen = Math.max(0, currentMen - stepDamage);
 
             if (currentMen <= 0) {
@@ -1673,42 +1684,27 @@ export default function App() {
           if (unit.hasAttacked) { error = "Already attacked."; break; }
           if (unit.mp < 1) { error = "Insufficient MP. Attacking costs 1, and this regiment has none left."; break; }
           const dist = Math.max(Math.abs(unit.x - target.x), Math.abs(unit.y - target.y));
-          if (dist > unit.range) { error = "Out of range."; break; }
+          if (dist > rangeAt(unit, currentState.map)) { error = "Out of range."; break; }
+          if (!canStrike(unit, target)) { error = "Out of reach: cavalry that charges with cold steel cannot ride out to a boat."; break; }
           if (!isTargetInFiringLine(unit, target.x, target.y)) { error = "Not in firing line."; break; }
           
-          const { damage: actualDamage, counterDamage: actualCounterDamage, bayonet, grenades } = resolveAttack(unit, target, currentState.map, currentState.regiments);
-          const steel = `with ${grenades ? 'grenades and ' : ''}${unit.type === 'landwehr' ? 'clubbed muskets' : 'the bayonet'}`;
-          
-          currentState.regiments = currentState.regiments.map(r => {
-            if (r.id === target.id) return { ...r, men: Math.max(0, r.men - actualDamage) };
-            if (r.id === unit.id) return { ...r, men: Math.max(0, r.men - actualCounterDamage), hasAttacked: true, mp: Math.max(0, r.mp - 1) };
-            return r;
-          }).filter(r => r.men > 0);
-          currentState.tally = bumpTally(currentState.tally, unit.owner, { attacks: 1, charges: bayonet ? 1 : 0 });
+          const fight = resolveAttack(unit, target, currentState.map, currentState.regiments);
+          const { damage: actualDamage, counterDamage: actualCounterDamage, bayonet, grenades } = fight;
+          const steel = `with ${grenades ? 'grenades and ' : ''}${UNITS[unit.type].steel ?? 'the bayonet'}`;
+          currentState = applyAttack(currentState, unit.id, target.id, fight);
 
-          // Add animations
-          const timestamp = Date.now();
-          currentState.animations = [
-            ...currentState.animations,
-            { id: Math.random().toString(36).substr(2, 9), timestamp, type: 'attack', fromX: unit.x, fromY: unit.y, toX: target.x, toY: target.y, unitType: unit.type, bayonet, grenades },
-            { id: Math.random().toString(36).substr(2, 9), timestamp, type: 'damage', fromX: target.x, fromY: target.y, damage: actualDamage }
-          ];
-          if (actualCounterDamage > 0) {
-            currentState.animations.push({ id: Math.random().toString(36).substr(2, 9), timestamp, type: 'damage', fromX: unit.x, fromY: unit.y, damage: actualCounterDamage });
-          }
-
-          // Wiping out an army wins, as it does for attacks made from the UI.
-          if (!currentState.regiments.some(r => r.owner === 1)) currentState.winner = 2;
-          else if (!currentState.regiments.some(r => r.owner === 2)) currentState.winner = 1;
+          currentState.animations = [...currentState.animations, ...fightEvents(unit, target, fight).map(stamped)];
 
           localAddBattlefieldLog(`[${unit.id}] ${bayonet ? 'charged' : 'engaged'} [${target.id}]${bayonet ? ` ${steel}` : ''}. Casualties: Enemy ${actualDamage}, Own ${actualCounterDamage}`);
+          fightNotes(unit, target, fight).forEach(localAddBattlefieldLog);
           if (target.isBoxFormation && isCavalry(unit)) {
-            localAddBattlefieldLog(unit.type === 'lancers' ? `[${unit.id}]'s lances reach over the bayonets of [${target.id}]'s square!` : `[${target.id}]'s square holds firm against the cavalry!`);
+            localAddBattlefieldLog(UNITS[unit.type].breaksSquares ? `[${unit.id}]'s lances reach over the bayonets of [${target.id}]'s square!` : `[${target.id}]'s square holds firm against the cavalry!`);
           }
           localAddCliOutput(bayonet ? `[${unit.id}] charged [${target.id}] ${steel}.` : `Attacked [${target.id}] with [${unit.id}].`);
           break;
         }
         case 'ent': {
+          if (isAfloat(unit)) { error = "A boat cannot dig in."; break; }
           const tile = currentState.map[unit.y][unit.x];
           if (unit.isEntrenched) {
             // Leaving the earthworks costs 1 MP; the regiment can march on with what is left.
@@ -1870,6 +1866,7 @@ export default function App() {
         model,
         thinkingLevel,
         systemInstruction: aiInstructions
+          + nationalBriefing(gameState)
           + (gameState.gameMode === 'versus' ? VERSUS_BRIEFING : '')
           + (inCharacter(gameState, gameState.currentPlayer) ? personaBriefing(gameState, gameState.currentPlayer) : '')
           + doctrineBriefing(gameState, gameState.currentPlayer),
@@ -2659,7 +2656,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                           <div className="flex justify-between items-start mb-2 relative z-10">
                             <div className="space-y-0.5">
                               <h3 className="text-xl font-bold uppercase tracking-tight leading-none">{selectedUnit.name}</h3>
-                              <p className="text-[10px] uppercase opacity-50 font-mono italic">{UNIT_LABELS[selectedUnit.type]}</p>
+                              <p className="text-[10px] uppercase opacity-50 font-mono italic">{UNITS[selectedUnit.type].label}</p>
                             </div>
                             <span className={cn(
                               "px-2 py-0.5 text-[10px] font-bold uppercase border border-[#141414]",
@@ -2705,11 +2702,16 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
 
                           {/* Buff Indicators */}
                           <div className="flex flex-wrap gap-2">
-                            {SPECIAL_TRAITS[selectedUnit.type] && (
-                              <div className="px-2 py-1 border border-[#141414] text-[9px] uppercase font-bold tracking-tighter flex items-center gap-1" title={SPECIAL_TRAITS[selectedUnit.type]!.detail}>
-                                {SPECIAL_TRAITS[selectedUnit.type]!.icon} {SPECIAL_TRAITS[selectedUnit.type]!.label}
+                            {UNITS[selectedUnit.type].trait && (
+                              <div className="px-2 py-1 border border-[#141414] text-[9px] uppercase font-bold tracking-tighter flex items-center gap-1" title={traitDetail(selectedUnit.type)}>
+                                <UnitIcon type={selectedUnit.type} size={10} /> {UNITS[selectedUnit.type].trait!.label}
                               </div>
                             )}
+                            {advantages(gameState, selectedUnit).map(a => (
+                              <div key={a} className="px-2 py-1 bg-[#141414] text-[#E4E3E0] text-[9px] uppercase font-bold tracking-tighter flex items-center gap-1">
+                                <Check size={10} /> {a}
+                              </div>
+                            ))}
                             {hasJaegerAid(selectedUnit, gameState.regiments) && (
                               <div className="px-2 py-1 bg-[#141414] text-[#E4E3E0] text-[9px] uppercase font-bold tracking-tighter flex items-center gap-1" title="Volunteer Jäger stand beside it: 15% more damage.">
                                 <UserPlus size={10} /> Volunteers beside +15%
@@ -2767,7 +2769,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                             </div>
                             <button 
                               onClick={handleEntrench}
-                              disabled={selectedUnit.mp < 1 || !commandable(selectedUnit)}
+                              disabled={selectedUnit.mp < 1 || !commandable(selectedUnit) || isAfloat(selectedUnit)}
                               className={cn(
                                 "py-3 border border-[#141414] uppercase text-[10px] font-bold tracking-widest disabled:opacity-30 transition-all flex items-center justify-center gap-2",
                                 selectedUnit.isEntrenched ? "bg-[#141414] text-[#E4E3E0]" : "hover:bg-[#141414] hover:text-[#E4E3E0]"
@@ -2824,13 +2826,13 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                       <button
                         key={type}
                         onClick={() => handleReinforce(type)}
-                        disabled={!humanTurn || gameState.supply[gameState.currentPlayer] < UNIT_COSTS[type] || atUnitLimit(gameState.regiments, gameState.currentPlayer, type)}
-                        title={[SPECIAL_TRAITS[type]?.detail, UNIT_LIMITS[type] && `At most ${UNIT_LIMITS[type]} in the field at once.`].filter(Boolean).join(' ') || undefined}
+                        disabled={!humanTurn || gameState.supply[gameState.currentPlayer] < UNITS[type].cost || atUnitLimit(gameState.regiments, gameState.currentPlayer, type)}
+                        title={[traitDetail(type), UNITS[type].limit && `At most ${UNITS[type].limit} in the field at once.`].filter(Boolean).join(' ') || undefined}
                         aria-pressed={choosesArrival(type) ? placingType === type : undefined}
                         className={cn("p-2 border border-[#141414] text-[10px] uppercase font-bold flex justify-between items-center hover:bg-[#141414] hover:text-[#E4E3E0] disabled:opacity-30 transition-all", placingType === type && "bg-[#141414] text-[#E4E3E0]")}
                       >
-                        <span className="text-left">{UNIT_LABELS[type]}{UNIT_LIMITS[type] ? <span className="font-mono font-normal opacity-60"> {gameState.regiments.filter(r => r.owner === gameState.currentPlayer && r.type === type).length}/{UNIT_LIMITS[type]}</span> : null}</span>
-                        <span className="font-mono">{UNIT_COSTS[type]} S</span>
+                        <span className="text-left">{UNITS[type].label}{UNITS[type].limit ? <span className="font-mono font-normal opacity-60"> {gameState.regiments.filter(r => r.owner === gameState.currentPlayer && r.type === type).length}/{UNITS[type].limit}</span> : null}</span>
+                        <span className="font-mono">{UNITS[type].cost} S</span>
                       </button>
                     ))}
                   </div>
@@ -2904,13 +2906,15 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                 const dy = selectedUnit ? Math.abs(selectedUnit.y - y) : 0;
                 const dist = Math.max(dx, dy);
                 
-                const canMoveTo = commandable(selectedUnit) && !unit && (dist === 1) && selectedUnit.mp >= getTerrainMpCost(tile.terrain, selectedUnit) && zocStatus.canPass;
-                const canAttack = commandable(selectedUnit) && unit && unit.owner !== gameState.currentPlayer && dist <= selectedUnit.range && !selectedUnit.hasAttacked && selectedUnit.mp >= 1 && isTargetInFiringLine(selectedUnit, x, y);
+                const range = selectedUnit ? rangeAt(selectedUnit, gameState.map) : 0;
+                const step = commandable(selectedUnit) && !unit && dist <= 2 ? stepCost(selectedUnit, x, y, gameState.map) : null;
+                const canMoveTo = step != null && selectedUnit!.mp >= step && zocStatus.canPass;
+                const canAttack = commandable(selectedUnit) && unit && unit.owner !== gameState.currentPlayer && dist <= range && !selectedUnit.hasAttacked && selectedUnit.mp >= 1 && isTargetInFiringLine(selectedUnit, x, y) && canStrike(selectedUnit, unit);
 
                 const isDangerous = zocStatus.takesDamage;
 
                 const canArrive = !!arrivals?.some(t => t.x === x && t.y === y);
-                const isInFiringRange = selectedUnit && dist > 0 && dist <= selectedUnit.range && isTargetInFiringLine(selectedUnit, x, y);
+                const isInFiringRange = selectedUnit && dist > 0 && dist <= range && isTargetInFiringLine(selectedUnit, x, y);
 
                 return (
                   <div 
@@ -3022,7 +3026,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                         )}
                         {(() => {
                           const tile = gameState.map[unit.y][unit.x];
-                          const bonus = getTerrainDefenseBonus(tile.terrain);
+                          const bonus = getTerrainDefenseBonus(tile.terrain, unit);
                           if (bonus > 0) {
                             return (
                               <div className="absolute -bottom-1 -right-1 bg-white text-[#141414] p-0.5 rounded-full border border-[#141414] z-10">
@@ -3148,7 +3152,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                              hoveredTile.terrain === 'capture_point' ? 'Capture Point' :
                              hoveredTile.terrain}
                           </p>
-                          <p className="text-[10px] font-mono opacity-70">MP Cost: {getTerrainMpCost(hoveredTile.terrain, commandable(selectedUnit) ? selectedUnit : null)}</p>
+                          <p className="text-[10px] font-mono opacity-70">{(cost => (Number.isFinite(cost) ? `MP Cost: ${cost}` : 'Out of reach by boat'))(getTerrainMpCost(hoveredTile.terrain, commandable(selectedUnit) ? selectedUnit : null))}</p>
                         </div>
                       ) : (
                         <p className="text-xs font-mono opacity-30 mt-2 italic">Hover over map...</p>
@@ -3278,9 +3282,9 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
         <div className="fixed left-1/2 -translate-x-1/2 top-32 z-[70] w-max max-w-[min(26rem,calc(100vw-1rem))] bg-[#E4E3E0] border-2 border-[#141414] shadow-2xl px-3 py-2 flex items-center gap-3" role="status">
           <Compass size={18} className="shrink-0" />
           <div className="min-w-0 text-[11px] leading-snug">
-            <p className="font-bold uppercase tracking-tight">{UNIT_LABELS[placing.type]}: choose where they arrive</p>
+            <p className="font-bold uppercase tracking-tight">{UNITS[placing.type].label}: choose where they arrive</p>
             <p className={placing.refused ? 'text-red-800' : 'opacity-70'}>
-              {placing.refused ? `Not at ${placing.refused.x}:${placing.refused.y}. ${COSSACK_ARRIVAL_RULE}` : `Pick a marked tile on the left or right edge, or beside your Command Center (${UNIT_COSTS[placing.type]} supply).`}
+              {placing.refused ? `Not at ${placing.refused.x}:${placing.refused.y}. ${arrivalRule(placing.type)}` : `Pick a marked tile ${arrivalPlace(placing.type)} (${UNITS[placing.type].cost} supply).`}
             </p>
           </div>
           <button onClick={() => setPlacing(null)} className="shrink-0 h-9 px-3 border border-[#141414] bg-white text-[10px] uppercase font-bold hover:bg-[#141414] hover:text-[#E4E3E0]" title="Cancel (Esc)">Cancel</button>

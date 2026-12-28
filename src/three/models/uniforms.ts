@@ -1,6 +1,6 @@
 import { Nation } from '../../game/types';
-import type { ShakoTrim } from './headgear';
-import { BAVARIAN_BLUE, BLACK, BRASS, GOLD as BULLION, STEEL, WHITE } from './palette';
+import type { RoundHat, ShakoTrim } from './headgear';
+import { BAVARIAN_BLUE, BLACK, BRASS, GOLD as BULLION, LEATHER, STEEL, WHITE } from './palette';
 
 /*
  * Uniforms c. 1808–1815, keyed by the army a player chose: British regiments
@@ -18,6 +18,9 @@ import { BAVARIAN_BLUE, BLACK, BRASS, GOLD as BULLION, STEEL, WHITE } from './pa
  * Finland; the Portuguese in the dark blue of 1806 under the high-fronted barretina, their
  * Caçadores in brown; Danes and Norwegians in red over dark blue under the new shako of 1808;
  * and Murat's Neapolitans in white and amaranth, as he dressed them from 1811.
+ * The regiments only one army has wear what they wore in the year they made their name, and
+ * those who never had a uniform, such as the Spanish bands and the Portuguese village levy,
+ * come as they were, no two quite alike.
  */
 
 const GOLD = '#d9b44a';
@@ -58,6 +61,8 @@ const AT_PARROT = '#5f8f3e';
 const PL_NAVY = '#24315f';
 const PL_GREEN = '#2c4a38';
 const PL_WHITE_METAL = '#dfe2e6';
+const PL_POPPY = '#bf3328';
+const PL_SCARLET = '#b6301f';
 
 const SP_WHITE = '#d3ccba';
 const SP_RED = '#b5322b';
@@ -80,6 +85,7 @@ const SX_GREEN = '#30543a';
 const SX_STRAW = '#e6dcbb';
 const SX_SKY = '#5b86bd';
 const SX_CRIMSON = '#a51d30';
+const SX_GUARD = '#41689f';
 
 const SW_BLUE = '#263a70';
 const SW_YELLOW = '#dd9f33';
@@ -90,6 +96,7 @@ const SW_RED = '#b3302a';
 const SW_BUFF = '#d3b57a';
 const SW_SILVER = '#b9bdc4';
 const SW_BREECHES = '#e0dccf';
+const SW_PALE = '#e3cd8c';
 
 const PT_BLUE = '#2a3560';
 const PT_SKY = '#5b8fcb';
@@ -114,6 +121,15 @@ const NA_YELLOW = '#dcae3a';
 const NA_OCHRE = '#c9a35e';
 const NA_GREEN = '#3f8a4a';
 
+const AT_BLACK_BROWN = '#43322a';
+const AT_OGULIN = '#dd9440';
+const FI_GREY = '#98a5a3';
+const FI_BLUE = '#3f87b4';
+const NA_BROWN = '#6a5031';
+const NA_SCARLET = '#bf2f28';
+const NA_BUFF = '#deb84c';
+const TRICOLOUR = ['#c0272d', WHITE, '#24408f'];
+
 export type Headgear = 'belgic' | 'stovepipe' | 'french' | 'bicorne' | 'oilskin' | 'fieldcap' | 'kiwer' | 'bearskin' | 'guardshako' | 'mitre'
   /** The marines' lacquered round hat, and the horse artillery's crested helmet. */
   | 'roundhat' | 'tarleton'
@@ -130,7 +146,9 @@ export type Headgear = 'belgic' | 'stovepipe' | 'french' | 'bicorne' | 'oilskin'
   /** Sweden's round hat turned up at the left, its Life Grenadiers' under a pleated crest, and its light troops' tall cap without a peak. */
   | 'swedish' | 'swedishcrest' | 'swedishcap'
   /** The Portuguese shako with its high arched front, and the plainer one that Danes and Neapolitans had after the French. */
-  | 'barretina' | 'plainshako';
+  | 'barretina' | 'plainshako'
+  /** A round hat of any shape, soldier's or countryman's; a kerchief or a woollen cap instead of one; and the Norwegian skiers' low cap with its raised front. */
+  | 'brimmed' | 'kerchief' | 'woolcap' | 'skicap';
 
 /** What sets one regiment's headgear apart from another's of the same shape. */
 export interface HatTrim {
@@ -165,8 +183,12 @@ export interface HatTrim {
   shield?: string;
   /** How a regiment's cocked hats differ from the rest of the army's. */
   cocked?: Partial<CockedHat>;
-  /** A fur cap with no plume at its side. */
+  /** A cap or shako with no plume or pompon. */
   bare?: boolean;
+  /** The low brass plate over the peak of the Swedish horse artillery's cap, bearing three crowns. */
+  crowns?: string;
+  /** The make of a round hat. */
+  round?: RoundHat;
 }
 
 /** How an army wears the cocked hat: its cockade from the rim inwards and the loop that holds it, its plume, and whether it points forwards rather than across. */
@@ -206,10 +228,10 @@ export interface FootUniform {
   plume: string;
   headgear: Headgear;
   hat?: HatTrim;
-  /** The knapsack, and the coat or blanket rolled on top of it. */
-  pack: { body: string; roll: string | null } | null;
-  /** What sits on the shoulders: plain straps, worsted tufts, fringed epaulettes, or a drummer's laced "swallow's nests". */
-  shoulders: { kind: 'strap' | 'tuft' | 'epaulette' | 'nest'; color: string; /** A second colour mixed into the fringe. */ fringe?: string };
+  /** The knapsack, the coat or blanket rolled on top of it, and its straps where they are not the army's usual ones. */
+  pack: { body: string; roll: string | null; strap?: string } | null;
+  /** What sits on the shoulders: plain straps, worsted tufts, fringed epaulettes, a drummer's laced "swallow's nests", or metal scales. */
+  shoulders: { kind: 'strap' | 'tuft' | 'epaulette' | 'nest' | 'scales'; color: string; /** A second colour mixed into the fringe. */ fringe?: string };
   /** Long black gaiters to the knee, or short ones under the trousers. */
   gaiters: 'long' | 'short';
   /** Two rows of buttons on a double-breasted coat, in this colour, or one row down the middle. */
@@ -264,9 +286,34 @@ export interface FootUniform {
   bars?: string;
   /** Musicians' lace of two colours in turn: on wings and lapels and climbing the sleeves in points, or laid along the seams of coat and sleeves. */
   livery?: { lace: [string, string]; seams?: boolean };
-  /** An officer's gorget where he wears a sash as well, and the white band that Swedes tied round the left arm. */
-  gorget?: string;
+  /** An officer's gorget where he wears a sash as well (null for one who has none at all), and the white band that Swedes tied round the left arm. */
+  gorget?: string | null;
   armband?: string;
+  /** The colour of his skin, where it is not that of most men in these armies. */
+  skin?: string;
+  /** The lace along cuffs cut to a point. */
+  pointedCuffs?: string;
+  /** Cords hanging from the point of the right shoulder, plaited of two colours. */
+  shoulderCords?: [string, string];
+  /** Gloves or gauntlets of another colour than white, or for men who had none in other regiments. */
+  gloves?: string;
+  /** A stripe down the outside of the trousers. */
+  trouserStripe?: string;
+  /** Breeches that end at the knee: the stockings below them, and the gaiters over those (bare to the shoe if there are none). */
+  stockings?: string;
+  leggings?: string;
+  /** Shoes that are not black: a Spaniard's sandals of rope. */
+  shoes?: string;
+  /** A jacket worn open: the waistcoat under it, and the shirt at the throat. In his shirt sleeves, their colour. */
+  open?: { waistcoat: string; shirt: string; edge?: string };
+  sleeves?: string;
+  /** A shepherd's jerkin of sheepskin. */
+  fleece?: string;
+  /** What irregulars carried their cartridges and bread in: a belt with a row of leather loops, and a bag at the left hip. */
+  cartridgeBelt?: string;
+  bag?: { body: string; flap?: string; strap?: string };
+  /** A pair of skis and their staff, strapped to the back. */
+  skis?: boolean;
 }
 
 type CoreFootKind = 'line' | 'light' | 'gunner' | 'officer' | 'lightOfficer' | 'drummer' | 'bearer'
@@ -274,8 +321,40 @@ type CoreFootKind = 'line' | 'light' | 'gunner' | 'officer' | 'lightOfficer' | '
 
 /** Regiments only one army has, and grenadiers' drummers where they were dressed apart from the line's. */
 export type NationalFootKind = 'youngGuard' | 'marine' | 'marineOfficer' | 'marineBearer' | 'rocketeer'
-  | 'landwehr' | 'landwehrOfficer' | 'landwehrBearer' | 'volunteerJaeger' | 'grenadierDrummer';
+  | 'landwehr' | 'landwehrOfficer' | 'landwehrBearer' | 'volunteerJaeger' | 'grenadierDrummer'
+  | 'grenzer' | 'grenzerOfficer' | 'grenzerBearer' | 'grenzerDrummer'
+  | 'finn' | 'finnOfficer' | 'finnBearer' | 'finnDrummer'
+  | 'legionary' | 'legionOfficer' | 'legionDrummer'
+  | 'africano' | 'africanoOfficer' | 'africanoBearer' | 'africanoDrummer'
+  | 'guerrillero' | 'guerrilleroBlue' | 'guerrilleroShirt' | 'guerrilleroChief'
+  | 'levyman' | 'levymanCap' | 'levymanFleece'
+  | 'mountainVolunteer' | 'mountaineer' | 'mountaineerGrey' | 'mountainOfficer'
+  | 'skier' | 'skiOfficer'
+  | 'oarsman' | 'oarsmanRed' | 'oarsmanBlue' | 'boatGunner' | 'boatOfficer'
+  | 'horseGunner';
 export type FootKind = CoreFootKind | NationalFootKind;
+
+/** A man's part in his regiment: it decides his drill, what he carries and how he is loaded. Irregulars carry only what their dress names. */
+export type FootPart = 'ranker' | 'skirmisher' | 'irregular' | 'officer' | 'drummer' | 'bearer' | 'gunner';
+const FOOT_PARTS: Record<FootKind, FootPart> = {
+  line: 'ranker', officer: 'officer', bearer: 'bearer', drummer: 'drummer',
+  light: 'skirmisher', lightOfficer: 'officer', gunner: 'gunner',
+  grenadier: 'ranker', grenadierOfficer: 'officer', grenadierBearer: 'bearer', grenadierDrummer: 'drummer',
+  youngGuard: 'ranker', rocketeer: 'gunner', volunteerJaeger: 'skirmisher',
+  marine: 'ranker', marineOfficer: 'officer', marineBearer: 'bearer',
+  landwehr: 'ranker', landwehrOfficer: 'officer', landwehrBearer: 'bearer',
+  grenzer: 'ranker', grenzerOfficer: 'officer', grenzerBearer: 'bearer', grenzerDrummer: 'drummer',
+  finn: 'ranker', finnOfficer: 'officer', finnBearer: 'bearer', finnDrummer: 'drummer',
+  legionary: 'ranker', legionOfficer: 'officer', legionDrummer: 'drummer',
+  africano: 'ranker', africanoOfficer: 'officer', africanoBearer: 'bearer', africanoDrummer: 'drummer',
+  guerrillero: 'irregular', guerrilleroBlue: 'irregular', guerrilleroShirt: 'irregular', guerrilleroChief: 'officer',
+  levyman: 'ranker', levymanCap: 'irregular', levymanFleece: 'irregular',
+  mountainVolunteer: 'skirmisher', mountaineer: 'irregular', mountaineerGrey: 'irregular', mountainOfficer: 'officer',
+  skier: 'skirmisher', skiOfficer: 'officer',
+  oarsman: 'irregular', oarsmanRed: 'irregular', oarsmanBlue: 'irregular', boatGunner: 'irregular', boatOfficer: 'officer',
+  horseGunner: 'gunner',
+};
+export const footPart = (kind: FootKind) => FOOT_PARTS[kind];
 
 const britLine: FootUniform = {
   coat: BRIT_RED, facing: BRIT_BUFF, lapels: null, lace: WHITE, turnbacks: WHITE,
@@ -319,13 +398,13 @@ const prJaeger: FootUniform = {
 
 // The Silesian Landwehr: a long blue Litewka with the province's yellow collar, a soft cap and whatever trousers they came in.
 const prLandwehr: FootUniform = {
-  ...prLine, facing: PR_BLUE, collar: SILESIAN, turnbacks: PR_BLUE, longCoat: true, trousers: '#b7b0a0', belts: BLACK, headgear: 'landwehrcap',
+  ...prLine, facing: PR_BLUE, collar: SILESIAN, turnbacks: PR_BLUE, longCoat: true, trousers: '#b7b0a0', belts: BLACK, oneBelt: true, headgear: 'landwehrcap',
   pack: null, straps: SILESIAN, greatcoat: '#8d8a84', cuffFlap: undefined, swordKnot: undefined,
 };
 
 // Volunteer Jäger, who clothed and armed themselves: hunting green, field caps, and a blanket of their own over the shoulder.
 const prVolunteer: FootUniform = {
-  ...prJaeger, headgear: 'fieldcap', trousers: '#8f8b82', greatcoat: '#8b6a45',
+  ...prJaeger, headgear: 'fieldcap', trousers: '#8f8b82', greatcoat: '#8b6a45', bag: { body: '#7d5230', flap: '#8f6138' },
 };
 
 // Russian grenadiers: green coats, red collars and shoulder straps, white trousers, tall black plumes.
@@ -570,8 +649,99 @@ const naGrenadier: FootUniform = {
   ...naLine, coat: FR_BLUE, piping: undefined, lapelEdge: NA_AMARANTH, lapelLace: NA_YELLOW, trousers: PT_WHITE, belts: NA_OCHRE, beltEdge: WHITE, plume: '#b02a5c', cords: '#b02a5c',
   headgear: 'bearskin', hat: { plate: null, patch: NA_AMARANTH, badge: NA_YELLOW }, shoulders: { kind: 'epaulette', color: '#b02a5c' }, straps: undefined, gaiters: 'long', swordKnot: NA_AMARANTH,
 };
+
+// The Grenzer of the Military Border, as the Ogulin Regiment held the Alpine passes in 1809: short black-brown Hungarian jackets with light orange collars and pointed cuffs, blue breeches knotted in yellow, black belts, and a black shako with no plume but a sprig of leaves.
+const atGrenzer: FootUniform = {
+  ...atLine, coat: AT_BLACK_BROWN, facing: AT_OGULIN, turnbacks: AT_OGULIN, trousers: '#6a98c8', trouserBraid: AT_YELLOW, gaiters: 'short', belts: BLACK, pointedCuffs: WHITE,
+  headgear: 'plainshako', hat: { bare: true, cockade: [AT_YELLOW, BLACK], shako: { loop: AT_YELLOW, sprig: true } },
+  pack: { body: '#8a5f3c', roll: '#83868c', strap: BLACK }, shoulders: { kind: 'strap', color: AT_BLACK_BROWN }, straps: AT_BLACK_BROWN, strapEdge: AT_OGULIN,
+};
+
+// The Finnish line of 1808, the Björneborg Regiment: grey from collar to gaiters, with a mid-blue plastron, one white belt over another with a square brass plate, and a tall round hat with a curled brim, a yellow band and a short yellow plume.
+const FINN_HAT: RoundHat = {
+  crown: [[0.0352, 0], [0.0358, 0.004], [0.0355, 0.032], [0.0366, 0.058], [0.0384, 0.0735], [0.0372, 0.0758], [0.001, 0.0748]], brim: [0.0165, 0.22, 0.98, 0.98],
+  felt: '#201e1c', band: SW_CORD, feather: [0.62, 0.056, 0.95, 0.052],
+};
+const swFinn: FootUniform = {
+  ...swLine, coat: FI_GREY, facing: FI_BLUE, lapels: FI_BLUE, lapelEdge: '#2f6d97', turnbacks: FI_BLUE, corners: FI_BLUE, trousers: FI_GREY, buttons: undefined, singleBreasted: undefined,
+  headgear: 'brimmed', hat: { round: FINN_HAT }, cords: undefined, shoulders: { kind: 'strap', color: FI_GREY }, straps: FI_GREY, strapEdge: FI_BLUE,
+  girdle: { cloth: '#f1eee6' }, swordKnot: SW_YELLOW,
+};
+const swFinnOfficer: Partial<FootUniform> = {
+  ...swOfficer, trousers: FI_GREY, hat: { round: { ...FINN_HAT, feather: [0.95, 0.112, 1.55, 0.022] } }, shoulders: { kind: 'epaulette', color: GOLD }, gorget: undefined, swordKnot: undefined, gloves: SW_YELLOW,
+};
+
+// The Loyal Lusitanian Legion, which Sir Robert Wilson raised at Oporto in 1808: rifle green edged in white, three rows of white metal buttons, summer trousers, black belts, and a British shako with the Legion's initials on its band.
+const ptLegion: FootUniform = {
+  coat: '#35523a', facing: '#35523a', lapels: null, lace: WHITE, threeRows: true, piping: WHITE, pointedCuffs: WHITE, turnbacks: '#35523a',
+  trousers: PT_WHITE, belts: BLACK, plume: '#4a8a4e', headgear: 'stovepipe', hat: { plate: BRASS, cockade: ['#c0272d', '#2f56a0'] },
+  pack: { body: '#2c2925', roll: '#8d9099', strap: BLACK }, shoulders: { kind: 'strap', color: '#35523a' }, straps: '#35523a', strapEdge: WHITE, gaiters: 'short',
+};
+
+// Real Africano, later the 7th of the Line: the French army's Black Pioneers from Saint-Domingue and Guadeloupe, given to Naples in 1806. Brown coats with scarlet lapels open over white, and the French shako with a brass lozenge and the tricolour.
+const naAfricano: FootUniform = {
+  ...naLine, coat: NA_BROWN, facing: NA_SCARLET, lapels: NA_SCARLET, waistcoat: '#ebe6da', turnbacks: WHITE, trousers: '#e0dbcf', skin: '#5f3d2b',
+  hat: { cockade: TRICOLOUR, shako: { lozenge: BRASS, loop: NA_YELLOW, stays: true, scales: true } }, shoulders: { kind: 'strap', color: NA_BROWN }, straps: NA_BROWN, strapEdge: NA_SCARLET,
+};
+
+// Spanish guerrilleros as Colonel Lejeune described the men who took him in 1811: a kerchief knotted at the back of the head and over it a high pointed hat with a red cord and a few cock's feathers, a short jacket over an open shirt, a red sash under a belt of cartridges, breeches open at the knee, leather gaiters, and a brown blanket over the shoulder.
+const SIERRA_HAT: RoundHat = {
+  crown: [[0.0362, 0], [0.0358, 0.006], [0.0322, 0.028], [0.0258, 0.05], [0.0178, 0.0665], [0.0095, 0.0735], [0.001, 0.0752]], brim: [0.022, 0.62, 0.78, 0.78],
+  felt: '#2b2724', band: '#b5322b', cord: true, feather: [1.35, 0.05, 0.5], cock: true, kerchief: '#b5322b',
+};
+const esGuerrillero: FootUniform = {
+  coat: '#64432b', facing: '#64432b', lapels: null, lace: null, turnbacks: '#64432b', tailless: true, open: { waistcoat: '#3d4a68', shirt: '#e6dfcf' }, waist: SP_RED, cartridgeBelt: '#4a3020',
+  trousers: '#2f2b27', stockings: '#d9d2c0', leggings: '#7a5433', shoes: '#b9a375', belts: LEATHER, plume: BLACK, headgear: 'brimmed', hat: { round: SIERRA_HAT }, greatcoat: '#7a5a3c', pack: null,
+  shoulders: { kind: 'strap', color: '#64432b' }, gaiters: 'short',
+};
+
+// The Portuguese village levy, after the "Armed Peasant of Algarva" drawn in 1809: a black hat bound in light green and turned up at the left, ochre jacket and breeches, grey stockings, and a blanket slung across the back.
+const LEVY_HAT: RoundHat = {
+  crown: [[0.0358, 0], [0.0362, 0.004], [0.0356, 0.022], [0.0332, 0.038], [0.0262, 0.0475], [0.0135, 0.0518], [0.001, 0.0526]], brim: [0.0245, 0.12, 0.3, 1.02],
+  felt: '#26241f', edge: '#a3c178', bow: ['#b3302a', '#d9584a'], feather: [1.45, 0.042, 1.15],
+};
+const ptLevy: FootUniform = {
+  coat: '#b0813f', facing: '#b0813f', lapels: null, lace: null, piping: '#a3c178', turnbacks: '#b0813f', tailless: true, buttons: '#8f7a46', singleBreasted: true,
+  trousers: '#b0813f', trouserStripe: '#a3c178', stockings: '#c3c6c8', leggings: '#a87838', belts: '#e9e0c4', plume: '#a3c178', headgear: 'brimmed', hat: { round: LEVY_HAT }, greatcoat: '#a5763c', pack: null,
+  shoulders: { kind: 'strap', color: '#b0813f' }, gaiters: 'short',
+};
+
+// Bavaria's volunteer Jäger of 1809 in the Tyrol: a round black hat with a white plume over blue, a short dark green jacket faced in yellow, green trousers with a yellow stripe, a game bag, a powder horn, and a rifle.
+const ALPINE_HAT: RoundHat = {
+  crown: [[0.0355, 0], [0.036, 0.004], [0.0345, 0.028], [0.0335, 0.0465], [0.0318, 0.0492], [0.001, 0.0488]], brim: [0.0235, 0.14, 0.5, 0.62],
+  felt: '#24221f', band: '#3f6a48', bow: [WHITE, BAVARIAN_BLUE, WHITE], feather: [1.4, 0.066, 1.1],
+};
+const bvMountain: FootUniform = {
+  ...bvLight, coat: '#34563f', facing: SX_YELLOW, collar: SX_YELLOW, lapels: null, lapelEdge: undefined, buttons: '#d2a947', singleBreasted: true, turnbacks: SX_YELLOW, tailless: true,
+  trousers: '#3b5c44', trouserStripe: SX_YELLOW, plume: WHITE, tallPlume: false, headgear: 'brimmed', hat: { round: ALPINE_HAT, base: BAVARIAN_BLUE }, straps: '#34563f', strapEdge: SX_YELLOW,
+  bag: { body: '#7d5230', flap: '#8f6138', strap: '#2b2723' },
+};
+// The mountain riflemen beside them had no uniform: loden and leather breeches, braces, and the King's white and blue in a bow on the hat.
+const bvMountaineer: FootUniform = {
+  ...bvMountain, coat: '#7a6a55', facing: '#7a6a55', collar: '#4f7a4e', open: { waistcoat: '#a8322c', shirt: '#e6dfcf' }, buttons: undefined, straps: undefined, strapEdge: undefined, shoulders: { kind: 'strap', color: '#7a6a55' },
+  trousers: '#3a2f26', trouserStripe: undefined, stockings: '#dcd7ca', girdle: { cloth: '#3a2a1e' }, plume: '#3f6a48',
+  hat: { round: { ...ALPINE_HAT, felt: '#3a4a35', band: '#22201d', brim: [0.027, 0.05, 0.22, 0.3], feather: undefined } },
+};
+
+// Norway's ski troops, after a print of about 1811: a short dark green jacket faced in black, white trousers and belts, mittens, and a low black cap whose raised front bears the Norwegian lion, under a white plume tipped with green.
+const noSkier: FootUniform = {
+  ...dkLight, coat: '#2f5140', lapels: null, lapelEdge: undefined, buttons: SILVER, singleBreasted: true, piping: undefined, turnbacks: BLACK, trousers: PT_WHITE, belts: '#f4f1e9', girdle: { cloth: '#f4f1e9' },
+  headgear: 'skicap', hat: { badge: '#dcae3a', tip: '#3f8a4a' }, plume: WHITE, cords: undefined, shoulders: { kind: 'strap', color: '#2f5140' }, straps: undefined, swordKnot: '#e6dcc0', gloves: '#e6dcc0', skis: true,
+};
+
 const NA_OFFICER_SHAKO: HatTrim = { cockade: [WHITE, NA_AMARANTH], shako: { shield: BRASS, bands: GOLD, rim: true, scales: true } };
 const naOfficer: Partial<FootUniform> = { plume: WHITE, tallPlume: true, cords: GOLD, pack: null, shoulders: { kind: 'epaulette', color: GOLD }, straps: undefined, swordKnot: undefined };
+
+/** The Danish gunboats' sailors: short jackets or linen frocks, wide white trousers, and a low black hat, varnished against the wet. */
+const SAILOR_HAT: RoundHat = {
+  crown: [[0.0354, 0], [0.0358, 0.004], [0.0344, 0.024], [0.0338, 0.031], [0.0296, 0.0345], [0.001, 0.0352]], brim: [0.0165, 0.14, 0.12, 0.12],
+  felt: '#1d1c1e', lacquer: true, band: '#2c4372',
+};
+const dkSailor: FootUniform = {
+  coat: '#e2dccc', facing: '#e2dccc', lapels: null, lace: null, turnbacks: WHITE, tailless: true, trousers: '#dfd9ca', belts: '#4a3422', plume: BLACK,
+  headgear: 'brimmed', hat: { round: SAILOR_HAT }, pack: null, shoulders: { kind: 'strap', color: '#e2dccc' }, gaiters: 'short', stock: '#25304f',
+};
+const dkBoatGunner: FootUniform = { ...dkSailor, coat: '#29365c', facing: '#a9322c', shoulders: { kind: 'strap', color: '#29365c' }, buttons: '#d2a947', stock: BLACK };
 
 const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<Record<NationalFootKind, FootUniform>>> = {
   british: {
@@ -667,6 +837,10 @@ const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<
     // Officers marked by a higher crest of gold and black, and the yellow and black sash.
     officer: { ...atLine, hat: { crest: GOLD }, tallPlume: true, piping: GOLD, pack: null },
     drummer: { ...atLine, pack: null, shoulders: { kind: 'nest', color: AT_SKY } },
+    grenzer: atGrenzer,
+    grenzerOfficer: { ...atGrenzer, pack: null, piping: GOLD, pointedCuffs: GOLD, trouserBraid: GOLD, hat: { bare: true, cockade: [GOLD, BLACK], shako: { bands: GOLD, loop: GOLD, sprig: true } }, straps: undefined },
+    grenzerBearer: { ...atGrenzer, pack: null, piping: AT_YELLOW, colourBelt: { cloth: '#6a98c8', lace: AT_YELLOW } },
+    grenzerDrummer: { ...atGrenzer, pack: null, shoulders: { kind: 'nest', color: AT_OGULIN }, straps: undefined },
   },
   polish: {
     line: plLine,
@@ -697,6 +871,21 @@ const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<
     officer: { ...spLine, piping: GOLD, pack: null, shoulders: { kind: 'epaulette', color: GOLD } },
     // Drummers wore the King's livery of blue and red.
     drummer: { ...spLine, coat: '#2a3c72', pack: null, shoulders: { kind: 'nest', color: SP_RED } },
+    guerrillero: esGuerrillero,
+    guerrilleroBlue: {
+      ...esGuerrillero, coat: '#36507e', facing: '#36507e', turnbacks: '#36507e', open: { waistcoat: '#8a6a3a', shirt: '#e6dfcf' }, trousers: '#6a5236', stockings: '#6d86a6', leggings: '#5a3c26', greatcoat: undefined,
+      hat: { round: { ...SIERRA_HAT, felt: '#6e4128', kerchief: '#d0a13a', band: '#22201d', feather: undefined } }, shoulders: { kind: 'strap', color: '#36507e' }, bag: { body: '#cbbd9c', strap: '#8a6a45' },
+    },
+    // One in his shirt sleeves, with only the kerchief on his head.
+    guerrilleroShirt: {
+      ...esGuerrillero, coat: '#3a352f', facing: '#e0d8c6', sleeves: '#e0d8c6', open: { waistcoat: '#3a352f', shirt: '#e6dfcf' }, waist: '#3f4a6a', trousers: '#8a7350', stockings: '#cfc6b2', leggings: undefined, greatcoat: undefined,
+      headgear: 'kerchief', hat: { patch: '#b5322b' }, shoulders: { kind: 'strap', color: '#e0d8c6' }, bag: { body: '#8a6a45', strap: '#4a3422' },
+    },
+    // A chief in what he has taken from an officer: a braided jacket, silver epaulettes and a sabre.
+    guerrilleroChief: {
+      ...esGuerrillero, coat: '#2f3f63', facing: SP_RED, open: undefined, lace: SILVER, stock: '#1f1c1a', cartridgeBelt: undefined, trousers: '#8b8d90', stockings: undefined, leggings: undefined, shoes: undefined, greatcoat: undefined,
+      hat: { round: { ...SIERRA_HAT, bow: ['#c0272d'], feather: [1.3, 0.072, 1.2], cock: false } }, plume: '#c0272d', shoulders: { kind: 'epaulette', color: SILVER }, gorget: null,
+    },
   },
   bavarian: {
     line: bvLine,
@@ -711,6 +900,13 @@ const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<
     gunner: { ...bvLine, coat: BV_NAVY, lapels: BLACK, lapelEdge: BV_RED, trousers: BV_NAVY, plume: '#c0272d', pack: null, shoulders: { kind: 'strap', color: BV_NAVY }, gaiters: 'short' },
     officer: { ...bvLine, litzen: SILVER, tallPlume: true, pack: null, straps: undefined },
     drummer: { ...bvLine, pack: null, shoulders: { kind: 'nest', color: BV_RED }, straps: undefined },
+    mountainVolunteer: bvMountain,
+    mountaineer: bvMountaineer,
+    mountaineerGrey: {
+      ...bvMountaineer, coat: '#8a9094', facing: '#4f7a4e', collar: '#4f7a4e', open: { waistcoat: '#3f6a48', shirt: '#e6dfcf', edge: '#4f7a4e' }, shoulders: { kind: 'strap', color: '#8a9094' }, trousers: '#5a4128', stockings: '#7d93b0',
+      hat: { round: { ...ALPINE_HAT, crown: [[0.0355, 0], [0.036, 0.004], [0.0335, 0.03], [0.0285, 0.0565], [0.0262, 0.0588], [0.001, 0.0582]], brim: [0.021, 0.1, 0.45, 0.5], feather: [1.4, 0.05, 0.7] } }, greatcoat: '#5a5148',
+    },
+    mountainOfficer: { ...bvMountain, piping: SILVER, trouserStripe: SILVER, litzen: SILVER, hat: { round: { ...ALPINE_HAT, band: SILVER, feather: [1.4, 0.088, 1.2] }, base: BAVARIAN_BLUE }, straps: undefined, bag: undefined },
   },
   saxon: {
     line: sxLine,
@@ -741,8 +937,17 @@ const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<
     lightOfficer: { ...swLight, ...swOfficer },
     // The Göta Artillery: blue to the knee with a yellow collar, broad buff belts, and a paler brush on the hat.
     gunner: { ...swLine, facing: SW_BLUE, collar: SW_YELLOW, turnbacks: SW_BLUE, corners: SW_BLUE, trousers: SW_BLUE, belts: SW_BUFF, plume: '#e8dcae', pack: null, girdle: { cloth: SW_BUFF } },
+    // The horse artillery of the Wendes Regiment: a white collar barred in yellow, yellow belts, cords plaited of yellow and black, pale breeches in high boots, and a feather over three crowns.
+    horseGunner: {
+      ...swLine, facing: SW_BLUE, collar: '#efece4', litzen: SW_CORD, turnbacks: SW_BLUE, corners: SW_BLUE, trousers: SW_PALE, belts: '#dba93a', oneBelt: false, plume: '#e9e6dc',
+      headgear: 'stovepipe', hat: { crowns: '#cf9c34' }, cords: undefined, pack: null, strapEdge: undefined, girdle: { cloth: '#dba93a' }, shoulderCords: [SW_CORD, '#2f2a24'],
+    },
     officer: { ...swLine, ...swOfficer },
     drummer: { ...swLine, ...SW_COCKED, shoulders: { kind: 'nest', color: SW_YELLOW }, straps: undefined },
+    finn: swFinn,
+    finnOfficer: { ...swFinn, ...swFinnOfficer },
+    finnBearer: { ...swFinn, pack: null, piping: GOLD, colourBelt: { cloth: SW_BLUE, lace: SW_CORD }, swordKnot: undefined },
+    finnDrummer: { ...swFinn, pack: null, shoulders: { kind: 'nest', color: FI_BLUE }, straps: undefined, swordKnot: undefined },
     grenadierDrummer: { ...swGrenadier, ...SW_COCKED, shoulders: { kind: 'nest', color: SW_RED }, straps: undefined },
   },
   portuguese: {
@@ -759,6 +964,19 @@ const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<
     // Drummers were dressed as the men, with blue lace edged in the division's colour on every seam.
     drummer: { ...ptLine, pack: null, livery: { lace: ['#4a78c0', WHITE], seams: true } },
     grenadierDrummer: { ...ptGrenadier, pack: null, swordKnot: undefined, livery: { lace: ['#4a78c0', WHITE], seams: true } },
+    legionary: ptLegion,
+    legionOfficer: { ...ptLegion, pack: null, shoulders: { kind: 'epaulette', color: SILVER }, straps: undefined, hat: { ...ptLegion.hat, tip: WHITE } },
+    legionDrummer: { ...ptLegion, pack: null, shoulders: { kind: 'nest', color: '#35523a' }, straps: undefined, livery: { lace: [WHITE, '#35523a'] } },
+    levyman: ptLevy,
+    // Others came in brown homespun with a red waistcoat and a woollen cap, or in a shepherd's sheepskin.
+    levymanCap: {
+      ...ptLevy, coat: '#6a4a33', facing: '#6a4a33', piping: undefined, buttons: undefined, open: { waistcoat: '#a8322c', shirt: '#e6dfcf' }, waist: '#2b2926', trousers: '#3a4560', trouserStripe: undefined, stockings: '#e0d9c8', leggings: '#33302b',
+      headgear: 'woolcap', hat: { patch: '#2f5a3c', band: '#a8322c' }, greatcoat: undefined, shoulders: { kind: 'strap', color: '#6a4a33' }, bag: { body: '#cbbd9c', strap: '#8a6a45' },
+    },
+    levymanFleece: {
+      ...ptLevy, coat: '#7d6a52', facing: '#e0d8c6', piping: undefined, buttons: undefined, sleeves: '#e0d8c6', open: { waistcoat: '#7d6a52', shirt: '#e6dfcf' }, fleece: '#cfc3a6', waist: '#7a2f2a', trousers: '#7d6a52', trouserStripe: undefined, stockings: '#a89c84', leggings: '#6d4a2c',
+      hat: { round: { ...LEVY_HAT, felt: '#5a4330', edge: undefined, bow: undefined, feather: undefined, band: '#26241f', brim: [0.028, 0.02, 0.12, 0.2] } }, greatcoat: undefined, shoulders: { kind: 'strap', color: '#e0d8c6' },
+    },
   },
   danish: {
     line: dkLine,
@@ -776,6 +994,21 @@ const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<
     officer: { ...dkLine, ...dkOfficer, hat: { ...dkLine.hat, twist: NA_YELLOW } },
     drummer: { ...dkLine, pack: null, shoulders: { kind: 'nest', color: DK_SKY }, straps: undefined },
     grenadierDrummer: { ...dkGrenadier, pack: null, shoulders: { kind: 'nest', color: DK_SKY }, straps: undefined, swordKnot: undefined },
+    skier: noSkier,
+    // Officers left the skis to their men's backs in summer, and wore a tall round hat.
+    skiOfficer: {
+      ...noSkier, skis: undefined, swordKnot: undefined, girdle: undefined, shoulders: { kind: 'epaulette', color: SILVER }, gloves: undefined, headgear: 'brimmed',
+      hat: { round: { ...FINN_HAT, crown: [[0.0352, 0], [0.0358, 0.004], [0.0352, 0.034], [0.0368, 0.0665], [0.0355, 0.069], [0.001, 0.068]], band: SILVER, feather: [0.9, 0.082, 1.25] }, tip: '#3f8a4a' },
+    },
+    oarsman: dkSailor,
+    oarsmanRed: { ...dkSailor, coat: '#8c4433', facing: '#8c4433', shoulders: { kind: 'strap', color: '#8c4433' }, open: { waistcoat: '#d8d0bb', shirt: '#efe9da' }, stock: '#d8d0bb' },
+    oarsmanBlue: { ...dkSailor, coat: '#3d5c8c', facing: '#3d5c8c', shoulders: { kind: 'strap', color: '#3d5c8c' }, open: { waistcoat: '#b5483a', shirt: '#efe9da' }, stock: '#efe9da' },
+    boatGunner: dkBoatGunner,
+    // Naval officers wore dark blue and gold, and the cocked hat.
+    boatOfficer: {
+      ...dkBoatGunner, coat: '#222d50', facing: '#222d50', piping: GOLD, turnbacks: WHITE, corners: undefined, tailless: false, trousers: '#e8e3d6', headgear: 'bicorne',
+      hat: { lace: GOLD, cocked: { cockade: ['#2b2927'], loop: GOLD } }, shoulders: { kind: 'epaulette', color: GOLD }, gorget: null,
+    },
   },
   neapolitan: {
     line: naLine,
@@ -795,6 +1028,10 @@ const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<
     // Drummers wore Murat's livery from 1811: lace chequered in white and amaranth.
     drummer: { ...naLine, pack: null, shoulders: { kind: 'nest', color: NA_AMARANTH }, straps: undefined, livery: { lace: [WHITE, '#b02a5c'] } },
     grenadierDrummer: { ...naGrenadier, pack: null, shoulders: { kind: 'nest', color: NA_AMARANTH }, swordKnot: undefined, livery: { lace: [WHITE, '#b02a5c'] } },
+    africano: naAfricano,
+    africanoOfficer: { ...naAfricano, ...naOfficer, hat: { cockade: TRICOLOUR, shako: { lozenge: BRASS, bands: GOLD, rim: true, scales: true } } },
+    africanoBearer: { ...naAfricano, ...naOfficer, piping: GOLD, hat: naAfricano.hat, colourBelt: { cloth: NA_SCARLET, lace: GOLD } },
+    africanoDrummer: { ...naAfricano, pack: null, shoulders: { kind: 'nest', color: NA_SCARLET }, straps: undefined },
   },
 };
 
@@ -890,7 +1127,9 @@ export const FOOT_KIT: Record<Nation, FootKitStyle> = {
 
 type CoreRiderBody = 'hussar' | 'chasseur';
 /** Horse only one army has. */
-type NationalRiderBody = 'lancer' | 'cossack';
+type NationalRiderBody = 'lancer' | 'cossack' | 'krakus' | 'cuirassier' | 'garrochista' | 'dragoon' | 'gardeDuCorps' | 'zastrow' | 'guardOfHonour'
+  /** The gunners of horse artillery in the saddle, and the drivers of its teams. */
+  | 'horseGunner' | 'driver';
 export type RiderBody = CoreRiderBody | NationalRiderBody;
 
 export interface RiderUniform {
@@ -902,7 +1141,7 @@ export interface RiderUniform {
   pelisse: { cloth: string; fur: string } | null;
   breeches: string;
   sash: string;
-  headgear: 'busby' | 'colpack' | 'shako' | 'hussarshako' | 'oilskin' | 'kiwer' | 'papakha' | 'czapka' | 'crested' | 'raupenhelm' | 'bicorne' | 'swedishcap' | 'plainshako' | 'tarleton';
+  headgear: 'busby' | 'colpack' | 'shako' | 'hussarshako' | 'oilskin' | 'kiwer' | 'papakha' | 'czapka' | 'crested' | 'raupenhelm' | 'bicorne' | 'swedishcap' | 'plainshako' | 'tarleton' | 'krakuska' | 'cuirassierhelmet' | 'saxonhelmet' | 'roundhat' | 'stovepipe';
   hat?: HatTrim;
   /** The cords of the shako, where they are not white. */
   cords?: string;
@@ -926,10 +1165,13 @@ export interface RiderUniform {
   overalls?: string;
   /** Tall boots over the breeches, as every hussar without overalls wears. */
   boots?: boolean;
-  /** Belts, gloves and scabbard, where they are not white, white and steel. */
-  belts?: string;
+  /** Belts, gloves and scabbard, where they are not white, white and steel; null where he has none. */
+  belts?: string | null;
   gloves?: string | null;
-  scabbard?: string;
+  scabbard?: string | null;
+  /** Gauntlets that hide the cuffs, and the lace along cuffs cut to a point. */
+  gauntlets?: boolean;
+  pointedCuffs?: string;
   shoulders?: FootUniform['shoulders'];
   /** Worsted wings standing over the epaulettes. */
   wings?: string;
@@ -950,8 +1192,60 @@ export interface RiderUniform {
   sabretache?: [string, string];
   /** The saddle cloth's border cut into points along its inner edge, and the cloth edge of a sheepskin where it is not red. */
   vandyked?: boolean;
-  sheepskinEdge?: string;
+  sheepskinEdge?: string | null;
+  /** Plates over the coat, on the breast alone or front and back: their metal, the cloth that lines them and shows round their edges, and the straps over the shoulders that hold them up. */
+  cuirass?: { metal: string; surf: 'steel' | 'paint'; back?: boolean; lining: string; straps: string; rivets?: string };
+  /** Lace down the front of a closed coat, its bands from the outside in; loops of it across the breast; and the clasp of the waist belt. */
+  frontLace?: string[];
+  loops?: string;
+  buckle?: string;
+  /** The rows of cartridges on each side of the breast, and the cords of an aiguillette at the right shoulder. */
+  cartridges?: string;
+  aiguillette?: string;
+  /** A jacket's short tails, turned back in this colour. */
+  tails?: string;
+  /** Buttons down both edges of a coloured front. */
+  plastronButtons?: string;
+  /** Boots that stand up stiffly over the knee; or a countryman's gaiters, with leather chaps over his breeches, and his jacket hanging open. */
+  jackboots?: boolean;
+  gaiters?: string;
+  chaps?: string;
+  open?: FootUniform['open'];
+  /** The stripe of the overalls parted down its middle. */
+  twinStripe?: boolean;
+  /** The heavy horse's long straight sword hangs in a straight scabbard. */
+  longsword?: boolean;
+  /** A saddle cloth cut to a point behind as the hussars' was, a second band of lace within the first, lozenges along that, what is worked in its corners, coloured covers over the holsters, and a valise and its ends that do not match the rest. */
+  pointed?: boolean;
+  clothInner?: string;
+  lozenges?: string;
+  emblem?: { kind: 'grenade' | 'cypher'; color: string };
+  holsters?: string;
+  valise?: [string, string];
+  /** Two bars of lace at each side of the collar, and a second belt crossing the first. */
+  litzen?: string;
+  crossed?: boolean;
+  /** His horse is in draught harness, with a collar and traces, and only a light saddle. */
+  harness?: boolean;
+  /** A herdsman's saddle, high before and behind with box stirrups, on a striped blanket; and the fringe that keeps the flies from his horse's eyes. */
+  blanket?: string[];
+  browband?: string[];
 }
+
+/** What both regiments of Saxon heavy horse wore alike. */
+const saxonHeavy = {
+  braid: null, pelisse: null, buttons: null, boots: true, jackboots: true, longsword: true,
+  headgear: 'saxonhelmet', bag: BLACK, plume: WHITE, sheepskin: BLACK, sheepskinEdge: null,
+  shoulders: { kind: 'scales', color: BRASS },
+} as const;
+
+/** The horse artillery of the Wendes Regiment, and the drivers of its teams. */
+const swHorseGunner: RiderUniform = {
+  coat: SW_BLUE, facing: SW_BLUE, collar: '#efece4', litzen: SW_CORD, braid: null, pelisse: null, buttons: '#d2a947', singleBreasted: true,
+  breeches: SW_PALE, boots: true, sash: '#dba93a', buckle: BRASS, belts: '#dba93a', crossed: true, scabbard: BRASS, gloves: null,
+  headgear: 'stovepipe', hat: { crowns: '#cf9c34' }, bag: BLACK, plume: '#e9e6dc',
+  shoulders: { kind: 'strap', color: SW_BLUE }, straps: SW_BLUE, aiguillette: SW_CORD, cloth: SW_BLUE, clothTrim: SW_CORD, sheepskin: null,
+};
 
 const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Partial<Record<NationalRiderBody, RiderUniform>>> = {
   british: {
@@ -1044,6 +1338,13 @@ const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Parti
       cloth: AT_RED, clothTrim: AT_YELLOW, sheepskin: WHITE,
       buttons: '#d2a947', singleBreasted: true, overalls: AT_RED, shoulders: { kind: 'strap', color: AT_WHITE }, straps: AT_RED,
     },
+    // The drivers of the transport corps, who took the guns into action: grey faced in yellow, and a plain shako.
+    driver: {
+      coat: '#96968f', facing: AT_YELLOW, braid: null, pelisse: null, buttons: '#d2a947', singleBreasted: true,
+      breeches: AT_WHITE, boots: true, sash: '#e9e6dc', buckle: BRASS, belts: null, scabbard: null, gloves: null,
+      headgear: 'plainshako', hat: { cockade: [BLACK, AT_YELLOW], base: BLACK }, bag: BLACK, plume: AT_YELLOW,
+      shoulders: { kind: 'strap', color: '#96968f' }, straps: AT_YELLOW, harness: true, cloth: '#8b7f68', clothTrim: AT_YELLOW, sheepskin: null,
+    },
   },
   polish: {
     // The 10th Hussars: navy laced with gold, crimson collars, a silver and crimson sash.
@@ -1059,6 +1360,21 @@ const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Parti
       cloth: PL_GREEN, clothTrim: PL_CRIMSON, sheepskin: WHITE,
       buttons: '#d2a947', singleBreasted: true, overalls: PL_CRIMSON, shoulders: { kind: 'epaulette', color: '#4f8a4a' },
     },
+    // The Krakusi as re-clothed in 1814: navy and crimson, cartridges across the breast, and round crimson caps under white cords.
+    krakus: {
+      coat: PL_NAVY, facing: PL_CRIMSON, piping: WHITE, braid: null, pelisse: null, buttons: null, frontLace: ['#e4e2dc'], cartridges: PL_CRIMSON,
+      breeches: PL_NAVY, overalls: PL_CRIMSON, twinStripe: true, sash: '#2b2723', buckle: PL_WHITE_METAL, headgear: 'krakuska', bag: PL_CRIMSON, cords: '#efece4', plume: WHITE,
+      cloth: PL_NAVY, clothTrim: '#d5d8dd', clothInner: PL_CRIMSON, pointed: true, emblem: { kind: 'cypher', color: '#d5d8dd' }, valise: [PL_NAVY, PL_CRIMSON], sheepskin: null,
+      shoulders: { kind: 'scales', color: PL_WHITE_METAL },
+    },
+    // The 14th Cuirassiers: iron on breast and back over navy and poppy red, and a crested iron helmet with a black mane.
+    cuirassier: {
+      coat: PL_NAVY, facing: PL_POPPY, braid: null, pelisse: null, buttons: null,
+      cuirass: { metal: '#c3cad1', surf: 'steel', back: true, lining: PL_POPPY, straps: BRASS, rivets: BRASS },
+      breeches: '#e4dfd2', sash: '#2b2723', boots: true, jackboots: true, longsword: true, gauntlets: true, headgear: 'cuirassierhelmet', bag: BLACK, plume: '#c4291f',
+      cloth: PL_SCARLET, clothTrim: '#dfa93c', emblem: { kind: 'grenade', color: '#e6b84a' }, holsters: PL_SCARLET, valise: [PL_SCARLET, '#dfa93c'], sheepskin: null,
+      shoulders: { kind: 'epaulette', color: PL_SCARLET }, tails: PL_POPPY,
+    },
   },
   spanish: {
     // The Hussars of María Luisa: red dolmans laced in white, sky-blue pelisses and breeches.
@@ -1072,6 +1388,14 @@ const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Parti
       coat: SP_YELLOW, facing: SP_RED, braid: null, pelisse: null, plastron: SP_RED,
       breeches: SP_YELLOW, sash: '#f4f1e9', headgear: 'bicorne', hat: { lace: WHITE }, bag: BLACK, plume: '#c0272d',
       cloth: SP_YELLOW, clothTrim: SP_RED, sheepskin: null, boots: true, shoulders: { kind: 'strap', color: SP_YELLOW }, straps: SP_RED,
+    },
+    // Herdsmen of the Andalusian bulls: hide jackets, red sashes, chaps, and broad hats over red kerchiefs.
+    garrochista: {
+      coat: '#a8835a', facing: '#7d5a38', braid: null, pelisse: null, open: { waistcoat: '#3f6b8a', shirt: '#e9e3d3', edge: '#6b4a2e' },
+      breeches: '#3c4a66', sash: '#b3242c', chaps: '#81572f', gaiters: '#ab8350', headgear: 'roundhat', bag: BLACK, plume: BLACK,
+      hat: { bare: true, round: { crown: [[0.0355, -0.003], [0.0362, 0.004], [0.0352, 0.021], [0.0325, 0.0268], [0.001, 0.0282]], brim: [0.0355, 0.05, 0.1, 0.1], felt: '#2c2723', band: '#8c2b2b', bow: ['#8c2b2b', '#c9a35e', '#8c2b2b'], kerchief: '#b8332c' } },
+      cloth: '#8c3a2e', clothTrim: '#d9cfb4', sheepskin: null, blanket: ['#b8332c', '#d9cfb4', '#2f5570', '#d9cfb4'], browband: ['#b8332c', '#d9b44a'],
+      belts: null, gloves: null, scabbard: null, shoulders: { kind: 'tuft', color: '#5f4630' },
     },
   },
   bavarian: {
@@ -1087,6 +1411,13 @@ const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Parti
       breeches: WHITE, sash: WHITE, headgear: 'raupenhelm', bag: BLACK, plume: WHITE, plumeBase: BAVARIAN_BLUE,
       cloth: BV_GREEN, clothTrim: WHITE, sheepskin: WHITE, boots: true, shoulders: { kind: 'strap', color: BV_GREEN }, straps: BV_RED,
     },
+    // The 2nd Dragoons, Taxis: white coats faced in red, scales on the shoulders, and the Raupenhelm.
+    dragoon: {
+      coat: '#d9d5ca', facing: BV_RED, braid: null, pelisse: null, plastron: BV_RED, lapelEdge: BV_RED, plastronButtons: BRASS,
+      breeches: '#e6e3d9', sash: '#f4f1e9', headgear: 'raupenhelm', bag: BLACK, plume: WHITE, plumeBase: WHITE,
+      cloth: BV_RED, clothTrim: WHITE, lozenges: BAVARIAN_BLUE, valise: [BV_RED, WHITE], sheepskin: WHITE, boots: true, tails: BV_RED,
+      shoulders: { kind: 'scales', color: PL_WHITE_METAL }, straps: BV_RED,
+    },
   },
   saxon: {
     // The Hussar Regiment: light blue with black collars and cuffs, laced in white, a crimson and white sash, and the shako given it in 1806.
@@ -1100,6 +1431,19 @@ const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Parti
       coat: SX_RED, facing: SX_LIGHT_GREEN, braid: null, pelisse: null, plastron: SX_LIGHT_GREEN,
       breeches: '#e4e1d7', sash: '#f4f1e9', headgear: 'bicorne', hat: { lace: SX_YELLOW, cocked: { plume: WHITE, base: BLACK, tall: true } }, bag: BLACK, plume: WHITE,
       cloth: SX_RED, clothTrim: SX_YELLOW, sheepskin: null, boots: true, shoulders: { kind: 'strap', color: SX_RED }, straps: SX_LIGHT_GREEN, stock: SX_STOCK, powdered: true,
+    },
+    // The Garde du Corps in the dress of 1810: straw-yellow coats without a breastplate, faced and laced in blue, on black horses.
+    gardeDuCorps: {
+      ...saxonHeavy, coat: '#dcc068', facing: SX_GUARD, piping: SX_YELLOW, frontLace: [SX_GUARD, '#b3302a', SX_YELLOW],
+      breeches: '#e6e2d6', sash: '#f4f1e9', buckle: BRASS, tails: SX_GUARD,
+      cloth: '#30568f', clothTrim: '#d98d3c', clothInner: '#d98d3c', valise: ['#30568f', '#d98d3c'],
+    },
+    // Zastrow's Cuirassiers: white faced in yellow, under a black breastplate with nothing behind it.
+    zastrow: {
+      ...saxonHeavy, coat: '#dad7cd', facing: SX_YELLOW, piping: WHITE,
+      cuirass: { metal: '#2d2c2e', surf: 'paint', lining: '#b3302a', straps: '#d8c08a' },
+      breeches: '#ddd0b0', sash: '#f4f1e9', buckle: BRASS, tails: SX_YELLOW,
+      cloth: SX_YELLOW, clothTrim: '#f1eee6', clothInner: '#f1eee6', valise: [SX_YELLOW, '#f1eee6'],
     },
   },
   swedish: {
@@ -1115,6 +1459,8 @@ const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Parti
       breeches: '#d9bf7c', sash: '#c9b474', barrels: '#7f86a0', headgear: 'swedishcap', hat: { shield: '#b3242c' }, cords: SW_CORD, bag: BLACK, plume: '#dcd9d0',
       cloth: SW_BLUE, clothTrim: SW_CORD, sheepskin: null, boots: true, belts: '#dcb65a', shoulders: { kind: 'strap', color: SW_BLUE }, straps: SW_BLUE, strapEdge: SW_CORD,
     },
+    horseGunner: swHorseGunner,
+    driver: { ...swHorseGunner, crossed: undefined, aiguillette: undefined, scabbard: null, harness: true },
   },
   portuguese: {
     // The horse of the Legion of Light Troops: sky blue with black collars and cuffs, braided in yellow, under a green plume.
@@ -1157,6 +1503,13 @@ const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Parti
       coat: NA_SKY, facing: NA_AMARANTH, braid: null, pelisse: null, plastron: NA_AMARANTH, lapelEdge: NA_AMARANTH,
       breeches: NA_SKY, sash: '#f4f1e9', headgear: 'plainshako', hat: { tip: '#b02a5c', cockade: [WHITE, NA_AMARANTH], shako: { shield: BRASS, stays: true } }, bag: BLACK, plume: WHITE,
       cloth: NA_SKY, clothTrim: NA_AMARANTH, sheepskin: WHITE, sheepskinEdge: NA_SKY, overalls: NA_AMARANTH, shoulders: { kind: 'strap', color: NA_SKY }, straps: NA_SKY, strapEdge: NA_AMARANTH,
+    },
+    // The Guards of Honour, sons of the kingdom's great families: scarlet looped with white, faced in buff yellow, with yellow czapkas.
+    guardOfHonour: {
+      coat: NA_SCARLET, facing: NA_BUFF, piping: NA_BUFF, braid: null, pelisse: null, buttons: '#dfe2e6', singleBreasted: true, loops: '#f1eee6', aiguillette: '#f1eee6',
+      breeches: '#2f609c', overalls: NA_BUFF, twinStripe: true, sash: NA_OCHRE, buckle: BRASS, headgear: 'czapka', hat: { base: NA_SCARLET, tip: NA_BUFF, plate: '#dfe2e6' }, cords: '#f1eee6', bag: NA_BUFF, plume: '#2b2826',
+      cloth: NA_AMARANTH, clothTrim: '#f1eee6', emblem: { kind: 'cypher', color: '#f1eee6' }, valise: ['#2f609c', '#f1eee6'], sheepskin: null, tails: NA_BUFF, pointedCuffs: '#f1eee6',
+      shoulders: { kind: 'epaulette', color: '#f1eee6' }, belts: NA_OCHRE, beltEdge: WHITE,
     },
   },
 };

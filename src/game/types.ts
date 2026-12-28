@@ -1,10 +1,19 @@
 export type UnitType =
   | 'line_infantry' | 'grenadiers' | 'light_infantry' | 'cannon' | 'hussars' | 'chasseurs'
-  // Regiments only one army may raise: the French, the British, the Prussians, then the Russians.
+  // Regiments only one army may raise: two for each, the French first and the Neapolitans last.
   | 'lancers' | 'young_guard'
   | 'marines' | 'rockets'
   | 'landwehr' | 'volunteer_jaeger'
-  | 'cossacks' | 'position_battery';
+  | 'cossacks' | 'position_battery'
+  | 'grenzer' | 'cavalry_battery'
+  | 'krakusi' | 'cuirassiers'
+  | 'garrochistas' | 'guerrilleros'
+  | 'dragoons' | 'mountain_riflemen'
+  | 'garde_du_corps' | 'zastrow_cuirassiers'
+  | 'finnish_infantry' | 'horse_battery'
+  | 'lusitanian_legion' | 'ordenanca'
+  | 'gunboats' | 'ski_battalion'
+  | 'real_africano' | 'guards_of_honour';
 
 /** The army a player commands; decides regiment names, uniforms, colours and flags. */
 export type Nation = 'british' | 'french' | 'prussian' | 'russian' | 'austrian' | 'polish' | 'spanish' | 'bavarian' | 'saxon' | 'swedish' | 'portuguese' | 'danish' | 'neapolitan';
@@ -30,6 +39,8 @@ export interface Regiment {
   isBoxFormation: boolean;
   isPalisaded: boolean;
   hasAttacked: boolean;
+  /** Attacks made this turn by a regiment that may make several; `hasAttacked` once it has made them all. */
+  attacksMade?: number;
   /** Told to `hold` its ground this turn, so it does not count as forgotten. Cleared each turn. */
   holding?: boolean;
 }
@@ -41,7 +52,7 @@ export interface Tile {
   owner?: number; // For command_center, supply_node, and capture_point
 }
 
-export type AnimationType = 'attack' | 'move' | 'entrench' | 'box_formation' | 'palisade' | 'damage' | 'gauntlet';
+export type AnimationType = 'attack' | 'move' | 'entrench' | 'box_formation' | 'palisade' | 'damage' | 'gauntlet' | 'notice';
 
 export interface GameAnimation {
   id: string;
@@ -61,6 +72,10 @@ export interface GameAnimation {
   bayonet?: boolean;
   /** 'attack': grenadiers throwing hand grenades as they close. */
   grenades?: boolean;
+  /** 'notice': a word over the field at (fromX, fromY) for what a special rule did, shown once the fire on (toX, toY), if given, has landed. */
+  text?: string;
+  /** 'notice': the regiment there is not routed but taken: how many of its men laid down their arms (0 where only its guns fell into enemy hands). */
+  captured?: number;
   timestamp: number;
 }
 

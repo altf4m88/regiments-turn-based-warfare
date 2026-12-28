@@ -67,7 +67,9 @@ export class Battlefield {
   private arrivals: { x: number; y: number }[] | null = null;
   private overlayDirty = true;
   private reachCache: { id: string; sig: string; reach: Reach } | null = null;
-  private down: { x: number; y: number; button: number; t: number } | null = null;
+  private down: { x: number; y: number; button: number; t: number; clicks?: number } | null = null;
+  /** The last click on a card, and the tile of its regiment. */
+  private card: { x: number; y: number; e: MouseEvent } | null = null;
   private raf = 0;
   private last = performance.now();
   private time = 0;
@@ -103,11 +105,12 @@ export class Battlefield {
     this.rig = new CameraRig(this.renderer.domElement);
     this.audio = new BattleAudio(this.rig.camera);
     this.env = new Environment(this.scene, 2048, this.renderer);
-    this.effects = new Effects(this.scene, (x, z) => (this.model ? this.model.ground(x, z) : 0));
+    this.effects = new Effects(this.scene, (x, z) => (this.model ? this.model.surface(x, z) : 0));
     this.applyQuality();
 
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', this.onPointerDown);
+    el.addEventListener('mousedown', this.onMouseDown);
     el.addEventListener('pointermove', this.onPointerMove);
     el.addEventListener('pointerup', this.onPointerUp);
     el.addEventListener('pointerleave', this.onPointerLeave);
@@ -245,6 +248,7 @@ export class Battlefield {
     this.resizeObs.disconnect();
     const el = this.renderer.domElement;
     el.removeEventListener('pointerdown', this.onPointerDown);
+    el.removeEventListener('mousedown', this.onMouseDown);
     el.removeEventListener('pointermove', this.onPointerMove);
     el.removeEventListener('pointerup', this.onPointerUp);
     el.removeEventListener('pointerleave', this.onPointerLeave);
@@ -303,7 +307,7 @@ export class Battlefield {
       this.effects,
       this.audio,
       e => this.onAction(e),
-      (x, y) => this.cb.onTileClick(x, y),
+      (x, y, e) => this.onCardClick(x, y, e),
       (pos, amount) => {
         const d = this.rig.camera.position.distanceTo(pos);
         this.rig.addShake(amount * Math.max(0, 1 - d / 40));
@@ -392,6 +396,11 @@ export class Battlefield {
     this.down = { x: e.clientX, y: e.clientY, button: e.button, t: performance.now() };
   };
 
+  /** Follows a mouse's `pointerdown` and says which click of a double click this is. */
+  private onMouseDown = (e: MouseEvent) => {
+    if (this.down) this.down.clicks = e.detail;
+  };
+
   private onPointerMove = (e: PointerEvent) => {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -404,19 +413,34 @@ export class Battlefield {
   };
 
   private onPointerUp = (e: PointerEvent) => {
-    const d = this.down;
+    const d = this.down, second = this.doubleClicked(e);
     this.down = null;
     if (!d || d.button !== e.button) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
-    if (e.button !== 0 && e.button !== 2) return;
+    if (e.button !== 0 && e.button !== 2 || second) return;
     const r = this.renderer.domElement.getBoundingClientRect();
     const tile = this.pickTile(e.clientX - r.left, e.clientY - r.top);
     if (tile && inMap(tile.x, tile.y)) this.cb.onTileClick(tile.x, tile.y);
   };
 
+  private onCardClick(x: number, y: number, e: MouseEvent) {
+    this.card = { x, y, e };
+    this.cb.onTileClick(x, y);
+  }
+
+  /**
+   * The tile of the regiment whose card a double click began on. The first click selects the
+   * regiment, and its card then lets the second one through, which must not send it marching.
+   */
+  private doubleClicked(e: MouseEvent) {
+    const c = this.card, clicks = this.down?.clicks ?? e.detail;
+    if (!c || Math.hypot(e.clientX - c.e.clientX, e.clientY - c.e.clientY) > 6) return null;
+    return clicks > 1 || e.timeStamp - c.e.timeStamp < 500 ? c : null;
+  }
+
   private onDblClick = (e: MouseEvent) => {
     const r = this.renderer.domElement.getBoundingClientRect();
-    const tile = this.pickTile(e.clientX - r.left, e.clientY - r.top);
+    const tile = this.doubleClicked(e) ?? this.pickTile(e.clientX - r.left, e.clientY - r.top);
     if (tile) this.focusTile(tile.x, tile.y);
   };
 
@@ -442,7 +466,7 @@ export class Battlefield {
     return { x: Math.floor(p.x / TILE), y: Math.floor(p.z / TILE) };
   }
 
-  /** Ray-marches the height field (much cheaper than triangle raycasts). */
+  /** Ray-marches the ground and the water's surface (much cheaper than triangle raycasts). */
   private rayGround(ray: THREE.Ray) {
     if (!this.model) return null;
     const o = ray.origin, d = ray.direction;
@@ -452,12 +476,12 @@ export class Battlefield {
     let prev = t;
     for (let i = 0; i < 1500; i++) {
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
-      if (y <= this.model.ground(x, z)) {
+      if (y <= this.model.surface(x, z)) {
         let lo = prev, hi = t;
         for (let k = 0; k < 8; k++) {
           const m = (lo + hi) / 2;
           const yy = o.y + d.y * m;
-          if (yy <= this.model.ground(o.x + d.x * m, o.z + d.z * m)) hi = m; else lo = m;
+          if (yy <= this.model.surface(o.x + d.x * m, o.z + d.z * m)) hi = m; else lo = m;
         }
         return new THREE.Vector3(o.x + d.x * hi, o.y + d.y * hi, o.z + d.z * hi);
       }

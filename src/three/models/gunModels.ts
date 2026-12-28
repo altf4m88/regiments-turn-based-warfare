@@ -13,23 +13,30 @@ import { CARRIAGE, CARRIAGE_FITTINGS } from './uniforms';
 export const WHEEL_R = 0.158;
 export const WHEEL_X = 0.128;
 
-/** A 6- or 8-pounder field gun, and a Russian Position Battery's long 12-pounder and short, wide-mouthed unicorn. */
-export type GunPiece = 'field' | 'heavy' | 'unicorn';
+/** A 6- or 8-pounder field gun, a Russian Position Battery's long 12-pounder and short, wide-mouthed unicorn, and the Austrian cavalry gun, whose crew rode on it. */
+export type GunPiece = 'field' | 'heavy' | 'unicorn' | 'wurst';
 
 /** Muzzle and vent of each piece, the height and tilt its barrel is laid at, its bore, and how big it stands. */
 export const GUNS: Record<GunPiece, { muzzle: THREE.Vector3; vent: THREE.Vector3; y: number; tilt: number; bore: number; scale: number }> = {
   field: { muzzle: new THREE.Vector3(0, 0.258, 0.292), vent: new THREE.Vector3(0, 0.272, -0.098), y: 0.2465, tilt: 0.045, bore: 0.0142, scale: 1 },
   heavy: { muzzle: new THREE.Vector3(0, 0.27, 0.345), vent: new THREE.Vector3(0, 0.28, -0.098), y: 0.251, tilt: 0.045, bore: 0.0172, scale: 1.15 },
+  wurst: { muzzle: new THREE.Vector3(0, 0.258, 0.292), vent: new THREE.Vector3(0, 0.272, -0.098), y: 0.2465, tilt: 0.045, bore: 0.0142, scale: 1 },
   unicorn: { muzzle: new THREE.Vector3(0, 0.29, 0.19), vent: new THREE.Vector3(0, 0.288, -0.075), y: 0.262, tilt: 0.13, bore: 0.0262, scale: 1.1 },
 };
 
-/** How each army builds its field pieces: the thickness of the barrel, one stout block for a trail or two bracket cheeks, and where the ready ammunition rides: in a chest between the cheeks, in two on the axle, or under the padded seat of an Austrian cavalry gun. */
-const MAKE: Record<Nation, { girth: number; trail: 'block' | 'bracket'; chest: 'axle' | 'trail' | 'seat' | null }> = {
+/** How far behind the axle the eye at the end of the trail lies. */
+export const TRAIL: Record<GunPiece, number> = { field: 0.485, wurst: 0.6, heavy: 0.485, unicorn: 0.485 };
+
+/** Where the crew of a cavalry gun sit along its trail, from the axle back. */
+export const SEATS: V3[] = [-0.155, -0.25, -0.345, -0.44].map(z => [0, 0.2535 + (z + 0.115) * 0.332, z]);
+
+/** How each army builds its field pieces: the thickness of the barrel, one stout block for a trail or two bracket cheeks, and where the ready ammunition rides: in a chest between the cheeks, or in two on the axle. */
+const MAKE: Record<Nation, { girth: number; trail: 'block' | 'bracket'; chest: 'axle' | 'trail' | null }> = {
   british: { girth: 1, trail: 'block', chest: 'axle' },
   french: { girth: 1.04, trail: 'bracket', chest: 'trail' },
   prussian: { girth: 1, trail: 'bracket', chest: null },
   russian: { girth: 1.07, trail: 'bracket', chest: null },
-  austrian: { girth: 0.97, trail: 'bracket', chest: 'seat' },
+  austrian: { girth: 0.97, trail: 'bracket', chest: 'trail' },
   polish: { girth: 1.04, trail: 'bracket', chest: 'trail' },
   spanish: { girth: 1.04, trail: 'bracket', chest: 'trail' },
   bavarian: { girth: 1, trail: 'bracket', chest: null },
@@ -66,7 +73,8 @@ const barrel = (n: Nation, piece: GunPiece): [number, number, Paint?, Surface?][
 
 export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => {
   const b = new GeoBuilder(lod), { y: height, tilt, bore, muzzle } = GUNS[piece];
-  const mouth = piece === 'field' ? 0.2915 : muzzle.z, thick = piece === 'field' ? 0 : piece === 'heavy' ? 0.004 : 0.0125;
+  const light = piece === 'field' || piece === 'wurst', long = piece === 'wurst';
+  const mouth = light ? 0.2915 : muzzle.z, thick = light ? 0 : piece === 'heavy' ? 0.004 : 0.0125;
   const c = CARRIAGE[n], { trail, chest } = MAKE[n];
   const [metal, strap] = fittings(n, '#3f4146');
   const barrelAt = b.mark();
@@ -97,6 +105,13 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
     for (const s of [-1, 1]) b.loft([
       { c: [s * 0.0355, 0.212, 0.075], a: 0.0085, b: 0.016, n: 6 }, { c: [s * 0.0355, 0.214, 0.03], a: 0.0095, b: 0.03, n: 6 }, { c: [s * 0.0355, 0.206, -0.035], a: 0.0095, b: 0.032, n: 6 }, { c: [s * 0.0325, 0.18, -0.12], a: 0.0085, b: 0.022, n: 6 },
     ], 8, c, { ref: [0, 1, 0], caps: true });
+  } else if (long) {
+    // The cavalry gun's trail is half as long again, to seat the crew.
+    for (const s of [-1, 1]) b.loft([
+      { c: [s * 0.0365, 0.212, 0.08], a: 0.0092, b: 0.017, n: 6 }, { c: [s * 0.037, 0.21, 0.03], a: 0.0095, b: 0.034, n: 6 }, { c: [s * 0.0375, 0.197, -0.05], a: 0.0095, b: 0.035, n: 6 },
+      { c: [s * 0.039, 0.16, -0.18], a: 0.0092, b: 0.027, n: 6 }, { c: [s * 0.041, 0.102, -0.36], a: 0.009, b: 0.023, n: 6 }, { c: [s * 0.042, 0.043, -0.54], a: 0.009, b: 0.0205, n: 6 }, { c: [s * 0.042, 0.023, -0.59], a: 0.008, b: 0.011, n: 6 },
+    ], 8, c, { ref: [0, 1, 0], caps: true });
+    b.surf('paint', 'x').box(0.072, 0.03, 0.024, c, { p: [0, 0.196, 0.066] }).box(0.075, 0.024, 0.026, c, { p: [0, 0.158, -0.15], r: [-0.32, 0, 0] }).box(0.082, 0.026, 0.03, c, { p: [0, 0.047, -0.552], r: [-0.32, 0, 0] });
   } else {
     // Bracket trail, of Gribeauval's pattern: two long cheeks joined by transoms.
     for (const s of [-1, 1]) b.loft([
@@ -106,14 +121,21 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
     b.surf('paint', 'x').box(0.072, 0.03, 0.024, c, { p: [0, 0.196, 0.066] }).box(0.075, 0.026, 0.028, c, { p: [0, 0.146, -0.16], r: [-0.4, 0, 0] }).box(0.082, 0.026, 0.03, c, { p: [0, 0.04, -0.436], r: [-0.42, 0, 0] });
   }
   // Ammunition chest riding between the cheeks, or a pair of them on the axle.
-  if (chest === 'trail') {
-    b.surf('paint', 'x').box(0.066, 0.044, 0.085, c, { p: [0, 0.158, -0.238], r: [-0.4, 0, 0] }).prism(0.074, 0.018, 0.094, c, { p: [0, 0.179, -0.247], r: [-0.4, 0, 0] });
-  } else if (chest === 'seat') {
-    // The "Wurst": a long chest whose lid is padded and covered with leather, for the crew to ride astride.
-    b.surf('paint', 'x').box(0.06, 0.036, 0.19, c, { p: [0, 0.168, -0.215], r: [-0.42, 0, 0] });
+  if (long) {
+    // The "Wurst": a long chest whose lid is padded and covered with leather, for the crew to ride astride, and boards on either side for their feet.
+    b.surf('paint', 'x').box(0.06, 0.036, 0.37, c, { p: [0, 0.1475, -0.306], r: [-0.3206, 0, 0] });
+    const pad = (z: number, drop = 0): V3 => [0, 0.236 + (z + 0.115) * 0.332 - drop, z];
     b.surf('leather').loft([
-      { c: [0, 0.232, -0.124], a: 0.008, b: 0.022 }, { c: [0, 0.2275, -0.134], a: 0.0165, b: 0.0325 }, { c: [0, 0.19, -0.218], a: 0.0165, b: 0.0325 }, { c: [0, 0.1515, -0.304], a: 0.0165, b: 0.0325 }, { c: [0, 0.147, -0.314], a: 0.008, b: 0.022 },
+      { c: pad(-0.108, 0.003), a: 0.008, b: 0.025 }, { c: pad(-0.12), a: 0.0165, b: 0.037 }, { c: pad(-0.2), a: 0.0175, b: 0.038 }, { c: pad(-0.3), a: 0.0175, b: 0.038 }, { c: pad(-0.4), a: 0.0175, b: 0.038 }, { c: pad(-0.49), a: 0.0165, b: 0.037 }, { c: pad(-0.502, 0.003), a: 0.008, b: 0.025 },
     ], 10, '#5b3d28', { ref: [0, 1, 0], caps: true });
+    if (lod < 2) for (const s of [-1, 1]) {
+      // Brass nails along the leather, and the foot boards on their irons.
+      for (let i = 0; i < 12; i++) { const p = pad(-0.13 - i * 0.032, 0.0105); b.surf('brass').ball(0.0026, '#d2a947', { p: [s * 0.0362, p[1], p[2]] }, 0); }
+      b.surf('wood', 'z').limb([s * 0.088, 0.13, -0.135], [s * 0.088, 0.036, -0.42], 0.024, 0.0062, '#8b6a42');
+      for (const z of [-0.17, -0.375]) b.surf(metal).rod([s * 0.044, 0.166 + (z + 0.17) * 0.332, z], [s * 0.088, 0.116 + (z + 0.17) * 0.332, z], 0.003, strap, 5);
+    }
+  } else if (chest === 'trail') {
+    b.surf('paint', 'x').box(0.066, 0.044, 0.085, c, { p: [0, 0.158, -0.238], r: [-0.4, 0, 0] }).prism(0.074, 0.018, 0.094, c, { p: [0, 0.179, -0.247], r: [-0.4, 0, 0] });
   } else if (chest === 'axle') {
     for (const s of [-1, 1]) b.surf('paint', 'x').box(0.05, 0.05, 0.07, c, { p: [s * 0.078, 0.193, 0.0] }).surf('leather').box(0.053, 0.006, 0.074, '#33302c', { p: [s * 0.078, 0.2205, 0] });
   }
@@ -129,9 +151,9 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
       b.box(0.0225, 0.07, 0.0075, strap, { p: [s * 0.0365, 0.208, 0.045] }).box(0.0225, 0.07, 0.0075, strap, { p: [s * 0.0368, 0.2, -0.028] });
       b.ball(0.0042, strap, { p: [s * 0.0365, 0.2535, 0.012] }, 0);
       // Trail handles for running the gun up.
-      b.add(new THREE.TorusGeometry(0.015, 0.0024, 4, 10, Math.PI), strap, { p: [s * (trail === 'block' ? 0.0225 : 0.0525), 0.06, -0.375], r: [0, s * Math.PI / 2, -s * Math.PI / 2] });
+      b.add(new THREE.TorusGeometry(0.015, 0.0024, 4, 10, Math.PI), strap, { p: [s * (trail === 'block' ? 0.0225 : 0.0525), 0.06, long ? -0.49 : -0.375], r: [0, s * Math.PI / 2, -s * Math.PI / 2] });
     }
-    b.add(new THREE.TorusGeometry(0.017, 0.0036, 5, 12), strap, { p: [0, 0.018, -0.485], r: [Math.PI / 2, 0, 0] }); // towing eye
+    b.add(new THREE.TorusGeometry(0.017, 0.0036, 5, 12), strap, { p: [0, 0.018, -TRAIL[piece]], r: [Math.PI / 2, 0, 0] }); // towing eye
     // Sponge bucket slung under the axle, drag chain, spare rammer along the trail.
     b.surf(metal).rod([0.052, 0.135, 0.036], [0.052, 0.112, 0.036], 0.0016, strap, 4);
     b.surf('wood').lathe([[0.0165, 0.066], [0.0195, 0.112]], 12, '#6f4c2a', { p: [0.052, 0, 0.036], caps: true });
@@ -139,6 +161,38 @@ export const buildGun = (n: Nation, lod: Lod = 0, piece: GunPiece = 'field') => 
     b.surf('wood', 'z').rod([-0.053, 0.162, 0.02], [-0.056, 0.055, -0.39], 0.0048, '#94683a', 6);
   }
   b.stain('#7f6a48', (_x, y) => Math.max(0, 0.075 - y) * 5);
+  b.shade((_x, y, _z, _nx, ny) => (0.88 + 0.12 * ny) * (y < 0.05 ? 0.85 : 1));
+  return b.build();
+};
+
+/** A limber: how large its wheels are beside a gun's, the pin that a trail is hooked over, and where each horse of the pair stands before it. */
+export const LIMBER = { wheel: 0.74, pintle: [0, 0.158, -0.055] as V3, horse: { x: 0.089, z: 0.565 } } as const;
+
+/** The light carriage that a gun's trail is hooked to, its pole running forward between the horses. The Swedes carried ammunition on theirs; the Austrian cavalry batteries', on pack horses. */
+export const buildLimber = (n: Nation, lod: Lod = 0) => {
+  const b = new GeoBuilder(lod), c = CARRIAGE[n], R = WHEEL_R * LIMBER.wheel, [px, py, pz] = LIMBER.pintle;
+  const [metal, strap] = fittings(n, '#3f4146');
+  b.surf('paint', 'x').box(WHEEL_X * 2 - 0.03, 0.028, 0.03, c, { p: [0, R, 0] }).box(0.13, 0.026, 0.036, c, { p: [0, R + 0.026, 0] });
+  b.surf('iron').rod([-WHEEL_X - 0.026, R, 0], [WHEEL_X + 0.026, R, 0], 0.0078, IRON, b.seg(9));
+  // Two rails under a splinter bar with its swingletrees, and the pole.
+  b.surf('paint', 'z');
+  for (const s of [-1, 1]) b.limb([s * 0.036, R + 0.02, -0.06], [s * 0.026, R + 0.036, 0.18], 0.013, 0.017, c);
+  b.limb([0, R + 0.026, 0], [0, 0.232, 0.735], 0.0155, 0.0155, c, 0.004);
+  b.surf('paint', 'x').box(0.27, 0.0135, 0.018, c, { p: [0, R + 0.049, 0.168] });
+  if (lod < 2) {
+    for (const s of [-1, 1]) b.surf('wood', 'x').rod([s * (LIMBER.horse.x - 0.076), 0.19, 0.166], [s * (LIMBER.horse.x + 0.076), 0.19, 0.166], 0.0052, '#8b6a42', 6).surf(metal).rod([s * LIMBER.horse.x, R + 0.049, 0.176], [s * LIMBER.horse.x, 0.19, 0.166], 0.0035, strap, 5);
+    b.surf('iron').rod([0, 0.2305, 0.715], [0, 0.2335, 0.752], 0.0088, IRON, 7, 0.005);
+    b.surf('leather').rod([-0.05, 0.255, 0.705], [0.05, 0.255, 0.705], 0.0048, '#3d2d21', 5);
+    b.surf(metal).box(0.09, 0.007, 0.03, strap, { p: [0, R + 0.041, 0] });
+  }
+  b.surf('iron').rod([px, R + 0.03, pz], [px, py + 0.018, pz], 0.0062, '#4a4c52', b.seg(8));
+  if (n === 'swedish') {
+    // The chest, its lid covered with hide.
+    b.surf('paint', 'x').box(0.158, 0.054, 0.088, c, { p: [0, R + 0.0695, 0.024] });
+    b.surf('leather').prism(0.166, 0.017, 0.096, '#3b3632', { p: [0, R + 0.1045, 0.024] });
+    if (lod < 2) for (const s of [-1, 1]) b.surf(metal).box(0.0095, 0.057, 0.0905, strap, { p: [s * 0.052, R + 0.0695, 0.024] });
+  }
+  b.stain('#7f6a48', (_x, y) => Math.max(0, 0.085 - y) * 5);
   b.shade((_x, y, _z, _nx, ny) => (0.88 + 0.12 * ny) * (y < 0.05 ? 0.85 : 1));
   return b.build();
 };

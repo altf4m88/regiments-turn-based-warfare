@@ -13,7 +13,7 @@ On the start screen, choose the army each player commands, one of thirteen: Brit
 
 **Your own generals.** Tap a commander's portrait on the start screen to give them a picture of your choosing, a painting or a photo: pick or drop the file, drag it and zoom to frame the head and shoulders in the circle, and save. The portrait is kept in this browser under the general's name (up to 24 of them, as 256×256 JPEGs), and appears everywhere the general does: the turn banner, the dispatch bubble, AI settings and the battle report. It replaces the game's portrait for a historical commander until you remove it, and generals you made are offered again in the name list for their army. Pictures never leave the browser.
 
-**Armies.** Below each commander, choose the army they field. They all cost about the same at reinforcement prices (5,040 to 5,160 supply), so none is simply stronger; they play differently. The same kind of regiment is equally strong in every nation's service. The British, French, Prussian and Russian armies also have a National corps, built round the two kinds of regiment only they can raise; the other nine armies choose among the other five.
+**Armies.** Below each commander, choose the army they field. They all cost about the same at reinforcement prices (5,040 to 5,160 supply), so none is simply stronger; they play differently. The same kind of regiment is equally strong in every nation's service. Every army also has a National corps, built round the two kinds of regiment only it can raise.
 
 | Army | Order of battle | Plays as |
 | :--- | :--- | :--- |
@@ -22,12 +22,21 @@ On the start screen, choose the army each player commands, one of thirteen: Brit
 | National corps (French) | 2 Polish Lancers · 2 Young Guard · 4 line · 2 light · 1 gun · 1 hussar (12, 7,950) | Attack: lancers no square can stop, and the Young Guard pressing on ahead of a thin line |
 | National corps (Prussian) | 6 Landwehr · 2 Volunteer Jäger · 4 line · 2 guns · 1 hussar (15, 10,800) | Numbers: a mass of militia that comes to close quarters, with volunteers to hearten it |
 | National corps (Russian) | 2 Position Batteries · 2 Don Cossacks · 6 line · 2 light · 1 hussar (13, 8,880) | Heavy guns that crush whatever comes near, and Cossacks who can turn up on either flank |
+| National corps (Austrian) | 3 Grenzer · 2 Cavalry Batteries · 6 line · 1 light · 1 hussar (13, 9,850) | Defence: guns that gallop to wherever they are needed, and earthworks that no bayonet can clear |
+| National corps (Polish) | 3 Krakusi · 14th Cuirassiers · 6 line · 2 light · 1 gun (13, 8,930) | Horse against horse: hunt down the enemy's cavalry, then charge his line through his cannon fire |
+| National corps (Spanish) | 2 Garrochistas · 3 Guerrilleros · 7 line · 1 gun · 1 hussar (14, 9,810) | A war of raids: live off the enemy's supply, and charge twice wherever he shows a flank |
+| National corps (Bavarian) | 2 Bavarian Dragoons · 2 Mountain Riflemen · 6 line · 1 light · 1 gun · 1 chasseur (13, 8,950) | A hunt for guns: every battery the dragoons ride down pays for a new regiment of the line |
+| National corps (Saxon) | Garde du Corps · Zastrow Cuirassiers · 7 line · 2 light · 1 gun · 1 hussar (13, 9,550) | One heavy blow: horse that rides over earthworks, and takes whole regiments prisoner once they are worn down |
+| National corps (Swedish) | 3 Finnish Infantry · 2 Wendes Horse Batteries · 5 line · 2 light · 1 hussar (13, 9,900) | Attrition: silence the enemy's guns, then outlast his line |
+| National corps (Portuguese) | 3 Lusitanian Legion · 4 Ordenança · 4 line · 2 light · 1 gun · 1 chasseur (15, 11,500) | The most men of all: a line right across the map, and a village levy in ambush in the woods ahead of it |
+| National corps (Danish) | 2 Gunboats · 2 Ski Battalions · 6 line · 2 light · 1 hussar (13, 8,920) | The river: heavy guns that sail along it and skirmishers who walk straight across, but no field guns |
+| National corps (Neapolitan) | 2 Real Africano · 2 Guards of Honour · 5 line · 2 light · 1 gun · 1 chasseur (13, 9,550) | Storming hills, villages and depots, with horse close behind to cover the flanks |
 | Guard corps | 3 grenadiers · 5 line · 1 light · 1 gun · 1 hussar (11, 8,550) | Assault: grenadiers storm the center with grenade and bayonet, if they survive the approach |
 | Cavalry corps | 4 line · 1 light · 1 gun · 4 hussars · 2 chasseurs (12, 7,150) | Swift flanking: the horse rides round the flanks for guns, skirmishers and exposed lines |
 | Light division | 4 line · 5 light · 1 gun · 1 hussar · 2 chasseurs (13, 8,350) | A skirmishing battle from woods and villages, out of reach of line musketry |
 | Grand battery | 5 line · 2 light · 4 guns · 1 hussar (12, 7,200) | Attrition: guns break the enemy as it crosses the killing ground before an entrenched line |
 
-**National regiments.** The British, French, Prussian and Russian armies can each raise two kinds of regiment that no other army can, as reinforcements in any battle or in their National corps:
+**National regiments.** Each army can raise two kinds of regiment that no other army can, as reinforcements in any battle or in its National corps:
 
 | Regiment | Army | Supply | What only it does |
 | :--- | :--- | :---: | :--- |
@@ -39,8 +48,26 @@ On the start screen, choose the army each player commands, one of thirteen: Brit
 | Volunteer Jäger | Prussian | 390 (at most 2) | Line infantry and Landwehr next to them deal 15% more damage |
 | Don Cossacks | Russian | 330 (at most 4) | Arrive as reinforcements on the left or right edge of the map, away from the enemy and his home rows |
 | Position Battery | Russian | 750 (at most 2) | Double damage at 1 or 2 tiles, but only 1 MP a turn |
+| Grenzer | Austrian | 360 (at most 4) | Their earthworks protect them from the bayonet too; only grenades reach them there |
+| Cavalry Battery | Austrian | 690 (at most 2) | A gun that moves 4 tiles a turn, and takes half damage from any enemy on the next tile |
+| Krakusi | Polish | 420 (at most 3) | Deal 60% more damage to cavalry, attacking or hitting back |
+| 14th Cuirassiers | Polish | 690 (at most 1) | Cannon and all other artillery do them half damage |
+| Garrochistas | Spanish | 480 (at most 2) | Attack twice a turn, but take the enemy's full return fire |
+| Guerrilleros | Spanish | 330 (at most 3) | Take the supply of every enemy depot within 4 tiles of them, and of his Command Center |
+| Bavarian Dragoons | Bavarian | 510 (at most 2) | Deal 50% more damage to guns and rockets, and capture a battery they destroy for 300 supply |
+| Mountain Riflemen | Bavarian | 390 (at most 2) | Shoot 4 tiles from a hill instead of 3 |
+| Garde du Corps | Saxon | 600 (at most 1) | Earthworks give no protection against them |
+| Zastrow Cuirassiers | Saxon | 660 (at most 1) | Infantry that their charge leaves with less than a third of its strength lays down its arms |
+| Finnish Infantry | Swedish | 390 (at most 3) | Its losses do not weaken it until half its men are gone |
+| Wendes Horse Battery | Swedish | 660 (at most 2) | A gun that moves 4 tiles a turn, and does double damage to guns, rockets and gunboats |
+| Lusitanian Legion | Portuguese | 390 (at most 3) | With another line regiment it closes a gap of two tiles, where others close one |
+| Ordenança | Portuguese | 210 | Cheap and unlimited: weak in the open, but nobody hits back when it attacks from woods or a hill |
+| Gunboats | Danish | 630 (at most 2) | Heavy guns that sail the river and pass under its bridges, out of reach of cavalry and bayonets |
+| Ski Battalion | Danish | 420 (at most 2) | Crosses hills and rivers for 1 MP a tile |
+| Real Africano | Neapolitan | 360 (at most 2) | Hills, villages, depots and the Command Center give no cover from it |
+| Guards of Honour | Neapolitan | 510 (at most 2) | Neither they nor any regiment beside them can be taken in the flank |
 
-To bring in Don Cossacks, press their button under *Reinforcements* and then pick one of the tiles marked on the map (Esc or **Cancel** stops). On the command line, `spawn cossacks 0:9` names the tile, and `spawn cossacks` alone brings them to the Command Center.
+Don Cossacks and Gunboats choose where they arrive: press their button under *Reinforcements* and then pick one of the tiles marked on the map (Esc or **Cancel** stops). On the command line, `spawn cossacks 0:9` names the tile. `spawn cossacks` alone brings them to the Command Center, and `spawn gunboats` alone brings them as far up the river as they may arrive: in your own half of the map, more than 3 tiles from every enemy regiment.
 
 An AI general gets a short briefing on how to fight with its army, and a note on how to answer the enemy's. When both sides field combined arms nothing is added, so standard games keep the standard prompts and comparisons between models stay valid. The choice is kept per army in this browser, like the commander; a rematch keeps each side's army, and the report and the records name them.
 
@@ -114,6 +141,15 @@ How each arm fights and looks:
 - The Landwehr turns out in long blue coats and soft caps with a white metal cross; the Volunteer Jäger, in hunting green and field caps, with a blanket roll and a game bag.
 - Don Cossacks ride in long blue coats and fur caps with a red bag, with long red lances.
 - A Position Battery serves two pieces, a long 12-pounder and a short, wide-mouthed unicorn, each with its own crew.
+- Grenzer wear black-brown jackets, light blue breeches and black belts, with a sprig of oak on the shako; a Cavalry Battery's gunners sit astride a padded bench on the trail of their gun, which goes into action with its team close behind.
+- Krakusi ride in navy and crimson with round crimson caps and lances, behind a horsetail on a pike; the 14th Cuirassiers, in iron breastplates and crested helmets with a black mane.
+- Garrochistas ride in hide jackets, broad hats and leather chaps, with the long pole they herd bulls with; Guerrilleros, in pointed hats, red sashes and whatever coats and muskets they came by, follow a chief.
+- Bavarian Dragoons wear white faced with red under the *Raupenhelm*; the Mountain Riflemen mix volunteer Jäger in green and yellow with mountaineers in loden and leather breeches.
+- The Saxon Garde du Corps rides black horses in straw-yellow coats laced with blue; Zastrow's Cuirassiers, in white and yellow under a black breastplate that leaves their backs bare.
+- Finnish Infantry wears grey with blue lapels and a tall round hat; the Wendes Horse Battery's gunners ride beside their blue-green gun.
+- The Lusitanian Legion wears rifle green edged in white; the Ordenança turns out in its village clothes, with muskets, pikes and a scythe or two.
+- Gunboats are an open boat with a heavy gun in the bow, eight oarsmen, four gunners and an officer in the stern, under the split naval flag of Denmark. The Ski Battalion marches in short green jackets and a cap with the Norwegian lion, skis on its back.
+- The Real Africano, first raised from the Black Pioneers of the French army, wears brown faced with scarlet; the Guards of Honour, scarlet looped with white and yellow *czapkas*.
 - Hussars ride in busbies and pelisses, chasseurs carry carbines, and each squadron has a guidon.
 
 The number of figures tracks each regiment's strength. Shakos, crossbelts, lapels, packs and saddlery are modelled, and wool, leather, walnut, brass, steel and horsehide each have their own surface. Faces are left plain on purpose, since the men are seen from afar. Figures switch to simpler models with distance; zoom right in to inspect a regiment.
@@ -129,6 +165,11 @@ The number of figures tracks each regiment's strength. Shakos, crossbelts, lapel
 - The Landwehr club their muskets and lay about them with the butt.
 - A Position Battery's two guns fire one after the other, with ball at long range and a spray of canister close to.
 - Rockets leave the rack one after another in a gout of flame and arc over on trails of smoke, each drifting off the line of fire in its own way, to burst among the enemy or fall wide, short or long; some never go off. The worse the salvo went, the more of them miss.
+- Horse batteries limber up to move and unlimber to fire: the Austrian gunners swing off their bench, the Swedish ones off their horses.
+- Gunboats row with every oar together, ship their oars to glide under a bridge, turn their bow on the target to fire over it, and go down by the head when they are lost. Round shot that falls in the river throws up a column of water.
+- Garrochistas and the Polish Krakusi charge with levelled lances, cuirassiers with straight swords; the Ordenança goes in with the pike.
+- Regiments that surrender ground their arms, put up their hands and are led off past the captors' side of the field. A captured battery loses its crew, and its guns are left standing on the field.
+- A few words over the field tell what a special rule did: *Ambush*, *299 prisoners*, *Guns captured*, *+300 supply*.
 - Cavalry riding through a gap in an enemy line draw a volley from the regiments either side, which wheel to fire into the gap as the riders pass.
 - Line infantry engaging an adjacent enemy level their bayonets and charge to the drum behind their officer; the defenders brace to meet them, and both sides' losses fall at the clash.
 - Grenadiers (the British Foot Guards and the French Old Guard in bearskins, the Prussian Guard in plumed shakos, the Pavlovsky in mitres, and so on) light and throw hand grenades before they charge. The grenades burst among the enemy with flying iron, smoke and scorched turf, and the men go in behind them.

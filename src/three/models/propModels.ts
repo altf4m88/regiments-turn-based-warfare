@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GeoBuilder, V3 } from '../core/GeoBuilder';
 import { clamp } from '../core/constants';
+import { PIER, archesOf } from '../world/bridges';
 
 const STONE = '#a9a191';
 const STONE_DARK = '#7d776b';
@@ -444,7 +445,7 @@ export interface BridgeSpec {
  */
 export const buildStoneBridge = ({ x0, x1, w0, w1, width, skew, deck }: BridgeSpec) => {
   const b = new GeoBuilder();
-  const BED = -0.6, SPRING = -0.12, PIER = 0.2;
+  const BED = -0.6, SPRING = -0.12;
   const n = Math.max(8, Math.ceil((x1 - x0) / 0.12));
   const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
   const extrude = (shape: THREE.Shape, depth: number, z: number, color: string) => {
@@ -462,10 +463,7 @@ export const buildStoneBridge = ({ x0, x1, w0, w1, width, skew, deck }: BridgeSp
   };
 
   // Arches across the open water, with piers between them.
-  const lo = Math.max(x0 + 0.3, w0 - 0.1), hi = Math.min(x1 - 0.3, w1 + 0.1);
-  const count = Math.max(1, Math.round((hi - lo) / 0.9));
-  const span = (hi - lo - PIER * (count - 1)) / count;
-  const arches = Array.from({ length: count }, (_, k) => lo + k * (span + PIER));
+  const { from: arches, span } = archesOf(x0, x1, w0, w1), count = arches.length;
 
   // Body: the deck's profile on top, abutments and piers down into the river bed,
   // and each arch cut out of the underside.

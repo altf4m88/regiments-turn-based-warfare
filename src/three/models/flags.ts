@@ -648,13 +648,45 @@ const STYLES: Record<Nation, FlagStyle> = {
   },
 };
 
+/** The square standard of the Saxon heavy horse: white, the King's cypher under his crown, and a fringe in two colours. */
+const saxonStandard = (one: string, two: string): FlagStyle['colour'] => (g, w, h) => {
+  cloth(g, w, h, '#f4f1e7');
+  cypher(g, w / 2, h / 2 + 8, 62, 'FAR', '#c99a2e');
+  g.lineWidth = 9;
+  for (const [color, at] of [[one, 0], [two, 4]] as const) { g.strokeStyle = color; g.setLineDash([4, 4]); g.lineDashOffset = at; g.strokeRect(4.5, 4.5, w - 9, h - 9); }
+  g.setLineDash([]); g.lineDashOffset = 0;
+  g.strokeStyle = '#c99a2e'; g.lineWidth = 1.6; g.strokeRect(11, 11, w - 22, h - 22);
+};
+
+/** Regiments that bore something other than their army's pattern. */
+const OWN: Partial<Record<UnitType, Pick<FlagStyle, 'colour' | 'fringe'> & { square?: boolean }>> = {
+  garde_du_corps: { square: true, fringe: null, colour: saxonStandard('#d9b044', '#30568f') },
+  zastrow_cuirassiers: { square: true, fringe: null, colour: saxonStandard('#a51d30', '#f4f1e7') },
+  // The naval ensign: the Dannebrog, split at the fly.
+  gunboats: { fringe: null, colour: (g, w, h) => dannebrog(g, w, h, 13, 0.36) },
+  // The colours that Joseph Bonaparte gave his regiments in 1806: a white lozenge lettered in gold, between corners of black and scarlet.
+  real_africano: {
+    fringe: null,
+    colour: (g, w, h) => {
+      cloth(g, w, h, '#26241f');
+      g.fillStyle = '#c0272d'; g.fillRect(w / 2, 0, w / 2, h / 2); g.fillRect(0, h / 2, w / 2, h / 2);
+      g.fillStyle = '#f4f1e8'; g.beginPath(); g.moveTo(w / 2, 1); g.lineTo(w - 1, h / 2); g.lineTo(w / 2, h - 1); g.lineTo(1, h / 2); g.closePath(); g.fill();
+      g.fillStyle = '#b98a2a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold 13px Georgia, serif'; g.fillText('REAL', w / 2, h / 2 - 7, 60); g.fillText('AFRICANO', w / 2, h / 2 + 9, 78);
+    },
+  },
+};
+
+/** Whether a regiment's horse rode under a square standard rather than a swallow-tailed guidon. */
+export const isSquare = (type: UnitType) => !!OWN[type]?.square;
+
 /** Regimental colours drawn on a canvas in their army's pattern, using the regiment's own `standardColor` from the game state, or its number and type where the army gave each regiment its own. */
 export const makeFlagTexture = (nation: Nation, field: string, number: number, guidon = false, type: UnitType = 'line_infantry') => {
-  const w = 128, h = 88;
+  const square = isSquare(type), w = square ? 96 : 128, h = square ? 92 : 88;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d')!;
-  const { colour, fringe } = STYLES[nation];
+  const { colour, fringe } = OWN[type] ?? STYLES[nation];
   g.fillStyle = field;
   g.fillRect(0, 0, w, h);
   colour(g, w, h, field, number, type);
@@ -663,7 +695,7 @@ export const makeFlagTexture = (nation: Nation, field: string, number: number, g
     g.lineWidth = 5;
     g.strokeRect(2.5, 2.5, w - 5, h - 5);
   }
-  if (guidon) {
+  if (guidon && !square) {
     g.globalCompositeOperation = 'destination-out';
     g.beginPath(); g.moveTo(w + 1, 10); g.lineTo(w * 0.68, h / 2); g.lineTo(w + 1, h - 10); g.closePath(); g.fill();
     g.globalCompositeOperation = 'source-over';

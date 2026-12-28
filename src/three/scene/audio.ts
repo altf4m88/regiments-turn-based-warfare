@@ -315,6 +315,18 @@ export class BattleAudio {
     this.crackleBurst(bus, t0 + 0.1, 0.7, 0.25, 2500);
   }
 
+  /** Shot going into the river: a deep, hollow thump and the water it threw up coming down again. */
+  plunge(pos: THREE.Vector3, delay = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx!.currentTime + delay;
+    const bus = this.bus(pos, 1.0, delay + 2.4);
+    this.tone(bus, t0, 'sine', 120, 38, 0.34, 0.6);
+    this.burst(bus, t0, 0.3, 'lowpass', 520, 0.8, 0.7, 0.004);
+    this.burst(bus, t0 + 0.02, 0.7, 'bandpass', 1300, 0.5, 0.5, 0.05);
+    this.burst(bus, t0 + 0.35, 1.3, 'highpass', 2400, 0.5, 0.2, 0.22);
+    for (let i = 0; i < 9; i++) this.sweep(bus, t0 + rand(0.45, 1.3), 0.05, rand(700, 1300), rand(1500, 2600), 5, 0.14);
+  }
+
   /** A hand grenade: a flat, hard bang close to the ground, iron whirring off, earth pattering down. */
   grenade(pos: THREE.Vector3, delay = 0) {
     if (!this.ready) return;
@@ -402,11 +414,11 @@ export class BattleAudio {
   }
 
   /** Field gun manhandled across the ground: wheel rumble, creaking axle, crew footsteps. */
-  wheels(pos: THREE.Vector3, duration: number) {
+  wheels(pos: THREE.Vector3, duration: number, delay = 0) {
     if (!this.ready) return;
-    const t0 = this.ctx!.currentTime;
+    const t0 = this.ctx!.currentTime + delay;
     const dur = Math.min(8, Math.max(0.8, duration));
-    const bus = this.bus(pos, 1.3, dur + 2);
+    const bus = this.bus(pos, 1.3, delay + dur + 2);
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
@@ -427,6 +439,20 @@ export class BattleAudio {
     }
     for (let t = 0; t < dur; t += rand(0.12, 0.2)) this.burst(bus, t0 + t, 0.05, 'bandpass', rand(380, 620), 1.6, 0.14); // wheels over ruts
     this.footsteps(bus, t0, dur, 0.5, 2, 0.12, 0.14);
+  }
+
+  /** Sweeps pulled together: the blades go in, the thole pins creak as the men lay back, and the water runs off as they come out. */
+  oars(pos: THREE.Vector3, duration: number, delay = 0) {
+    if (!this.ready) return;
+    const t0 = this.ctx!.currentTime + delay;
+    const dur = Math.min(9, Math.max(0.9, duration));
+    const bus = this.bus(pos, 1.25, delay + dur + 2);
+    for (let t = 0.1; t < dur; t += 1.0) {
+      for (let i = 0; i < 4; i++) this.burst(bus, t0 + t + rand(0, 0.07), 0.2, 'bandpass', rand(800, 1500), 0.8, rand(0.16, 0.28), 0.02);
+      for (let i = 0; i < 2; i++) this.tone(bus, t0 + t + rand(0.1, 0.25), 'sawtooth', rand(120, 175), rand(150, 230), 0.2, 0.05, 0.05);
+      this.burst(bus, t0 + t + 0.12, 0.55, 'lowpass', 420, 0.6, 0.24, 0.16);
+      this.burst(bus, t0 + t + 0.55, 0.4, 'highpass', 2600, 0.6, 0.09, 0.08);
+    }
   }
 
   // -- melee ---------------------------------------------------------------------

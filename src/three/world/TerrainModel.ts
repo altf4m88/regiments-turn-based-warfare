@@ -1,60 +1,15 @@
+import { stepsFrom } from '../../game/engine';
 import { Tile } from '../../game/types';
 import {
   BORDER, BRIDGE_WIDTH, MAP_N, RES, RIVER_BED, TILE, WATER_LEVEL, WORLD_MIN, WORLD_SIZE,
   clamp, inMap, lerp, smoothstep,
 } from '../core/constants';
 import { Simplex, hash2, hashString, makeRng } from '../core/noise';
+import { Bridge, deckFrame, deckHeight, deckPoint } from './bridges';
+import { Waterways } from './waterways';
 
 /** Terrain kinds used for decoration; the playable map uses the game's own terrain values. */
 export type WorldTerrain = Tile['terrain'] | 'field' | 'camp';
-
-/**
- * A stone bridge carrying the road over the river, reaching bank to bank. It
- * runs straight along the road's line through the water; where the river
- * crosses that line at an angle the bridge is skewed, so its ends and piers
- * sit square to the banks.
- */
-export interface Bridge {
-  /** Road tiles the bridge carries (the game's crossing tiles). */
-  tiles: { tx: number; ty: number }[];
-  /** A point on the deck's centreline, and the unit direction the deck runs in. */
-  ox: number;
-  oz: number;
-  dx: number;
-  dz: number;
-  /** Shift along the deck of its ends and piers, per unit of distance across it. */
-  skew: number;
-  /** Landings on the two banks, as distance along the centreline from (ox, oz) (a0 < a1). */
-  a0: number;
-  a1: number;
-  /** Deck height at each landing, and at the crown. */
-  h0: number;
-  h1: number;
-  peak: number;
-  /** Extent of open water under the deck, in the same unskewed frame as a0/a1. */
-  w0: number;
-  w1: number;
-}
-
-/** A point in a bridge's frame: `u` along the deck (unskewed, like a0/a1), `c` across it. */
-export const deckFrame = (b: Bridge, x: number, z: number) => {
-  const rx = x - b.ox, rz = z - b.oz;
-  const c = -rx * b.dz + rz * b.dx;
-  return { u: rx * b.dx + rz * b.dz - b.skew * c, c };
-};
-
-/** World position of a point given in a bridge's frame. */
-export const deckPoint = (b: Bridge, u: number, c: number) => {
-  const s = u + b.skew * c;
-  return { x: b.ox + b.dx * s - b.dz * c, z: b.oz + b.dz * s + b.dx * c };
-};
-
-/** Walkable deck height at `u` along the bridge (see deckFrame): a shallow hump from bank to bank. */
-export const deckHeight = (b: Bridge, u: number) => {
-  const t = clamp((u - b.a0) / (b.a1 - b.a0), 0, 1);
-  const k = 2 * t - 1;
-  return lerp(b.h0, b.h1, t) + (b.peak - (b.h0 + b.h1) / 2) * (1 - k * k);
-};
 
 /** Channel radius: full depth inside R0, dry beyond R1. */
 const RIVER_R0 = TILE * 0.3, RIVER_R1 = TILE * 0.62;
@@ -100,6 +55,8 @@ export class TerrainModel {
   readonly hillScale: number[][] = [];
   readonly bridges: Bridge[] = [];
   readonly riverPolylines: { x: number; z: number }[][] = [];
+  /** The river as boats use it. */
+  readonly water = new Waterways(this);
   readonly roadPolyline: { x: number; z: number }[] = [];
 
   /** Vertices per side of the height grid. */
@@ -193,6 +150,11 @@ export class TerrainModel {
     const h = this.height(x, z);
     const b = this.deckAt(x, z);
     return b ? Math.max(h, deckHeight(b, deckFrame(b, x, z).u)) : h;
+  }
+
+  /** What shot, sparks and clicks fall on: the ground, or the river, whose surface is exactly at WATER_LEVEL. */
+  surface(x: number, z: number): number {
+    return Math.max(this.ground(x, z), WATER_LEVEL);
   }
 
   /** Keeps a point on a bridge deck from stepping off the side into the river. */
@@ -301,6 +263,7 @@ export class TerrainModel {
     const addSeg = (ax: number, ay: number, bx: number, by: number) => {
       const a = c(ax, ay), b = c(bx, by);
       this.riverSegs.push(makeSeg(a.x, a.z, b.x, b.z, pad));
+      this.water.join({ x: ax, y: ay }, { x: bx, y: by });
     };
 
     for (let y = 0; y < MAP_N; y++) {
@@ -329,7 +292,11 @@ export class TerrainModel {
       }
       if (best) addSeg(best[0], ya, best[1], yb);
     }
-    // Same-row gaps (rare): connect horizontally separated river tiles of consecutive rows handled above.
+    // Where the road cuts the river at a slant, each row keeps some of its water and no gap was found above:
+    // the channel leads on wherever the rules let a boat pass under the road.
+    const passages = rows.flatMap((xs, y) => xs.flatMap(x => stepsFrom(x, y, { type: 'gunboats' }, map).filter(s => s.y === y + 2).map(s => ({ x, y, s }))));
+    passages.sort((a, b) => Math.abs(a.s.x - a.x) - Math.abs(b.s.x - b.x));
+    for (const { x, y, s } of passages) if (!this.water.route({ x, y }, s)) addSeg(x, y, s.x, s.y);
 
     // Extend the river beyond the map in both directions.
     const rng = makeRng(this.seed ^ 0xa11ce);

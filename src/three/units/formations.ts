@@ -1,4 +1,3 @@
-import { UnitType } from '../../game/types';
 import { hash2 } from '../core/noise';
 
 /** A position in a formation, in the regiment's local frame (forward = +Z). */
@@ -9,47 +8,19 @@ export interface Slot {
   h: number;
 }
 
-export type FormationMode = 'line' | 'column' | 'square' | 'skirmish' | 'battery' | 'twinbattery' | 'squadron' | 'loose';
-
-/** Figures representing a full-strength regiment (rank and file only). */
-export const RANK_FIGURES: Record<UnitType, number> = {
-  line_infantry: 24,
-  grenadiers: 21,
-  light_infantry: 12,
-  cannon: 4,
-  hussars: 6,
-  chasseurs: 6,
-  lancers: 6,
-  young_guard: 18,
-  marines: 21,
-  rockets: 4,
-  landwehr: 21,
-  volunteer_jaeger: 11,
-  cossacks: 6,
-  position_battery: 8,
-};
-
-export const modeFor = (type: UnitType, box: boolean): FormationMode => {
-  switch (type) {
-    case 'line_infantry':
-    case 'grenadiers':
-    case 'marines':
-    case 'landwehr': return box ? 'square' : 'line';
-    case 'young_guard': return 'line';
-    case 'light_infantry':
-    case 'volunteer_jaeger': return 'skirmish';
-    case 'cannon':
-    case 'rockets': return 'battery';
-    case 'position_battery': return 'twinbattery';
-    case 'lancers':
-    case 'hussars': return 'squadron';
-    case 'cossacks':
-    case 'chasseurs': return 'loose';
-  }
-};
+export type FormationMode = 'line' | 'column' | 'square' | 'skirmish' | 'battery' | 'twinbattery' | 'squadron' | 'loose'
+  /** Horse artillery in action, its team standing clear of the gun; and on the move, the gun hooked to its limber behind the horses. */
+  | 'horsebattery' | 'limbered';
 
 /** How far the two pieces of a Position Battery stand to either side of its middle: the 12-pounder on the right. */
 export const TWIN_X = [-0.41, 0.41];
+
+/** Where a battery's piece stands. */
+export const pieceSpot = (mode: FormationMode, piece = 0) => (mode === 'horsebattery' ? { x: 0.2, z: 0.24 } : { x: mode === 'twinbattery' ? TWIN_X[piece] : 0, z: 0.12 });
+
+/** The gunners' own horses, from right to left: held in a row behind the gun, its trail between the first two; or on either side of the team as it goes, from the limber's axle. */
+export const mountSlot = (mode: FormationMode, i: number): Slot =>
+  mode === 'limbered' ? { x: i < 2 ? -0.37 : 0.37, z: i % 2 ? 0.42 : -0.36, h: 0 } : { x: [0.02, 0.385, 0.57, 0.755][i], z: -0.66 - (i % 2) * 0.04, h: 0 };
 
 const LINE_DX = 0.17;
 const LINE_DZ = 0.2;
@@ -126,6 +97,12 @@ export const rankSlots = (mode: FormationMode, n: number, seed: number): Slot[] 
       }
       break;
     }
+    case 'horsebattery': {
+      // As beside any gun, but with the trail end left clear for the limber.
+      const at = pieceSpot(mode);
+      for (const s of [{ x: -0.29, z: 0.24, h: 0.35 }, { x: 0.28, z: 0.18, h: -0.3 }, { x: 0.26, z: -0.26, h: -0.45 }, { x: -0.17, z: -0.38, h: 0.12 }].slice(0, n)) out.push({ x: at.x + s.x, z: at.z + s.z, h: s.h });
+      break;
+    }
     case 'squadron':
     case 'loose': {
       const loose = mode === 'loose';
@@ -144,8 +121,10 @@ export const rankSlots = (mode: FormationMode, n: number, seed: number): Slot[] 
   return out;
 };
 
-/** Slots for the colour party, officer and drummer, and the gun itself. */
-export const specialSlot = (mode: FormationMode, role: 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon', n: number): Slot => {
+/** Slots for the colour party, officer and drummer, the gun itself, and the limber with its team. */
+export const specialSlot = (mode: FormationMode, role: 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon' | 'team', n: number): Slot => {
+  if (role === 'team') return mode === 'limbered' ? { x: 0, z: -0.02, h: 0 } : { x: -0.55, z: -0.72, h: 0 };
+  if (mode === 'limbered' && role === 'gun') return { x: 0, z: -0.6, h: Math.PI };
   if (mode === 'square') {
     if (role === 'bearer') return { x: 0, z: 0, h: 0 };
     if (role === 'officer') return { x: 0.2, z: 0.12, h: 0.4 };
@@ -165,7 +144,7 @@ export const specialSlot = (mode: FormationMode, role: 'bearer' | 'officer' | 'd
     if (role === 'officer') return { x: half + 0.2, z: 0.26, h: -0.3 };
     return { x: -half - 0.16, z: 0.0, h: 0.2 };
   }
-  if (role === 'gun' || role === 'gun2') return { x: mode === 'twinbattery' ? TWIN_X[role === 'gun' ? 0 : 1] : 0, z: 0.12, h: 0 };
+  if (role === 'gun' || role === 'gun2') return { ...pieceSpot(mode, role === 'gun' ? 0 : 1), h: 0 };
   // The guidon rides on the right of the front rank.
   if (role === 'guidon') { const front = n > 4 ? Math.ceil(n / 2) : n; return { x: -((front + 1) / 2) * (mode === 'loose' ? 0.38 : 0.3), z: 0.34, h: 0 }; }
   if (role === 'officer') return { x: 0, z: -0.46, h: 0 };
@@ -179,5 +158,5 @@ export const lineRanks = (n: number) => (n >= 9 ? 3 : n >= 4 ? 2 : 1);
 export const isFront = (mode: FormationMode, slot: number, n: number) =>
   mode === 'line' ? lineRanks(n) > 1 && slot < Math.ceil(n / lineRanks(n)) : mode === 'square' ? (n >= 16 ? slot < Math.ceil(n / 2) : slot % 2 === 0) : false;
 
-/** Where the spongeman stands to work the rammer: in front of the muzzle, facing back down the bore. */
-export const RAMMING: Slot = { x: -0.07, z: 0.74, h: Math.PI - 0.22 };
+/** Where the spongeman stands to work the rammer, from the piece's own place: in front of the muzzle, facing back down the bore. */
+export const RAMMING: Slot = { x: -0.07, z: 0.62, h: Math.PI - 0.22 };

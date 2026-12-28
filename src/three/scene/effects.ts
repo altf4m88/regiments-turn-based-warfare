@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { WIND, clamp } from '../core/constants';
+import { WATER_LEVEL, WIND, clamp } from '../core/constants';
 import { buildRocket } from '../models/soldierModels';
 import { BladeTrails, EARTH, FIRE, Ground, MAX_FLASHES, ParticlePool, SMOKE_TILES } from './particles';
+import { WaterMarks } from './waterMarks';
 
 interface Projectile {
   from: THREE.Vector3;
@@ -54,6 +55,7 @@ export class Effects {
   private fire_: ParticlePool;
   private earth: ParticlePool;
   private trails: BladeTrails;
+  private foam_: WaterMarks | null = null;
   private balls: THREE.InstancedMesh;
   private projectiles: Projectile[] = [];
   private rocketMesh: THREE.InstancedMesh | null = null;
@@ -73,6 +75,7 @@ export class Effects {
   /** Fraction of smoke to keep (lower on the low-quality setting). */
   density = 1;
 
+  /** `ground` is what things fall on: over the river, the water's surface. */
   constructor(scene: THREE.Scene, private ground: Ground) {
     this.smoke = new ParticlePool('smoke', 3200, 5, this.flashes);
     this.earth = new ParticlePool('earth', 2200, 4);
@@ -133,6 +136,17 @@ export class Effects {
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
+  }
+
+  /** Foam on the river, made when there first is any. */
+  get foam() {
+    if (!this.foam_) this.group.add((this.foam_ = new WaterMarks()).mesh);
+    return this.foam_;
+  }
+
+  /** Whether this is a point on the river. */
+  wet(x: number, z: number) {
+    return this.ground(x, z) === WATER_LEVEL;
   }
 
   // -- light -------------------------------------------------------------------
@@ -216,6 +230,7 @@ export class Effects {
         drag: 2.7, grav: -0.015, wind: 0.14, life: rand(5.5, 11), s0: 0.2, s1: rand(1.1, 2.0), tile: puff(), r: w, g: w, b: w * 1.01, a: rand(0.5, 0.72), fadeIn: 0.02, vrot: rand(-0.3, 0.3),
       });
     }
+    if (this.wet(muzzle.x + dir.x * 0.4, muzzle.z + dir.z * 0.4)) return this.whipWater(muzzle.x + dir.x * 0.4, muzzle.z + dir.z * 0.4);
     // The blast flattens the grass and throws up dust in front of the muzzle and under the wheels.
     for (let i = 0; i < 16; i++) {
       const a = Math.random() * Math.PI * 2, d = rand(0.05, 0.5), c = rand(0.5, 0.62);
@@ -230,6 +245,10 @@ export class Effects {
 
   /** Balls striking about the target: spurts of dust, clipped grass and flying turf. */
   dustKick(pos: THREE.Vector3) {
+    if (this.wet(pos.x, pos.z)) {
+      this.foam.ring(pos.x, pos.z, rand(0.14, 0.24), 0.9);
+      return this.splash(this.tmpV.set(pos.x, WATER_LEVEL, pos.z), 4);
+    }
     const c = rand(0.52, 0.64);
     for (let i = 0; i < 2; i++) this.smoke.spawn({ x: pos.x, y: pos.y + 0.03, z: pos.z, vx: rand(-0.14, 0.14), vy: rand(0.35, 0.85), vz: rand(-0.14, 0.14), drag: 3.4, wind: 0.06, life: rand(0.8, 1.6), s0: 0.03, s1: rand(0.16, 0.28), tile: puff(), r: c, g: c * 0.88, b: c * 0.68, a: 0.6, fadeIn: 0.04 });
     for (let i = 0; i < 3; i++) this.earth.spawn({ x: pos.x, y: pos.y + 0.02, z: pos.z, vx: rand(-0.6, 0.6), vy: rand(0.7, 1.5), vz: rand(-0.6, 0.6), grav: 4.6, drag: 0.4, life: 1, s0: rand(0.014, 0.028), s1: 0.014, tile: i ? EARTH.clod : EARTH.grass, r: i ? 0.34 : 0.32, g: i ? 0.26 : 0.4, b: i ? 0.16 : 0.15, vrot: rand(-9, 9), land: true });
@@ -237,6 +256,7 @@ export class Effects {
 
   /** Cannonball impact: a fountain of earth, a rolling dust cloud and a scorched crater. */
   impact(pos: THREE.Vector3, big = true, crater = true) {
+    if (this.wet(pos.x, pos.z)) return this.plume(pos.x, pos.z, big ? 1 : 0.55);
     if (big) this.flashLight(pos, 6, 9);
     const k = big ? 1 : 0.62;
     for (let i = 0; i < (big ? 46 : 20); i++) {
@@ -258,6 +278,44 @@ export class Effects {
       this.smoke.spawn({ x: pos.x, y: pos.y + 0.08, z: pos.z, vx: Math.cos(a) * v, vy: rand(0.2, 0.9) * k, vz: Math.sin(a) * v, drag: 2.5, wind: 0.11, life: rand(2.6, 5), s0: 0.16 * k, s1: rand(0.7, 1.25) * k, tile: puff(), r: c, g: c * 0.89, b: c * 0.73, a: 0.5, fadeIn: 0.05 });
     }
     if (crater) this.addCrater(pos.x, pos.z, big ? rand(0.34, 0.48) : 0.22);
+  }
+
+  /** Shot striking the river: a tall white plume, spray raining back round it and rings of foam spreading. */
+  private plume(x: number, z: number, k: number) {
+    const y = WATER_LEVEL;
+    for (let i = 0; i < 40 * k; i++) {
+      const a = Math.random() * Math.PI * 2, out = rand(0.08, 0.95) * k, up = rand(1.6, 4.8) * k * (1.2 - out * 0.45);
+      this.fire_.spawn({ x: x + Math.cos(a) * 0.04, y, z: z + Math.sin(a) * 0.04, vx: Math.cos(a) * out, vy: up, vz: Math.sin(a) * out, grav: 6.4, drag: 0.35, life: rand(0.7, 1.35), s0: 0.042, s1: 0.018, stretch: 2.6, tile: FIRE.spark, r: 0.72, g: 0.82, b: 0.9, a: 0.85 });
+    }
+    for (let i = 0; i < 22 * k; i++) {
+      const w = rand(0.92, 1.04);
+      this.smoke.spawn({ x: x + rand(-0.05, 0.05), y: y + 0.03, z: z + rand(-0.05, 0.05), vx: rand(-0.2, 0.2), vy: rand(0.9, 5.4) * k, vz: rand(-0.2, 0.2), drag: 2.2, grav: 3, wind: 0.05, life: rand(0.7, 1.35), s0: 0.1 * k, s1: rand(0.28, 0.5) * k, tile: puff(), r: w * 0.96, g: w, b: w * 1.02, a: 0.8, fadeIn: 0.02 });
+    }
+    for (let i = 0; i < 6 * k; i++) this.smoke.spawn({ x: x + rand(-0.2, 0.2) * k, y: y + 0.06, z: z + rand(-0.2, 0.2) * k, vx: rand(-0.3, 0.3), vy: rand(0.1, 0.5), vz: rand(-0.3, 0.3), drag: 2, wind: 0.1, life: rand(1.4, 2.4), s0: 0.16 * k, s1: rand(0.5, 0.8) * k, tile: puff(), r: 0.95, g: 1, b: 1.02, a: 0.3, fadeIn: 0.1 });
+    for (const [size, life] of [[1.25, 2.4], [0.7, 1.7], [0.36, 1.1]]) this.foam.ring(x, z, size * k, life, 0.65);
+  }
+
+  /** The blast of a gun over water, whipping spray from it. */
+  private whipWater(x: number, z: number) {
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2, d = rand(0.05, 0.45), v = rand(0.5, 1.4);
+      this.smoke.spawn({ x: x + Math.cos(a) * d, y: WATER_LEVEL + 0.03, z: z + Math.sin(a) * d, vx: Math.cos(a) * v, vy: rand(0.05, 0.3), vz: Math.sin(a) * v, drag: 3.2, wind: 0.08, life: rand(0.7, 1.5), s0: 0.07, s1: rand(0.25, 0.45), tile: puff(), r: 0.93, g: 0.98, b: 1, a: 0.36, fadeIn: 0.05 });
+    }
+    this.foam.ring(x, z, 1.1, 1.5, 0.45);
+  }
+
+  /** Timber struck by shot. */
+  splinters(pos: THREE.Vector3, n = 14) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = rand(0.3, 1.9), c = rand(0.75, 1.2);
+      this.earth.spawn({ x: pos.x + rand(-0.08, 0.08), y: pos.y + rand(0, 0.08), z: pos.z + rand(-0.08, 0.08), vx: Math.cos(a) * v, vy: rand(0.8, 3.1), vz: Math.sin(a) * v, grav: 5.5, drag: 0.6, life: rand(0.7, 1.3), s0: rand(0.03, 0.085), s1: 0.03, tile: i % 3 ? EARTH.splinter : EARTH.chip, r: 0.42 * c, g: 0.31 * c, b: 0.2 * c, vrot: rand(-14, 14), land: true });
+    }
+  }
+
+  /** The blade of an oar going in. */
+  oarDip(x: number, z: number) {
+    this.foam.ring(x, z, rand(0.16, 0.24), rand(0.9, 1.4), 0.35);
+    this.splash(this.tmpV.set(x, WATER_LEVEL, z), 2);
   }
 
   splash(pos: THREE.Vector3, amount = 10) {
@@ -340,6 +398,7 @@ export class Effects {
   }
 
   addCrater(x: number, z: number, size: number) {
+    if (this.wet(x, z)) return;
     const g = this.ground, e = size * 0.5;
     // Lie flat on the slope.
     const n = this.tmpV.set(g(x - e, z) - g(x + e, z), 2 * e, g(x, z - e) - g(x, z + e)).normalize();
@@ -366,7 +425,6 @@ export class Effects {
     this.projectiles.push({ from: from.clone(), to: graze, bounce, t: 0, dur: 0.18 + d * 0.035, arc: 0.12 + d * 0.035, phase: 0, onImpact, trail: 0 });
   }
 
-  /** Seconds until a shot fired now over this distance makes its first graze. */
   /** Musket balls out of a tin, spreading from the muzzle across a target's front. */
   canister(from: THREE.Vector3, to: THREE.Vector3) {
     const d = from.distanceTo(to), dur = 0.1 + d / 16;
@@ -376,6 +434,7 @@ export class Effects {
     }
   }
 
+  /** Seconds until a shot fired now over this distance makes its first graze. */
   static flightTime(dist: number) {
     return 0.18 + dist * 0.035;
   }
@@ -578,6 +637,7 @@ export class Effects {
     this.earth.update(dt, this.ground, eye);
     this.fire_.update(dt, this.ground, eye);
     this.trails.update(dt);
+    this.foam_?.update(dt);
   }
 
   clear() {
@@ -585,6 +645,7 @@ export class Effects {
     this.earth.clear();
     this.fire_.clear();
     this.trails.clear();
+    this.foam_?.clear();
     this.projectiles.length = 0;
     this.rockets.length = 0;
     this.balls.count = 0;
@@ -598,6 +659,7 @@ export class Effects {
     this.earth.dispose();
     this.fire_.dispose();
     this.trails.dispose();
+    this.foam_?.dispose();
     if (this.rocketMesh) { this.rocketMesh.geometry.dispose(); (this.rocketMesh.material as THREE.Material).dispose(); }
     this.balls.geometry.dispose();
     (this.balls.material as THREE.Material).dispose();

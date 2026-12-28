@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GeoBuilder, Lod, Ring, Skin, V3 } from '../core/GeoBuilder';
 import { Nation } from '../../game/types';
-import { bicorne, crestedHelmet, czapka, frenchShako, hussarShako, kiwer, oilskinShako, plainShako, raupenhelm, swedishCap, tarleton } from './headgear';
+import { bicorne, brimmedHat, crestedHelmet, cuirassierHelmet, czapka, frenchShako, hussarShako, kiwer, krakuska, oilskinShako, plainShako, raupenhelm, saxonHelmet, stovepipe, swedishCap, tarleton } from './headgear';
 import { BLACK, BRASS, GOLD, LEATHER, STEEL, WHITE } from './palette';
 import {
-  TORSO_SEG, buildForearm, buildMusket, buildUpperArm, closedCoat, collarPiping, crossbelt, drawHead, drawTorso, shoulderStraps, torsoRings,
+  TORSO_SEG, buildForearm, buildMusket, buildUpperArm, buttons, closedCoat, collarBars, collarPiping, crossbelt, drawHead, drawTorso, openJacket, shoulderStraps, torsoRings,
 } from './soldierModels';
 import { FOOT_KIT, RiderBody, RiderUniform, riderUniform } from './uniforms';
 
@@ -66,6 +66,34 @@ const horseShade = (b: GeoBuilder) => b.shade((_x, y, z, _nx, ny) => {
   return belly * flank;
 });
 
+/** Draught harness: a light saddle on its blanket, a padded collar round the root of the neck, traces running back to the splinter bar, and a breeching round the haunches. */
+const harness = (b: GeoBuilder, skin: Skin, u: RiderUniform) => {
+  const { lod } = b, hide = '#3d2d21';
+  b.surf('wool', 'z').patch(skin, -0.2, 0.2, -0.088, 0.056, 0.0052, 14, 5, u.cloth);
+  if (lod < 2) for (const s of [-1, 1]) b.surf('linen').strap(skin, [[s * 0.19, -0.085], [s * 0.19, 0.053]], 0.0085, 0.0074, u.clothTrim, 6);
+  b.surf('leather', 'z').patch(skin, -0.135, 0.135, -0.068, 0.046, 0.0102, 8, 5, '#5d4027');
+  for (const s of [-1, 1]) b.ball(1, '#5d4027', { p: [s * 0.03, 0.3935, 0.052], s: [0.015, 0.0125, 0.0125] }, 1);
+  // The collar leans back against the shoulders; its hames stand along the front of it.
+  const ring = (t: number, grow = 0, out = 0): V3 => { const a = t * Math.PI * 2, v = Math.cos(a) * (0.0735 + grow); return [Math.sin(a) * (0.0515 + grow), 0.35 + v * 0.62 + out * 0.786, 0.162 - v * 0.785 + out * 0.618]; };
+  const k = lod === 0 ? 18 : lod === 1 ? 12 : 7;
+  for (let i = 0; i < k; i++) b.surf('leather').rod(ring(i / k), ring((i + 1) / k), 0.0122, hide, lod === 2 ? 5 : 7);
+  if (lod < 2) for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) b.surf('brass').rod(ring(s * (0.035 + i * 0.078), 0.004, 0.0105), ring(s * (0.113 + i * 0.078), 0.004, 0.0105), 0.0036, BRASS, 5);
+    b.ball(0.0055, BRASS, { p: ring(s * 0.03, 0.013, 0.0105) }, 1);
+  }
+  // A band over the back that carries the traces, the girth, the breeching and the crupper.
+  if (lod < 2) {
+    b.surf('leather').strap(skin, [[-0.3, -0.03], [-0.15, -0.026], [0, -0.024], [0.15, -0.026], [0.3, -0.03]], 0.0115, 0.0118, hide, 12).strap(skin, [[0.24, 0.026], [0.35, 0.028], [0.5, 0.03], [0.65, 0.028], [0.76, 0.026]], 0.0135, 0.0025, hide, 14);
+    b.strap(skin, [[0, -0.08], [0, -0.15], [0, -0.2], [0, -0.222]], 0.0085, 0.003, hide, 6).strap(skin, [[0.27, -0.165], [0.13, -0.17], [0, -0.172], [-0.13, -0.17], [-0.27, -0.165]], 0.0075, 0.0032, hide, 12);
+    const back: V3[] = [[0.0805, 0.3, -0.12], [0.076, 0.296, -0.185], [0.05, 0.294, -0.234], [0, 0.293, -0.248], [-0.05, 0.294, -0.234], [-0.076, 0.296, -0.185], [-0.0805, 0.3, -0.12]];
+    for (let i = 0; i < 6; i++) b.limb(back[i], back[i + 1], 0.0042, 0.0125, hide, 0.001);
+  }
+  for (const s of [-1, 1]) {
+    const trace: V3[] = [[s * 0.0535, 0.332, 0.166], [s * 0.086, 0.305, 0.09], [s * 0.0935, 0.292, -0.03], [s * 0.0905, 0.272, -0.17], [s * 0.0795, 0.19, -0.4]];
+    for (let i = 0; i < 4; i++) b.surf('leather').limb(trace[i], trace[i + 1], 0.0038, 0.0088, hide, 0.001);
+  }
+};
+
 export const buildHorseTrunk = (variant: number, n: Nation, body: RiderBody, lod: Lod = 0, saddled = true) => {
   const H = coatOf(variant), u = riderUniform(n, body);
   const b = new GeoBuilder(lod);
@@ -83,23 +111,44 @@ export const buildHorseTrunk = (variant: number, n: Nation, body: RiderBody, lod
   if (!saddled) return b.build();
 
   const skin = b.skin(rings, TRUNK_SEG, { ref: [0, 1, 0], axis: 2 });
+  if (u.harness) { harness(b, skin, u); return b.build(); }
   // Shabraque: hussars' cloths run back to a point; the others are cut square.
-  const pointed = body === 'hussar' ? 0.2 : 0.05;
+  const hussar = u.pointed ?? body === 'hussar', pointed = hussar ? 0.2 : 0.05;
   const z0 = -0.155, z1 = 0.062, reach = 0.245;
   const shape = (x: number, v: number): [number, number] => {
     const k = Math.abs(x - 0.5) * 2;
-    return [0.5 + (x - 0.5) * (0.86 + 0.14 * (1 - v) + (body === 'hussar' ? 0.12 * (1 - v) * (1 - v) : 0)), v - (1 - v) * (1 - v) * pointed * k * k];
+    return [0.5 + (x - 0.5) * (0.86 + 0.14 * (1 - v) + (hussar ? 0.12 * (1 - v) * (1 - v) : 0)), v - (1 - v) * (1 - v) * pointed * k * k];
   };
   const at = (x: number, v: number, lift = 0): [number, number] => { const [a, c] = shape(x, v); void lift; return [-reach + 2 * reach * a, z0 + (z1 - z0) * c]; };
-  b.surf('wool', 'z').patch(skin, -reach, reach, z0, z1, 0.0055, 16, 8, u.cloth, shape);
-  if (lod < 2) {
-    // A broad band of lace all round the edge.
+  if (u.blanket) {
+    // A blanket woven in broad stripes, fringed along its lower edges.
+    const n = 9, step = (z1 + 0.012 - z0) / n;
+    for (let i = 0; i < n; i++) b.surf('wool', 'z').patch(skin, -0.222, 0.222, z0 + i * step, z0 + (i + 1) * step, 0.0058, 16, 1, u.blanket[i % u.blanket.length]);
+    if (lod === 0) for (const s of [-1, 1]) for (let i = 0; i < 22; i++) { const v = z0 + 0.006 + i * 0.0103; b.surf('linen').strap(skin, [[s * 0.22, v], [s * 0.243, v + 0.001]], 0.0035, 0.0046, u.blanket[(i >> 1) % u.blanket.length], 2); }
+  } else b.surf('wool', 'z').patch(skin, -reach, reach, z0, z1, 0.0055, 16, 8, u.cloth, shape);
+  if (lod < 2 && !u.blanket) {
+    // A broad band of lace all round the edge, and a narrow one within it.
     const e = 0.032;
     b.surf('linen', 'z');
-    const run = (pts: [number, number][]) => b.strap(skin, pts, 0.0125, 0.0075, u.clothTrim, 16);
-    run([at(e, 0.93), at(e, 0.6), at(e, 0.3), at(e, 0.07)]);
-    run([at(1 - e, 0.93), at(1 - e, 0.6), at(1 - e, 0.3), at(1 - e, 0.07)]);
-    run([at(e, 0.07), at(0.25, 0.07), at(0.5, 0.07), at(0.75, 0.07), at(1 - e, 0.07)]);
+    const border = (e: number, w: number, color: string) => {
+      const run = (pts: [number, number][]) => b.strap(skin, pts, w, 0.0075, color, 16), k = e + 0.038;
+      run([at(e, 0.93), at(e, 0.6), at(e, 0.3), at(e, k)]);
+      run([at(1 - e, 0.93), at(1 - e, 0.6), at(1 - e, 0.3), at(1 - e, k)]);
+      run([at(e, k), at(0.25, k), at(0.5, k), at(0.75, k), at(1 - e, k)]);
+    };
+    border(e, 0.0125, u.clothTrim);
+    if (u.clothInner) border(0.082, 0.0058, u.clothInner);
+    if (u.lozenges) {
+      const lozenge = (x: number, v: number) => { const [a, z] = at(x, v); b.strap(skin, [[a, z - 0.0042], [a, z + 0.0042]], 0.0084, 0.0088, u.lozenges!, 1); };
+      for (let i = 0; i < 6; i++) for (const x of [e, 1 - e]) lozenge(x, 0.17 + i * 0.14);
+      for (let i = 0; i < 13; i++) lozenge(0.05 + i * 0.075, 0.07);
+    }
+    if (u.emblem) for (const q of [0, 1]) {
+      // Worked in the corner behind: a bursting grenade, or a crowned cypher.
+      const mark = (x0: number, v0: number, x1: number, v1: number, w: number) => b.strap(skin, [at(q ? 1 - x0 : x0, v0), at(q ? 1 - x1 : x1, v1)], w, 0.0074, u.emblem!.color, 1);
+      if (u.emblem.kind === 'grenade') { mark(0.128, 0.24, 0.158, 0.24, 0.0115); for (const [x, v] of [[0.168, 0.2], [0.178, 0.255], [0.168, 0.31]]) mark(0.152, 0.245, x, v, 0.0042); }
+      else { mark(0.125, 0.2, 0.17, 0.2, 0.0034); mark(0.125, 0.29, 0.17, 0.29, 0.0034); mark(0.125, 0.2, 0.17, 0.29, 0.0034); mark(0.182, 0.2, 0.182, 0.29, 0.0062); }
+    }
     if (u.vandyked) {
       // Its inner edge cut into points.
       const saw = (n: number, p: (k: number, d: number) => [number, number]) => b.strap(skin, Array.from({ length: n * 2 + 1 }, (_, i) => p(i / (n * 2), i % 2)), 0.0062, 0.007, u.clothTrim, lod === 0 ? n * 2 : n * 4);
@@ -108,28 +157,45 @@ export const buildHorseTrunk = (variant: number, n: Nation, body: RiderBody, lod
     }
   }
   // Saddle: sheepskin or leather, with the holsters bulging in front.
-  if (u.sheepskin) {
+  if (u.blanket) {
+    // The herdsman's saddle: a fleece between a high arched pommel and a higher cantle, and woven bags behind.
+    const hide = '#6b4a2e';
+    b.surf('fur', 'z').patch(skin, -0.15, 0.15, -0.068, 0.056, 0.0125, 9, 6, '#cfc0a0');
+    b.surf('leather').loft([[-0.05, 0.356, 0.056], [-0.036, 0.396, 0.063], [0, 0.4195, 0.066], [0.036, 0.396, 0.063], [0.05, 0.356, 0.056]].map((c, i) => ({ c: c as V3, a: 0.0085, b: i === 2 ? 0.0125 : 0.0095 })), 8, hide, { ref: [0, 0.4, 1], caps: true });
+    const cantle = (x: number, v: number): V3 => { const k = (x - 0.5) * 2; return [k * 0.05, 0.383 - k * k * 0.024 + v * (0.05 - k * k * 0.022), -0.067 + k * k * 0.017]; };
+    b.sheet((x, v) => cantle(x, v), 8, 2, hide, '#7d5a38').loft([0, 0.25, 0.5, 0.75, 1].map(x => ({ c: cantle(x, 1), a: 0.0078, b: 0.0088 })), 8, hide, { ref: [0, 0.4, 1], caps: true });
+    for (const s of [-1, 1]) b.surf('wool').loft([
+      { c: [s * 0.076, 0.303, -0.124], a: 0.0055, b: 0.021, n: 3, color: u.blanket[0] }, { c: [s * 0.082, 0.312, -0.124], a: 0.0125, b: 0.027, n: 3, color: u.blanket[0] }, { c: [s * 0.084, 0.329, -0.124], a: 0.0142, b: 0.0285, n: 3, color: u.blanket[1] },
+      { c: [s * 0.083, 0.342, -0.124], a: 0.0138, b: 0.0285, n: 3, color: u.blanket[2] }, { c: [s * 0.08, 0.356, -0.123], a: 0.012, b: 0.028, n: 3, color: u.blanket[1] }, { c: [s * 0.0745, 0.369, -0.122], a: 0.0085, b: 0.027, n: 3, color: u.blanket[0] }, { c: [s * 0.066, 0.383, -0.121], a: 0.004, b: 0.026, n: 3 },
+    ], 10, u.blanket[0], { caps: true });
+    b.patch(skin, -0.16, 0.16, -0.147, -0.096, 0.0092, 9, 2, u.blanket[0]);
+  } else if (u.sheepskin) {
     b.surf('fur', 'z').patch(skin, -0.165, 0.165, -0.085, 0.075, 0.0115, 9, 6, u.sheepskin === BLACK || u.sheepskin === '#26241f' ? '#3a342d' : u.sheepskin);
     if (lod < 2 && u.sheepskinEdge) for (const q of [-1, 1]) {
       // Wolf teeth: a cloth edge cut into points.
       const teeth = Array.from({ length: 15 }, (_, i): [number, number] => [q * (i % 2 ? 0.18 : 0.166), -0.082 + i * 0.011]);
       b.surf('wool').strap(skin, [[q * 0.166, -0.083], [q * 0.166, 0.074]], 0.009, 0.0088, u.sheepskinEdge, 8).strap(skin, teeth, 0.0075, 0.0082, u.sheepskinEdge, lod === 0 ? 14 : 28);
-    } else if (lod < 2) b.surf('wool').strap(skin, [[-0.165, -0.08], [-0.165, 0.072]], 0.007, 0.009, '#b3261e', 8).strap(skin, [[0.165, -0.08], [0.165, 0.072]], 0.007, 0.009, '#b3261e', 8);
+    } else if (lod < 2 && u.sheepskinEdge !== null) b.surf('wool').strap(skin, [[-0.165, -0.08], [-0.165, 0.072]], 0.007, 0.009, '#b3261e', 8).strap(skin, [[0.165, -0.08], [0.165, 0.072]], 0.007, 0.009, '#b3261e', 8);
   } else {
     b.surf('leather', 'z').patch(skin, -0.14, 0.14, -0.07, 0.05, 0.0105, 8, 5, '#5d4027');
   }
-  b.surf(u.sheepskin ? 'fur' : 'leather');
-  for (const s of [-1, 1]) b.ball(1, u.sheepskin ? (u.sheepskin === WHITE ? WHITE : '#3a342d') : '#5d4027', { p: [s * 0.036, 0.388, 0.067], s: [0.0185, 0.021, 0.026], r: [0.5, 0, s * 0.5] }, 1);
+  if (!u.blanket) {
+    b.surf(u.holsters ? 'wool' : u.sheepskin ? 'fur' : 'leather');
+    for (const s of [-1, 1]) b.ball(1, u.holsters ?? (u.sheepskin ? (u.sheepskin === WHITE ? WHITE : '#3a342d') : '#5d4027'), { p: [s * 0.036, 0.388, 0.067], s: [0.0185, 0.021, 0.026], r: [0.5, 0, s * 0.5] }, 1);
+    if (u.holsters && lod < 2) for (const s of [-1, 1]) b.surf('linen').patch(skin, s * 0.05, s * 0.2, 0.052, 0.092, 0.0105, 4, 4, u.clothTrim, undefined, s < 0).surf('wool').patch(skin, s * 0.058, s * 0.192, 0.057, 0.087, 0.0118, 4, 4, u.holsters, undefined, s < 0);
+  }
   // Valise strapped behind, with a laced end in the facing colour.
-  const vz = -0.118, vy = 0.418;
-  b.surf('wool', 'x').loft([
+  const vz = -0.118, vy = 0.418, [roll, ends] = u.valise ?? [u.cloth, u.clothTrim];
+  if (!u.blanket) b.surf('wool', 'x').loft([
     { c: [-0.077, vy, vz], a: 0.0125, b: 0.0125 }, { c: [-0.074, vy, vz], a: 0.0185, b: 0.0185 }, { c: [0.074, vy, vz], a: 0.0185, b: 0.0185 }, { c: [0.077, vy, vz], a: 0.0125, b: 0.0125 },
-  ], 11, u.cloth, { ref: [0, 0, 1], caps: true });
+  ], 11, roll, { ref: [0, 0, 1], caps: true });
   if (lod < 2) {
-    b.surf('linen');
-    for (const s of [-1, 1]) b.add(new THREE.TorusGeometry(0.0135, 0.0022, 4, 12), u.clothTrim, { p: [s * 0.0768, vy, vz], r: [0, Math.PI / 2, 0] });
-    b.surf('leather');
-    for (const x of [-0.034, 0, 0.034]) b.add(new THREE.TorusGeometry(0.0188, 0.0017, 4, 12), WHITE, { p: [x, vy, vz], r: [0, Math.PI / 2, 0] });
+    if (!u.blanket) {
+      b.surf('linen');
+      for (const s of [-1, 1]) b.add(new THREE.TorusGeometry(0.0135, 0.0022, 4, 12), ends, { p: [s * 0.0768, vy, vz], r: [0, Math.PI / 2, 0] });
+      b.surf('leather');
+      for (const x of [-0.034, 0, 0.034]) b.add(new THREE.TorusGeometry(0.0188, 0.0017, 4, 12), WHITE, { p: [x, vy, vz], r: [0, Math.PI / 2, 0] });
+    } else b.surf('leather');
     // Girth, breast strap and crupper.
     b.strap(skin, [[0.2, 0.03], [0.35, 0.03], [0.5, 0.03], [0.65, 0.03], [0.8, 0.03]], 0.0135, 0.0025, LEATHER, 14);
     b.strap(skin, [[0.23, 0.05], [0.27, 0.12], [0.3, 0.165]], 0.0085, 0.003, LEATHER, 8).strap(skin, [[-0.23, 0.05], [-0.27, 0.12], [-0.3, 0.165]], 0.0085, 0.003, LEATHER, 8);
@@ -139,8 +205,8 @@ export const buildHorseTrunk = (variant: number, n: Nation, body: RiderBody, lod
   return b.build();
 };
 
-/** Neck, head, mane and bridle, pivoting where the neck leaves the withers. */
-export const buildHorseHead = (variant: number, lod: Lod = 0, bridled = true) => {
+/** Neck, head, mane and bridle, pivoting where the neck leaves the withers; an Andalusian's browband hangs a fringe of coloured cords over its eyes. */
+export const buildHorseHead = (variant: number, lod: Lod = 0, bridled = true, browband?: string[]) => {
   const H = coatOf(variant);
   const b = new GeoBuilder(lod);
   const o = HORSE.neck;
@@ -189,7 +255,9 @@ export const buildHorseHead = (variant: number, lod: Lod = 0, bridled = true) =>
     b.surf('leather');
     band(0.332, 0.0052);
     band(0.273, 0.0052);
+    if (browband) for (let i = 0; i < 11; i++) { const u = (i - 5) * 0.042; b.surf('wool').strap(skin, [[u, 0.274 - o.z], [u * 0.97, 0.301 - o.z + (i % 2) * 0.004]], 0.0052, 0.0045, browband[i % browband.length], 2).ball(0.0028, browband[(i + 1) % browband.length], { p: (p => [p.p.x + p.n.x * 0.005, p.p.y + p.n.y * 0.005, p.p.z + p.n.z * 0.005] as V3)(skin(u * 0.97, 0.303 - o.z + (i % 2) * 0.004)) }, 0); }
     for (const s of [-1, 1]) {
+      if (browband) b.surf('leather');
       b.strap(skin, [[s * 0.23, 0.269 - o.z], [s * 0.26, 0.302 - o.z], [s * 0.27, 0.333 - o.z], [s * 0.27, 0.352 - o.z]], 0.0048, 0.0024, LEATHER, 8);
       b.surf('brass').ball(1, BRASS, { p: [s * 0.0238, 0.4995 - o.y, 0.2715 - o.z], s: [0.0022, 0.0048, 0.0048] }, 1);
       b.surf('steel').limb([s * 0.0168, 0.414 - o.y, 0.3485 - o.z], [s * 0.0182, 0.391 - o.y, 0.341 - o.z], 0.0024, 0.0034, STEEL);
@@ -255,7 +323,12 @@ const riderHat = (b: GeoBuilder, u: RiderUniform, n: Nation) => {
   const { cockedHat } = FOOT_KIT[n], cords = u.cords ?? u.braid ?? WHITE;
   switch (u.headgear) {
     case 'shako': return frenchShako(b, u.plume, true, { cords, body: u.shako, eagle: u.hat?.eagle });
-    case 'czapka': return czapka(b, { cloth: u.bag, plume: u.plume });
+    case 'czapka': return czapka(b, { cloth: u.bag, plume: u.plume, piping: u.hat?.base, plate: u.hat?.plate ?? undefined, tip: u.hat?.tip, lines: u.cords });
+    case 'krakuska': return krakuska(b, { cloth: u.bag, cords, plume: u.plume });
+    case 'cuirassierhelmet': return cuirassierHelmet(b, { plume: u.plume });
+    case 'saxonhelmet': return saxonHelmet(b, { crest: u.hat?.crest ?? '#201d1b', plume: u.plume });
+    case 'roundhat': return brimmedHat(b, u.hat!.round!, { plume: u.plume });
+    case 'stovepipe': return stovepipe(b, u.plume, { crowns: u.hat?.crowns });
     case 'oilskin': return oilskinShako(b);
     case 'hussarshako': return hussarShako(b, { plume: u.plume, base: u.plumeBase, cords, body: u.shako, cockade: u.hat?.cockade });
     case 'kiwer': return kiwer(b, { plume: u.plume, tall: true, cords });
@@ -291,6 +364,22 @@ const riderHat = (b: GeoBuilder, u: RiderUniform, n: Nation) => {
   ], 7, u.plume, { caps: true });
 };
 
+/** A breastplate or backplate: standing off the coat and swelling over the chest, cut away for the arms and dipping at the throat, its cloth lining showing all round. */
+const plate = (b: GeoBuilder, skin: Skin, back: boolean, { metal, surf, lining, rivets }: NonNullable<RiderUniform['cuirass']>, dy: number) => {
+  const at = (u: number, v: number, grow: number, out: number): V3 => {
+    const k = (u - 0.5) * 2, arm = v < 0.48 ? 0 : Math.pow((v - 0.48) / 0.52, 1.5), half = (0.208 + grow * 0.011) * (1 - (0.43 - grow * 0.03) * arm);
+    const y = 0.2455 + v * 0.1065 + grow * (v - 0.42) * 0.0052 - (back ? 0.004 : 0.0125) * Math.pow(v, 5) * (1 - k * k);
+    const s = skin((back ? 0.5 : 0) + k * half, y + dy), off = out + (back ? 0.002 : 0.0056) * Math.sin(Math.min(1, 0.12 + v * 1.05) * Math.PI) * (1 - 0.6 * k * k);
+    return [s.p.x + s.n.x * off, s.p.y + s.n.y * off * 0.4, s.p.z + s.n.z * off];
+  };
+  b.surf('wool').sheet((u, v) => at(u, v, 1, 0.0044), 12, 7, lining);
+  b.surf(surf).sheet((u, v) => at(u, v, 0, 0.0064), 14, 9, metal, lining);
+  if (!rivets || b.lod > 0) return;
+  b.surf('brass');
+  for (let i = 0; i < 9; i++) b.ball(0.0021, rivets, { p: at(0.05 + i * 0.1125, 0.035, 0, 0.0072) }, 0);
+  for (const u of [0.035, 0.965]) for (let i = 1; i < 7; i++) b.ball(0.0021, rivets, { p: at(u, 0.035 + i * 0.14, 0, 0.0072) }, 0);
+};
+
 /** A sash of cords gathered into knots all round. */
 const barrelSash = (b: GeoBuilder, skin: Skin, color: string, knots: string, dy: number) => {
   b.surf('wool').strap(skin, [[0, 0.2375 + dy], [0.25, 0.2375 + dy], [0.5, 0.2375 + dy], [0.75, 0.2375 + dy], [1, 0.2375 + dy]], 0.0195, 0.0036, color, 20);
@@ -310,28 +399,49 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
     b.surf('wool').loft([
       { c: p(h, -0.012, 0.002, -0.014), a: 0.018, b: 0.018 }, { c: p(h), a: 0.0262, b: 0.0278 }, { c: [s * 0.066, 0.405, 0.044], a: 0.0238, b: 0.0252 },
       { c: p(k, -0.004, 0.003, -0.008), a: 0.0195, b: 0.0205 }, { c: p(k, 0.001, -0.012, 0.004), a: 0.0186, b: 0.0195 },
-      { c: [s * 0.0935, 0.34, 0.068], a: 0.0182, b: 0.0205, color: boots ? '#2b2723' : u.breeches, surf: boots ? 'leather' : 'wool' },
+      { c: [s * 0.0935, 0.34, 0.068], a: 0.0182, b: 0.0205, color: boots ? '#2b2723' : u.gaiters ?? u.breeches, surf: boots || u.gaiters ? 'leather' : 'wool' },
       { c: [s * 0.0955, 0.306, 0.053], a: 0.0165, b: 0.0188 }, { c: p(a, 0, 0.004, 0), a: 0.0138, b: 0.0155, color: '#2b2723', surf: 'leather' }, { c: p(a, 0, -0.016, 0.002), a: 0.013, b: 0.0155 },
     ], 10, u.breeches, { caps: true });
+    // The stiff tops of heavy boots, standing up over the knee.
+    if (u.jackboots) b.surf('leather').loft([
+      { c: [s * 0.0936, 0.336, 0.0665], a: 0.019, b: 0.0212 }, { c: [s * 0.0922, 0.36, 0.0748], a: 0.0215, b: 0.0238 }, { c: [s * 0.0905, 0.3785, 0.081], a: 0.0258, b: 0.0268 }, { c: [s * 0.0897, 0.3845, 0.083], a: 0.0268, b: 0.0278 }, { c: [s * 0.0899, 0.3815, 0.0815], a: 0.0222, b: 0.0232, color: '#1f1c19' },
+    ], 12, '#2b2723', { caps: 'end' });
+    // Leather chaps from the thigh to below the knee, over the breeches.
+    if (u.chaps) b.surf('leather').loft([
+      { c: [s * 0.049, 0.4165, 0.0225], a: 0.0268, b: 0.0285 }, { c: [s * 0.0665, 0.4055, 0.0445], a: 0.0262, b: 0.0276 }, { c: p(k, -0.004, 0.0035, -0.0075), a: 0.0222, b: 0.0232 }, { c: p(k, 0.0015, -0.0125, 0.0045), a: 0.0215, b: 0.0226 },
+      { c: [s * 0.0938, 0.3445, 0.0705], a: 0.0216, b: 0.0238, color: '#5a3c22' }, { c: [s * 0.0943, 0.337, 0.0675], a: 0.0226, b: 0.0248 }, { c: [s * 0.0943, 0.3365, 0.0672], a: 0.0172, b: 0.0198 },
+    ], 10, u.chaps, { ref: [0, 0.3, 1], caps: true });
+    // A stocking between them and the gaiter, which is tied below the calf.
+    if (u.chaps && lod < 2) b.surf('linen').loft([{ c: [s * 0.0941, 0.3375, 0.0672], a: 0.0186, b: 0.0209 }, { c: [s * 0.0949, 0.3215, 0.0602], a: 0.0181, b: 0.0205 }], 10, '#dcd8cc').surf('leather').loft([{ c: [s * 0.0949, 0.323, 0.0608], a: 0.0186, b: 0.021 }, { c: [s * 0.0951, 0.318, 0.0587], a: 0.0184, b: 0.0207 }], 10, '#5a3c22');
     b.surf('leather').loft([
       { c: p(a, 0, -0.0195, -0.021), a: 0.0085, b: 0.008, n: 3 }, { c: p(a, 0, -0.0165, -0.012), a: 0.0132, b: 0.0125, n: 3 }, { c: p(a, 0.001, -0.0155, 0.01), a: 0.0138, b: 0.0108, n: 3 },
       { c: p(a, 0.003, -0.0145, 0.03), a: 0.0145, b: 0.0082, n: 3 }, { c: p(a, 0.004, -0.0135, 0.0455), a: 0.0068, b: 0.0048, n: 3 },
     ], 8, '#2b2723', { ref: [0, 1, 0], caps: true });
     if (lod < 2) {
       // Stirrup iron and leather, spur, and the stripe or lace down the overalls.
-      b.surf('steel').limb(p(a, 0.018, -0.026, 0.016), p(a, 0.014, 0.012, 0.014), 0.0024, 0.0052, STEEL).limb(p(a, -0.0155, -0.026, 0.016), p(a, -0.0125, 0.012, 0.014), 0.0024, 0.0052, STEEL)
+      if (u.blanket) b.surf('iron').loft([{ c: p(a, 0.001, -0.029, 0.012), a: 0.0195, b: 0.028, n: 5 }, { c: p(a, 0.001, -0.004, 0.012), a: 0.0188, b: 0.0225, n: 5 }, { c: p(a, 0.001, 0.0035, 0.012), a: 0.012, b: 0.0105, n: 5 }], 10, '#4b4640', { ref: [0, 0, 1], caps: true });
+      else b.surf('steel').limb(p(a, 0.018, -0.026, 0.016), p(a, 0.014, 0.012, 0.014), 0.0024, 0.0052, STEEL).limb(p(a, -0.0155, -0.026, 0.016), p(a, -0.0125, 0.012, 0.014), 0.0024, 0.0052, STEEL)
         .box(0.036, 0.0032, 0.0095, STEEL, { p: p(a, 0.001, -0.0275, 0.016) });
       b.limb(p(a, 0, -0.01, -0.018), p(a, 0, -0.008, -0.036), 0.0022, 0.0022, STEEL);
       b.surf('leather').limb(p(a, 0.001, 0.014, 0.014), [s * 0.079, 0.392, 0.024], 0.0022, 0.0066, LEATHER);
-      if (stripe) b.surf('wool').limb([s * 0.082, 0.42, 0.02], [s * 0.1085, 0.376, 0.07], 0.0028, 0.0062, stripe);
-      if (stripe && !boots) b.limb([s * 0.111, 0.366, 0.074], [s * 0.1115, 0.285, 0.044], 0.0028, 0.0062, stripe);
+      if (stripe) b.surf('wool').limb([s * 0.082, 0.42, 0.02], [s * 0.1085, 0.376, 0.07], 0.0028, u.twinStripe ? 0.0115 : 0.0062, stripe);
+      if (stripe && !boots) b.limb([s * 0.111, 0.366, 0.074], [s * 0.1115, 0.285, 0.044], 0.0028, u.twinStripe ? 0.0115 : 0.0062, stripe);
+      if (stripe && u.twinStripe) b.limb([s * 0.0826, 0.4203, 0.02], [s * 0.1092, 0.3763, 0.07], 0.0028, 0.0032, u.breeches).limb([s * 0.1118, 0.366, 0.074], [s * 0.1123, 0.285, 0.044], 0.0028, 0.0032, u.breeches);
     }
   }
   // Collar.
   b.surf('wool').sheet((x, v) => { const t = (0.06 + x * 0.88) * Math.PI * 2, r = 0.0238 - v * 0.0012; return [Math.sin(t) * r, 0.3585 + dy + v * 0.0225, Math.cos(t) * r]; }, 14, 1, u.collar ?? u.facing, '#3a332c');
   if (u.piping) collarPiping(b, u.piping, dy);
+  if (u.litzen) collarBars(b, u.litzen, dy);
   if (u.straps) shoulderStraps(b, u.straps, dy, u.strapEdge);
-  if (u.braid) {
+  if (u.shoulders?.kind === 'scales') shoulderStraps(b, u.shoulders.color, dy + 0.0012, undefined, u.shoulders.color === BRASS ? 'brass' : 'steel');
+  if (u.open) {
+    // Country dress: a jacket hanging open, over a sash wound several times round.
+    openJacket(b, skin, u.coat, u.open, dy);
+    for (const [y, lift] of [[0.2345, 0.0036], [0.2425, 0.0048], [0.2495, 0.0036]]) b.surf('wool').strap(skin, [[0, y + dy], [0.25, y + dy], [0.5, y + dy], [0.75, y + dy], [1, y + dy]], 0.0105, lift, u.sash, 18);
+    // The herdsman's knife, thrust through it behind.
+    if (lod < 2) b.surf('wood').limb([0.024, 0.2585 + dy, -0.0435], [0.035, 0.2785 + dy, -0.0465], 0.0058, 0.0046, '#3a2a1c').surf('leather').limb([0.024, 0.2585 + dy, -0.0435], [0.0085, 0.2275 + dy, -0.0405], 0.0062, 0.0032, '#2f2822');
+  } else if (u.braid) {
     // Rows of braid with three lines of buttons across the dolman.
     const rows = lod === 0 ? 11 : lod === 1 ? 7 : 4;
     b.surf('linen');
@@ -346,22 +456,63 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
     barrelSash(b, skin, u.sash, u.barrels ?? u.braid, dy);
   } else if (u.buttons !== undefined) {
     // A closed coat, double-breasted or fastened with hidden hooks, and a sash or girdle.
-    if (u.buttons) closedCoat(b, skin, u.coat, u.buttons, dy, u.singleBreasted);
+    if (u.loops) {
+      // Loops of lace across the breast, a button at each end and in the middle.
+      const rows = lod === 0 ? 9 : lod === 1 ? 6 : 4;
+      for (let i = 0; i < rows; i++) { const k = i / (rows - 1), y = 0.254 + dy + k * 0.09, w = 0.068 + k * 0.036; b.surf('linen').strap(skin, [[-w, y], [0, y + 0.001], [w, y]], lod === 0 ? 0.0052 : 0.0078, 0.002, u.loops, 8); }
+      if (lod === 0) for (let i = 0; i < rows; i++) { const k = i / (rows - 1); for (const q of [-1, 1]) buttons(b, skin, q * (0.066 + k * 0.036), 0.254 + dy + k * 0.09, 1, 1, u.buttons!); }
+    }
+    if (u.cartridges) for (const s of [-1, 1]) {
+      // Pockets of ready cartridges on the breast, after the Circassian fashion.
+      b.surf('linen').patch(skin, s * 0.042, s * 0.132, 0.3035 + dy, 0.337 + dy, 0.0026, 4, 3, '#e4e2dc', undefined, s < 0).surf('wool').patch(skin, s * 0.0485, s * 0.1255, 0.3062 + dy, 0.3322 + dy, 0.0036, 4, 3, u.cartridges, undefined, s < 0);
+      if (lod === 0) for (let i = 0; i < 5; i++) { const x = s * (0.0575 + i * 0.0148); b.surf('linen').strap(skin, [[x, 0.3215 + dy], [x, 0.3352 + dy]], 0.0046, 0.0056, '#e4e2dc', 1).surf('brass').strap(skin, [[x, 0.3352 + dy], [x, 0.3382 + dy]], 0.005, 0.006, '#dfe2e6', 1); }
+    }
+    if (u.cuirass) {
+      const { straps } = u.cuirass, scaled = straps === BRASS;
+      plate(b, skin, false, u.cuirass, dy);
+      if (u.cuirass.back) plate(b, skin, true, u.cuirass, dy);
+      // Over the shoulders: a chain of scales from plate to plate, or belts that cross behind where there is no second plate.
+      const over: [number, number][] = [[0.098, 0.329], [0.135, 0.345], [0.19, 0.3545], [0.25, 0.3575], [0.31, 0.3545], [0.365, 0.345]];
+      for (const s of [-1, 1]) b.surf(scaled ? 'brass' : 'leather').strap(skin, [...over, ...(u.cuirass.back ? [[0.402, 0.329]] : [[0.43, 0.318], [0.5, 0.284], [0.575, 0.25]]) as [number, number][]].map(([x, y]) => [s * x, y + dy]), scaled ? 0.0115 : 0.0092, 0.0118, straps, 14);
+    } else if (u.frontLace) {
+      const all = u.frontLace;
+      all.forEach((c, i) => { if (i === 0 || lod < 2) b.surf('linen').strap(skin, [[0, 0.247 + dy], [0, 0.3 + dy], [0, 0.35 + dy]], 0.0062 + (all.length - 1 - i) * 0.0072, 0.0024 + i * 0.0007, c, 7); });
+    } else if (u.buttons) closedCoat(b, skin, u.coat, u.buttons, dy, u.singleBreasted);
     else if (lod < 2) b.surf('wool').strap(skin, [[0.03, 0.25 + dy], [0.03, 0.357 + dy]], 0.0034, 0.0026, u.piping ?? u.facing, 7);
-    b.surf('wool').strap(skin, [[0, 0.239 + dy], [0.25, 0.239 + dy], [0.5, 0.239 + dy], [0.75, 0.239 + dy], [1, 0.239 + dy]], 0.0185, 0.0036, u.sash, 18);
+    const belted = !!u.buckle || !!u.cuirass;
+    b.surf(belted ? 'leather' : 'wool').strap(skin, [[0, 0.239 + dy], [0.25, 0.239 + dy], [0.5, 0.239 + dy], [0.75, 0.239 + dy], [1, 0.239 + dy]], belted ? 0.0135 : 0.0185, 0.0036, u.sash, 18);
+    if (u.buckle && lod < 2) b.surf(u.buckle === BRASS ? 'brass' : 'steel').box(0.0165, 0.0135, 0.003, u.buckle, { p: [0, 0.239 + dy, skin(0, 0.239 + dy).p.z + 0.0052] });
+    if (u.aiguillette && lod < 2) {
+      // Cords looped from the point of the right shoulder to the top of the breast.
+      for (const [sag, end] of [[0.0135, 0.3415], [0.024, 0.335], [0.036, 0.328]]) b.surf('linen').strap(skin, [[-0.215, 0.3535 + dy], [-0.165, 0.349 - sag * 0.75 + dy], [-0.1, 0.343 - sag + dy], [-0.045, 0.341 - sag * 0.6 + dy], [-0.012, end + dy]], 0.0036, 0.0046, u.aiguillette, 9);
+      b.rod([-0.0525, 0.316 + dy, 0.0315], [-0.0505, 0.289 + dy, 0.0345], 0.0017, u.aiguillette, 4).rod([-0.0475, 0.318 + dy, 0.0355], [-0.0448, 0.295 + dy, 0.0392], 0.0017, u.aiguillette, 4);
+    }
   } else {
     // A coloured plastron or the chasseur's pointed lapels, over a striped girdle.
     b.surf('wool').patch(skin, -0.105, 0.105, 0.25 + dy, 0.348 + dy, 0.0022, 8, 7, u.plastron ?? u.coat, (x, v) => [0.5 + (x - 0.5) * (0.6 + 0.4 * v), v]);
     const edge = u.lapelEdge ?? (u.plastron ? WHITE : u.facing);
+    if (u.plastronButtons && lod === 0) for (const s of [-1, 1]) for (let i = 0; i < 7; i++) buttons(b, skin, s * (0.054 + i * 0.0062), 0.2575 + dy + i * 0.0138, 1, 1, u.plastronButtons);
     if (lod < 2) {
+      if (u.plastronButtons) b.surf('wool');
       for (const s of [-1, 1]) b.strap(skin, [[s * 0.063, 0.25 + dy], [s * 0.106, 0.347 + dy]], 0.0032, 0.0032, edge, 7);
       b.strap(skin, [[0, 0.25 + dy], [0, 0.348 + dy]], 0.0028, 0.0034, edge, 6);
       if (u.barrels) barrelSash(b, skin, u.sash, u.barrels, dy);
       else b.strap(skin, [[0, 0.239 + dy], [0.25, 0.239 + dy], [0.5, 0.239 + dy], [0.75, 0.239 + dy], [1, 0.239 + dy]], 0.0165, 0.0034, u.sash, 18);
     }
   }
-  crossbelt(b, skin, 1, u.belts ?? WHITE, 0.0115, dy, 0.0045, u.beltEdge);
-  if (lod < 2) b.surf('leather').box(0.032, 0.021, 0.012, BLACK, { p: [-0.016, 0.272 + dy, -0.0475], r: [0, 0, -0.35] }).surf('brass').ball(0.0045, BRASS, { p: [-0.016, 0.272 + dy, -0.054], s: [1, 1, 0.3] }, 1);
+  if (u.belts !== null) {
+    // The belt lies over the breastplate, and its pouch behind.
+    const back = u.cuirass?.back ? 0.0065 : 0;
+    crossbelt(b, skin, 1, u.belts ?? WHITE, 0.0115, dy, u.cuirass ? 0.0148 : 0.0045, u.beltEdge);
+    if (u.crossed) crossbelt(b, skin, -1, u.belts ?? WHITE, 0.0075, dy, 0.0032);
+    if (lod < 2) b.surf('leather').box(0.032, 0.021, 0.012, BLACK, { p: [-0.016, 0.272 + dy, -0.0475 - back], r: [0, 0, -0.35] }).surf('brass').ball(0.0045, BRASS, { p: [-0.016, 0.272 + dy, -0.054 - back], s: [1, 1, 0.3] }, 1);
+  }
+  if (u.tails) for (const s of [-1, 1]) {
+    // Short tails spread over the back of the saddle, their linings turned out.
+    const at = (x: number, v: number, out: number): V3 => [s * (0.003 + x * (0.034 + v * 0.006)), 0.2455 + dy - v * 0.043 + out, -0.0365 - v * 0.03 + x * x * 0.0125 - out];
+    b.surf('wool').sheet((x, v) => at(x, v, 0), 3, 3, u.coat);
+    if (lod < 2) b.sheet((x, v) => at(0.02 + x * (0.2 + 0.5 * v), 0.06 + v * 0.94, 0.0016), 2, 3, u.tails);
+  }
   if (u.pelisse) {
     // The pelisse slung from the left shoulder, fur at every edge, its empty sleeve swinging.
     const P = u.pelisse, fur = P.fur === BLACK ? '#3a322b' : P.fur, [bag, border] = u.sabretache ?? [u.cloth, u.clothTrim];
@@ -393,9 +544,11 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
     }
   }
   // Scabbard hanging at the left side: steel, or a Cossack's leather.
-  b.surf(u.scabbard ? 'leather' : 'steel');
-  const sc: V3[] = [[0.071, 0.408, -0.022], [0.099, 0.345, -0.066], [0.114, 0.278, -0.121], [0.1165, 0.226, -0.183]];
-  for (let i = 0; i < 3; i++) b.limb(sc[i], sc[i + 1], 0.0062, 0.0115, u.scabbard ?? STEEL, 0.0015);
+  if (u.scabbard !== null) {
+    b.surf(u.scabbard === BRASS ? 'brass' : u.scabbard ? 'leather' : 'steel');
+    const sc: V3[] = u.longsword ? [[0.072, 0.41, -0.02], [0.0885, 0.35, -0.074], [0.1015, 0.292, -0.127], [0.1135, 0.231, -0.182]] : [[0.071, 0.408, -0.022], [0.099, 0.345, -0.066], [0.114, 0.278, -0.121], [0.1165, 0.226, -0.183]];
+    for (let i = 0; i < 3; i++) b.limb(sc[i], sc[i + 1], 0.0062, 0.0115, u.scabbard ?? STEEL, 0.0015);
+  }
   if (u.wings && lod < 2) for (const s of [-1, 1]) b.surf('wool').ball(1, u.wings, { p: [s * 0.064, 0.355 + dy, 0], s: [0.02, 0.006, 0.02] }, 1);
   b.shade((x, y, _z, _nx, ny) => (1 - Math.max(0, 1 - Math.hypot((Math.abs(x) - 0.058) / 0.02, (y - 0.3 - dy) / 0.045)) * 0.28) * (0.9 + 0.1 * ny));
   return b.build();
@@ -416,13 +569,32 @@ export const buildRiderUpperArm = (body: RiderBody, n: Nation, lod: Lod) => {
 };
 export const buildRiderForearm = (body: RiderBody, n: Nation, lod: Lod) => {
   const u = riderUniform(n, body);
-  return buildForearm(u.coat, u.facing, u.braid ?? u.piping ?? null, lod, u.gloves === undefined ? WHITE : u.gloves);
+  return buildForearm(u.coat, u.gauntlets ? WHITE : u.facing, u.braid ?? u.piping ?? null, lod, u.gloves === undefined ? WHITE : u.gloves, undefined, undefined, { pointed: u.pointedCuffs });
 };
 
-export type RiderWeapon = 'sabre' | 'carbine' | 'guidon' | 'lance';
+export type RiderWeapon = 'sabre' | 'broadsword' | 'carbine' | 'guidon' | 'horsetail' | 'lance';
 
 /** Points along a light-cavalry sabre's blade: how far out, and how far the curve has risen. */
 export const SABRE = { hilt: 0.03, tip: 0.262, rise: (z: number) => 0.62 * Math.pow(Math.max(0, z - 0.03), 2) } as const;
+
+/** The same for the long straight sword of the heavy horse (the Saxons' had the least curve to it). */
+const BROADSWORD = { hilt: 0.034, tip: 0.292, rise: (z: number, n: Nation) => (n === 'saxon' ? 0.13 * Math.pow(Math.max(0, z - 0.03), 2) : 0) } as const;
+
+/** Where a blade begins and ends, and how far it has risen on the way, for those that have one. */
+export const bladeOf = (w: RiderWeapon, n: Nation) => (w === 'sabre' ? SABRE : w === 'broadsword' ? { ...BROADSWORD, rise: (z: number) => BROADSWORD.rise(z, n) } : null);
+
+/** A heavy cavalry sword, its hand guarded by a basket of brass bars. */
+const buildBroadsword = (n: Nation, lod: Lod) => {
+  const b = new GeoBuilder(lod), rise = (z: number) => BROADSWORD.rise(z, n);
+  b.surf('leather', 'z').loft([{ c: [0, 0.002, -0.028], a: 0.0044, b: 0.0058 }, { c: [0, 0, -0.008], a: 0.0048, b: 0.006 }, { c: [0, 0, 0.022], a: 0.0042, b: 0.005 }], 7, '#2d2620', { ref: [0, 1, 0], caps: true });
+  b.surf('brass').loft([{ c: [0, 0, 0.0225], a: 0.0118, b: 0.0145 }, { c: [0, 0, 0.0262], a: 0.0118, b: 0.0145 }], 10, BRASS, { ref: [0, 1, 0], caps: true }).ball(1, BRASS, { p: [0, 0.0025, -0.0305], s: [0.0052, 0.0062, 0.0042] }, 1);
+  if (lod < 2) for (const [x, w] of [[0, 0.0036], [0.0095, 0.0028], [-0.0095, 0.0028]]) b.limb([x, -0.0105, 0.0245], [x * 1.15, -0.0192, 0.004], w, 0.0026, BRASS).limb([x * 1.15, -0.0192, 0.004], [x * 0.7, -0.0145, -0.0195], w, 0.0026, BRASS).limb([x * 0.7, -0.0145, -0.0195], [0, 0.0005, -0.0305], w, 0.0026, BRASS);
+  const zs = lod === 0 ? [0.026, 0.08, 0.14, 0.2, 0.255] : [0.026, 0.14, 0.255];
+  b.surf('steel', 'z').loft([
+    ...zs.map((z, i) => ({ c: [0, rise(z), z] as V3, a: 0.0018 - i * 0.0001, b: 0.0068 - i * 0.0002, n: 1.5 })), { c: [0, rise(BROADSWORD.tip), BROADSWORD.tip], a: 0.0003, b: 0.0006 },
+  ], 6, '#dfe4e8', { ref: [0, 1, 0], caps: true });
+  return b.build();
+};
 
 export const buildSabre = (lod: Lod = 0) => {
   const b = new GeoBuilder(lod);
@@ -444,6 +616,21 @@ const buildLance = (lod: Lod) => {
   b.surf('wood', 'z').rod([0, 0, -0.1], [0, 0, 0.45], 0.0055, '#6b4424', b.seg(8));
   b.surf('brass').loft([{ c: [0, 0, 0.445], a: 0.0085, b: 0.0085 }, { c: [0, 0, 0.455], a: 0.0085, b: 0.0085 }], 8, GOLD, { ref: [0, 1, 0], caps: true });
   b.surf('steel').loft([{ c: [0, 0, 0.455], a: 0.0045, b: 0.0025 }, { c: [0, 0, 0.47], a: 0.0095, b: 0.0032 }, { c: [0, 0, 0.51], a: 0.0005, b: 0.0004 }], 6, STEEL, { ref: [0, 1, 0], caps: true });
+  return b.build();
+};
+
+/** A horse's tail on a pike, which the Krakusi followed and by which they were given their orders. */
+const buildHorsetail = (lod: Lod) => {
+  const b = new GeoBuilder(lod), hair = '#2b2c27';
+  b.surf('wood', 'z').rod([0, 0, -0.2], [0, 0, 0.5], 0.0056, '#3a2c22', b.seg(8), 0.0048);
+  b.surf('steel').loft([{ c: [0, 0, 0.485], a: 0.0068, b: 0.0068 }, { c: [0, 0, 0.503], a: 0.0056, b: 0.0044 }, { c: [0, 0, 0.519], a: 0.0092, b: 0.0036 }, { c: [0, 0, 0.555], a: 0.0005, b: 0.0004 }], 6, '#dfe2e6', { ref: [0, 1, 0], caps: true });
+  // The hair falls from under the point, blown out behind.
+  const lock = (x: number, len: number, wide: number) => b.surf('mane').loft([
+    { c: [x * 0.3, -0.002, 0.486], a: 0.0062, b: 0.0062 }, { c: [x * 0.6, -0.0165, 0.468], a: wide * 0.8, b: wide * 0.75 }, { c: [x, -0.036, 0.486 - len * 0.34], a: wide, b: wide * 1.05 },
+    { c: [x * 1.2, -0.0535, 0.486 - len * 0.62], a: wide * 0.9, b: wide }, { c: [x * 1.3, -0.063, 0.486 - len * 0.85], a: wide * 0.52, b: wide * 0.6 }, { c: [x * 1.3, -0.067, 0.486 - len], a: 0.001, b: 0.001 },
+  ], 7, hair, { ref: [0, 1, 0], caps: true });
+  lock(0, 0.215, 0.0165);
+  if (lod < 2) { lock(0.0105, 0.172, 0.0108); lock(-0.0095, 0.193, 0.0112); }
   return b.build();
 };
 
@@ -476,7 +663,16 @@ const buildCossackLance = (lod: Lod) => {
   return b.build();
 };
 
-export const buildRiderWeapon = (w: RiderWeapon, n: Nation, lod: Lod) => (w === 'lance' ? (n === 'russian' ? buildCossackLance(lod) : buildPennonLance(lod)) : w === 'sabre' ? buildSabre(lod) : w === 'carbine' ? buildMusket(n, lod, { carbine: true }) : buildLance(lod));
+/** The garrocha, the herdsman's bull-lance: a long bare pole of ash with a short steel point set in a knob of cord. */
+const buildGarrocha = (lod: Lod) => {
+  const b = new GeoBuilder(lod);
+  b.surf('wood', 'z').rod([0, 0, -0.285], [0, 0, 0.515], 0.0066, '#c39a63', b.seg(8), 0.005);
+  b.surf('linen').loft([{ c: [0, 0, 0.506], a: 0.0055, b: 0.0055 }, { c: [0, 0, 0.516], a: 0.0085, b: 0.0085 }, { c: [0, 0, 0.527], a: 0.0062, b: 0.0062 }], 7, '#8d7a56', { ref: [0, 1, 0], caps: true });
+  b.surf('steel').loft([{ c: [0, 0, 0.525], a: 0.0044, b: 0.0036 }, { c: [0, 0, 0.539], a: 0.0062, b: 0.0036 }, { c: [0, 0, LANCE_TIP], a: 0.0005, b: 0.0004 }], 6, STEEL, { ref: [0, 1, 0], caps: true });
+  return b.build();
+};
+
+export const buildRiderWeapon = (w: RiderWeapon, n: Nation, lod: Lod) => (w === 'lance' ? (n === 'russian' ? buildCossackLance(lod) : n === 'spanish' ? buildGarrocha(lod) : buildPennonLance(lod)) : w === 'horsetail' ? buildHorsetail(lod) : w === 'broadsword' ? buildBroadsword(n, lod) : w === 'sabre' ? buildSabre(lod) : w === 'carbine' ? buildMusket(n, lod, { carbine: true }) : buildLance(lod));
 
 /** A horse standing in the lines: one still model for the camps behind each army. */
 export const buildTetheredHorse = (variant: number, n: Nation, lod: Lod = 1) => {
