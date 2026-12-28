@@ -220,7 +220,8 @@ export default function BattlefieldView({ gameState, mapRotation, aiMode, compac
     // For the regiment standing there, or else for the one that might march there.
     const who = unit ?? gameState.regiments.find(r => r.id === gameState.selectedUnitId && r.owner === gameState.currentPlayer);
     const def = Math.round(getTerrainDefenseBonus(tile.terrain, who) * 100);
-    return { tile, unit, def, info, mp: getTerrainMpCost(tile.terrain, who) };
+    const mp = getTerrainMpCost(tile.terrain, who);
+    return { tile, unit, def, info, mp: Number.isFinite(mp) ? `${mp} MP` : 'out of reach by boat' };
   }, [hover, gameState]);
 
   if (failed) {
@@ -292,7 +293,7 @@ export default function BattlefieldView({ gameState, mapRotation, aiMode, compac
             <span className="opacity-50">{tooltip.info.x}:{tooltip.info.y}</span>
           </div>
           <div className="opacity-70">
-            {tooltip.mp} MP · {tooltip.def >= 0 ? '+' : ''}{tooltip.def}% def
+            {tooltip.mp} · {tooltip.def >= 0 ? '+' : ''}{tooltip.def}% def
             {tooltip.tile.owner ? ` · P${tooltip.tile.owner}` : ''}
           </div>
           {tooltip.unit && (

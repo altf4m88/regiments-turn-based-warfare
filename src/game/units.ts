@@ -13,11 +13,23 @@ import { Nation, Tile, UnitType } from './types';
  * - `mounted`: horse that fires from the saddle.
  * - `gun`: guns, which can stand behind palisades.
  * - `rocket`: artillery with no gun to protect.
+ * - `boat`: guns afloat. They keep to the river, where nobody can come to blows with them.
  */
-export type Arm = 'line' | 'assault' | 'light' | 'shock' | 'mounted' | 'gun' | 'rocket';
+export type Arm = 'line' | 'assault' | 'light' | 'shock' | 'mounted' | 'gun' | 'rocket' | 'boat';
 
 /** Where some regiments may arrive as reinforcements, besides beside their Command Center (see `ARRIVALS` in the engine). */
-export type ArrivalPlace = 'edges';
+export type ArrivalPlace = 'edges' | 'river';
+
+/** What a regiment makes of a kind of ground that others do not. */
+export interface OwnGround {
+  /** What a tile costs it to enter, and the cover it finds there. */
+  mp?: number;
+  cover?: number;
+  /** How many tiles farther it shoots from there. */
+  range?: number;
+  /** It strikes from hiding there, so nobody it attacks can hit back. */
+  ambush?: boolean;
+}
 
 export interface UnitSpec {
   arm: Arm;
@@ -27,7 +39,7 @@ export interface UnitSpec {
   label: string;
   /** Short names for the list of a starting army: "1 gun", "2 guns". */
   brief: [one: string, many: string];
-  /** What else the `spawn` command understands, in lower case with `_` between words. */
+  /** What the `spawn` command understands besides its type, its label and its short names, in lower case. */
   aliases: string[];
   /** The one army that may raise it; every army may if none is named. */
   nation?: Nation;
@@ -54,8 +66,33 @@ export interface UnitSpec {
   canister?: { range: number; bonus: number };
   /** Its shot flies where it pleases: each does anything from nothing to this many times its normal damage. */
   spread?: number;
-  /** Ground it knows better than others do: what a tile costs it to enter, and the cover it finds there. */
-  ground?: Partial<Record<Tile['terrain'], { mp?: number; cover?: number }>>;
+  /** Ground it knows better than others do. */
+  ground?: Partial<Record<Tile['terrain'], OwnGround>>;
+  /** Its own earthworks hold when an enemy closes with the bayonet, as well as under fire. */
+  holdsWorks?: boolean;
+  /** An entrenched enemy's earthworks give no protection from it. */
+  stormsWorks?: boolean;
+  /** No height or wall protects an enemy from it: of all ground, only woods do. */
+  scalesHeights?: boolean;
+  /** The share it takes of the damage done by anyone on the next tile, or by artillery. */
+  fromAdjacent?: number;
+  fromArtillery?: number;
+  /** How many times it may attack in a turn, where that is more than once. */
+  attacks?: number;
+  /** Charging horse that takes the enemy's full return fire, where others take 40% of it. */
+  headlong?: boolean;
+  /** Its blows do not weaken until this share of its men is gone. */
+  steadfast?: number;
+  /** Foot that its attack leaves with less than this share of its full strength lays down its arms. */
+  takesPrisoners?: number;
+  /** The supply it earns by destroying a battery. */
+  gunPrize?: number;
+  /** Enemy Command Centers and supply nodes this close pay their supply to its own side instead. */
+  raids?: number;
+  /** The widest gap, in tiles, that it and another line regiment wall off between them; one tile if not given. */
+  walls?: number;
+  /** It and any regiment of its army beside it cannot be taken in the flank. */
+  escorts?: boolean;
   /** Where else than beside its Command Center it may arrive. */
   arrives?: ArrivalPlace;
   /** A colour of its own for its standard. */
@@ -144,6 +181,114 @@ export const UNITS: Record<UnitType, UnitSpec> = {
     cost: 750, limit: 2, men: 240, attack: 0.33, defense: 0.04, mp: 1, range: 8, canister: { range: 2, bonus: 2 },
     trait: { label: 'Canister up close', detail: 'A Position Battery deals double damage at 1 or 2 tiles, but it has only 1 MP: it can move, turn or fire, not two of them.' },
   },
+
+  // Austria
+  grenzer: {
+    arm: 'line', id: 'gr', label: 'Grenzer', brief: ['Grenzer', 'Grenzer'], aliases: ['grenz', 'grenz infantry', 'border infantry'], nation: 'austrian',
+    cost: 360, limit: 4, men: 850, attack: 0.17, defense: 0.1, mp: 4, range: 2, holdsWorks: true,
+    trait: { label: 'Hold their works', detail: 'Earthworks protect entrenched Grenzer from a bayonet charge as well as from fire. Only grenades reach them there.' },
+  },
+  cavalry_battery: {
+    arm: 'gun', id: 'cb', label: 'Cavalry Battery', brief: ['cavalry battery', 'cavalry batteries'], aliases: ['wurst', 'battery'], nation: 'austrian',
+    cost: 690, limit: 2, men: 150, attack: 0.33, defense: 0.03, mp: 4, range: 8, fromAdjacent: 0.5,
+    trait: { label: 'Mounted in ten seconds', detail: 'The gunners ride astride the gun. Any enemy that attacks a Cavalry Battery from the next tile does it only half damage.' },
+  },
+
+  // Poland
+  krakusi: {
+    arm: 'shock', id: 'kr', label: 'Krakusi', brief: ['Krakusi', 'Krakusi'], aliases: ['krakus', 'cracus'], nation: 'polish',
+    cost: 420, limit: 3, men: 400, attack: 0.25, defense: 0.05, mp: 7, range: 1, standard: '#a02045', against: { shock: 1.6, mounted: 1.6 },
+    trait: { label: 'Cossack hunters', detail: 'Krakusi deal 60% more damage to cavalry, also when they strike back. They charge everyone else like hussars, but more lightly.' },
+  },
+  cuirassiers: {
+    arm: 'shock', id: 'cu', label: '14th Cuirassiers', brief: ['cuirassier', 'cuirassiers'], aliases: ['polish cuirassiers'], nation: 'polish',
+    cost: 690, limit: 1, men: 380, attack: 0.4, defense: 0.15, mp: 5, range: 1, standard: '#b8282c', fromArtillery: 0.5,
+    trait: { label: 'Stand under the guns', detail: 'Cannon and all other artillery do the 14th Cuirassiers only half damage.' },
+  },
+
+  // Spain
+  garrochistas: {
+    arm: 'shock', id: 'ga', label: 'Garrochistas', brief: ['Garrochistas', 'Garrochistas'], aliases: ['garrochista', 'lanceros'], nation: 'spanish',
+    cost: 480, limit: 2, men: 380, attack: 0.35, defense: 0.03, mp: 6, range: 1, standard: '#8a5a2b', attacks: 2, headlong: true,
+    trait: { label: 'Charge twice', detail: 'Garrochistas may attack twice in a turn, but they take the enemy\'s full return fire, where hussars take 40% of it.' },
+  },
+  guerrilleros: {
+    arm: 'light', id: 'gu', label: 'Guerrilleros', brief: ['Guerrilleros', 'Guerrilleros'], aliases: ['guerrillero', 'guerrillas', 'guerrilla', 'partida'], nation: 'spanish',
+    cost: 330, limit: 3, men: 500, attack: 0.14, defense: 0.05, mp: 4, range: 3, raids: 4,
+    trait: { label: 'Take his convoys', detail: 'While Guerrilleros stand within 4 tiles of an enemy supply node or Command Center, its supply is paid to you and not to the enemy.' },
+  },
+
+  // Bavaria
+  dragoons: {
+    arm: 'shock', id: 'dr', label: 'Bavarian Dragoons', brief: ['dragoon', 'dragoons'], aliases: ['taxis', 'minucci'], nation: 'bavarian',
+    cost: 510, limit: 2, men: 400, attack: 0.35, defense: 0.08, mp: 6, range: 1, against: { gun: 1.5, rocket: 1.5 }, gunPrize: 300,
+    trait: { label: 'Take the guns', detail: 'Bavarian Dragoons deal 50% more damage to guns and rockets, and a battery they destroy is captured for 300 supply.' },
+  },
+  mountain_riflemen: {
+    arm: 'light', id: 'mr', label: 'Mountain Riflemen', brief: ['Mountain Riflemen', 'Mountain Riflemen'], aliases: ['mountain rifles', 'riflemen', 'gebirgsschützen'], nation: 'bavarian',
+    cost: 390, limit: 2, men: 500, attack: 0.16, defense: 0.06, mp: 4, range: 3, ground: { mountain: { range: 1 } },
+    trait: { label: 'Deadly from a height', detail: 'From a hill, Mountain Riflemen shoot 4 tiles instead of 3.' },
+  },
+
+  // Saxony
+  garde_du_corps: {
+    arm: 'shock', id: 'gc', label: 'Garde du Corps', brief: ['Garde du Corps', 'Garde du Corps'], aliases: ['gardes du corps', 'life guard', 'life guards'], nation: 'saxon',
+    cost: 600, limit: 1, men: 400, attack: 0.36, defense: 0.1, mp: 6, range: 1, standard: '#dcb23c', stormsWorks: true,
+    trait: { label: 'Ride over earthworks', detail: 'Earthworks give an entrenched enemy no protection from the Garde du Corps. Palisades still protect a battery.' },
+  },
+  zastrow_cuirassiers: {
+    arm: 'shock', id: 'zc', label: 'Zastrow Cuirassiers', brief: ['cuirassier', 'cuirassiers'], aliases: ['zastrow'], nation: 'saxon',
+    cost: 660, limit: 1, men: 400, attack: 0.38, defense: 0.12, mp: 5, range: 1, standard: '#dcb23c', takesPrisoners: 1 / 3,
+    trait: { label: 'Take prisoners', detail: 'Infantry that a charge of the Zastrow Cuirassiers leaves with less than a third of its full strength lays down its arms, all of it.' },
+  },
+
+  // Sweden
+  finnish_infantry: {
+    arm: 'line', id: 'fi', label: 'Finnish Infantry', brief: ['Finnish', 'Finnish'], aliases: ['finns', 'finn', 'björneborg'], nation: 'swedish',
+    cost: 390, limit: 3, men: 1000, attack: 0.19, defense: 0.14, mp: 3, range: 2, steadfast: 0.5,
+    trait: { label: 'Fight on', detail: 'Losses do not weaken the blows of Finnish Infantry until half its men are gone.' },
+  },
+  horse_battery: {
+    arm: 'gun', id: 'hb', label: 'Wendes Horse Battery', brief: ['horse battery', 'horse batteries'], aliases: ['horse artillery', 'wendes', 'battery'], nation: 'swedish',
+    cost: 660, limit: 2, men: 150, attack: 0.37, defense: 0.03, mp: 4, range: 8, against: { gun: 2, rocket: 2, boat: 2 },
+    trait: { label: 'Silence the guns', detail: 'A Wendes Horse Battery does double damage to guns, rockets and gunboats, and keeps up with light infantry.' },
+  },
+
+  // Portugal
+  lusitanian_legion: {
+    arm: 'line', id: 'll', label: 'Lusitanian Legion', brief: ['Legion', 'Legion'], aliases: ['loyal lusitanian legion', 'lusitanian'], nation: 'portuguese',
+    cost: 390, limit: 3, men: 850, attack: 0.18, defense: 0.12, mp: 4, range: 2, walls: 2,
+    trait: { label: 'Hold a wide front', detail: 'Between the Lusitanian Legion and another line regiment in the same row or column, a gap of two tiles is closed to the enemy, where others close one.' },
+  },
+  ordenanca: {
+    arm: 'assault', id: 'or', label: 'Ordenança', brief: ['Ordenança', 'Ordenança'], aliases: ['ordenanças', 'levy', 'militia'], nation: 'portuguese',
+    cost: 210, men: 800, attack: 0.13, defense: 0.02, mp: 3, range: 2, steel: 'pikes', ground: { forest: { ambush: true }, mountain: { ambush: true } },
+    trait: { label: 'Ambush', detail: 'When the Ordenança attacks from woods or a hill, nobody hits back. In the open it is the weakest infantry in the field, and it cannot form a square.' },
+  },
+
+  // Denmark-Norway
+  gunboats: {
+    arm: 'boat', id: 'gb', label: 'Gunboats', brief: ['gunboats', 'gunboats'], aliases: ['gunboat', 'boat', 'boats'], nation: 'danish',
+    cost: 630, limit: 2, men: 160, attack: 0.35, defense: 0.1, mp: 4, range: 8, ground: { river: { mp: 1, cover: 0 } }, arrives: 'river',
+    trait: { label: 'Out of reach', detail: 'Gunboats move only along the river, 1 MP a tile and under its bridges. Cavalry cannot charge them, and infantry can only fire at them.' },
+  },
+  ski_battalion: {
+    arm: 'light', id: 'sk', label: 'Ski Battalion', brief: ['Ski Battalion', 'Ski Battalions'], aliases: ['ski', 'skis', 'skiers', 'ski troops', 'skiløbere'], nation: 'danish',
+    cost: 420, limit: 2, men: 500, attack: 0.15, defense: 0.06, mp: 5, range: 3, ground: { mountain: { mp: 1 }, river: { mp: 1 } },
+    trait: { label: 'No ground slows them', detail: 'A Ski Battalion crosses hills and rivers for 1 MP a tile, like an open field.' },
+  },
+
+  // Naples
+  real_africano: {
+    arm: 'line', id: 'ra', label: 'Real Africano', brief: ['Real Africano', 'Real Africano'], aliases: ['africano', 'royal african'], nation: 'neapolitan',
+    cost: 360, limit: 2, men: 1000, attack: 0.18, defense: 0.12, mp: 3, range: 2, scalesHeights: true,
+    trait: { label: 'Storm the heights', detail: 'Hills, villages, supply nodes and the Command Center give an enemy no cover from the Real Africano. Only woods do.' },
+  },
+  guards_of_honour: {
+    arm: 'shock', id: 'gh', label: 'Guards of Honour', brief: ['Guards of Honour', 'Guards of Honour'], aliases: ['guard of honour', 'guards of honor', 'guard of honor', 'honour guard', 'honor guard'], nation: 'neapolitan',
+    cost: 510, limit: 2, men: 400, attack: 0.34, defense: 0.07, mp: 6, range: 1, standard: '#a0244f', escorts: true,
+    trait: { label: 'Close escort', detail: 'The Guards of Honour, and every regiment of yours on the 8 tiles around them, cannot be taken in the flank.' },
+  },
 };
 
 export const UNIT_TYPES = Object.keys(UNITS) as UnitType[];
@@ -172,8 +317,11 @@ export const isShockCavalry = is('shock');
 /** Regiments of guns, which can stand behind palisades. */
 export const isGuns = is('gun');
 
-/** Guns and rockets: poor against earthworks, deadly to a packed square. */
-export const isArtillery = is('gun', 'rocket');
+/** Guns, rockets and gunboats: poor against earthworks, deadly to a packed square. */
+export const isArtillery = is('gun', 'rocket', 'boat');
+
+/** Regiments on the river: they cannot leave it, and nobody can come to blows with them. */
+export const isAfloat = is('boat');
 
 /** Whether an army may raise this kind of regiment. */
 export const mayField = (nation: Nation, type: UnitType) => (UNITS[type].nation ?? nation) === nation;
@@ -186,7 +334,10 @@ export const unitTypesFor = (nation: Nation) => UNIT_TYPES.filter(t => mayField(
  * same short name, `nation` decides: an army's own comes first.
  */
 export const parseUnitType = (input: string, nation?: Nation): UnitType | null => {
-  const t = input.trim().toLowerCase().replace(/ä/g, 'ae').replace(/[\s-]+/g, '_');
-  const named = UNIT_TYPES.filter(k => k === t || UNITS[k].aliases.includes(t));
+  const t = asWord(input);
+  const named = UNIT_TYPES.filter(k => [k, UNITS[k].label, ...UNITS[k].brief, ...UNITS[k].aliases].some(n => asWord(n) === t));
   return named.find(k => nation && mayField(nation, k)) ?? named[0] ?? null;
 };
+/** A name as it may be typed: any case, with spaces, hyphens or `_` between words, and with or without its accents (ä or ae alike). */
+const asWord = (name: string) =>
+  name.trim().toLowerCase().normalize('NFC').replace(/[äæ]/g, 'ae').replace(/[öø]/g, 'oe').replace(/ü/g, 'ue').normalize('NFD').replace(/\p{M}/gu, '').replace(/[\s-]+/g, '_');
