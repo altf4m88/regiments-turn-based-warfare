@@ -12,6 +12,10 @@ const Eagle = ({ heads, fill = '#1c1c20' }: { heads: 1 | 2; fill?: string }) => 
 const shieldPath = (x: number) => `M${x - 3.6} 5.8h7.2v5.2c0 2.4-1.6 3.8-3.6 4.6-2-.8-3.6-2.2-3.6-4.6z`;
 const Crown = ({ x }: { x: number }) => <path d={`M${x - 2.6} 5.4 ${x - 3.1} 2.9l1.7 1.2L${x} 2.2l1.4 1.9 1.7-1.2-.5 2.5z`} fill="#d9a93a" />;
 
+/** The squares of white and amaranth round Murat's flag. */
+const CHEQUER = [0, 1].flatMap(d => Array.from({ length: 15 }, (_, i) => Array.from({ length: 10 }, (_, j) => [i, j, d] as const)).flat())
+  .filter(([i, j, d]) => (i + j) % 2 === d && Math.min(i, j, 14 - i, 9 - j) === 0);
+
 /** The small flag beside an army's name (decoration only), as its banners in camp: the Union, the tricolour, the eagles, and the rest. */
 export function NationFlag({ nation, width = 30, className = '' }: { nation: Nation; width?: number; className?: string }) {
   return (
@@ -83,6 +87,37 @@ export function NationFlag({ nation, width = 30, className = '' }: { nation: Nat
           <path d="M0 1h30M0 5h30M0 9h30M0 13h30M0 17h30" stroke="#1f1d1c" strokeWidth="2" />
           <path d="M-1 0C11 1.6 23 9.6 28.6 21" stroke="#3f8f4c" strokeWidth="2.8" fill="none" />
           {[[8, 0.6], [14.4, 3], [20, 6.8], [24.6, 11.4], [28, 16.6]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="1.7" fill="#3f8f4c" />)}
+        </>
+      )}
+      {nation === 'swedish' && (
+        <>
+          <rect width="30" height="20" fill="#2f5c9c" />
+          <path d="M11 0v20M0 10h30" stroke="#ecc04a" strokeWidth="4" />
+        </>
+      )}
+      {nation === 'portuguese' && (
+        <>
+          <rect width="30" height="20" fill="#f4f1e8" />
+          <path d={shieldPath(15)} fill="#b3242c" stroke="#d9a93a" strokeWidth="0.8" />
+          <path d="M13.1 7.4h3.8v3.4c0 1.4-.8 2.1-1.9 2.6-1.1-.5-1.9-1.2-1.9-2.6z" fill="#f4f1e8" />
+          <path d="M15 8v4.4M13.6 10h2.8" stroke="#2f56a0" strokeWidth="1" strokeDasharray="1 0.6" />
+          <Crown x={15} />
+        </>
+      )}
+      {nation === 'danish' && (
+        <>
+          <rect width="30" height="20" fill="#b8272d" />
+          <path d="M11 0v20M0 10h30" stroke="#f3f0e8" strokeWidth="3.4" />
+        </>
+      )}
+      {nation === 'neapolitan' && (
+        <>
+          <rect width="30" height="20" fill="#5f97cb" />
+          {CHEQUER.map(([i, j, d]) => <rect key={`${i} ${j}`} x={i * 2} y={j * 2} width="2" height="2" fill={d ? '#a0244f' : '#f3f0e8'} />)}
+          <path d={shieldPath(15)} fill="#e3b53c" stroke="#d9a93a" strokeWidth="0.8" />
+          <path d="M11.7 6h6.6v3h-6.6z" fill="#2b4a94" />
+          <path d="M15 9v6c1.8-.8 3.2-2.1 3.2-4V9z" fill="#efeadd" />
+          <Crown x={15} />
         </>
       )}
     </svg>

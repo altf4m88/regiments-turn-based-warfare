@@ -150,6 +150,12 @@
   background: rgba(20, 20, 20, 0.18);
 }
 
+/* Edged in light on the dark label of a selected regiment, where a dark team colour would be lost. */
+.rg-label.sel .rg-bar {
+  background: rgba(228, 227, 224, 0.3);
+  outline: 1px solid rgba(228, 227, 224, 0.5);
+}
+
 .rg-bar i {
   display: block;
   height: 100%;

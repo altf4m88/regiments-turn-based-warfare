@@ -324,7 +324,7 @@ export class RegimentVisual {
     if (this.heavy || this.mounted) {
       const num = parseInt(data.name, 10) || 1;
       const guidon = !this.heavy;
-      const tex = makeFlagTexture(this.nation, data.standardColor, num, guidon);
+      const tex = makeFlagTexture(this.nation, data.standardColor, num, guidon, this.type);
       this.flag = guidon ? makeFlagMesh(tex, 0.25, 0.19, true) : makeFlagMesh(tex, 0.36, 0.31);
       ctx.group.add(this.flag);
     }
