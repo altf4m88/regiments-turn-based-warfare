@@ -113,6 +113,14 @@ export const mixPose = (a: Pose, b: Pose, k: number) => {
   mixHand(a.r, b.r, k);
 };
 
+/** The same stance with the weapon held `by` nearer its end, for one shorter than a musket. */
+const choked = (p: Pose, by: number): Pose => {
+  const q = clonePose(p);
+  q.w.add(new THREE.Vector3(0, 0, by).applyQuaternion(q.q));
+  for (const h of [q.l, q.r]) h.z -= by;
+  return q;
+};
+
 /** The infantry manual of arms. The butt is at −0.105 along a musket and the muzzle at 0.325. */
 export const FOOT = {
   // Shouldered at the left, the butt in the left hand.
@@ -133,6 +141,11 @@ export const FOOT = {
   // The musket clubbed: swung up by the barrel, and the butt brought down on the enemy.
   clubUp: pose({ w: [-0.108, 0.57, -0.028], dir: [0.26, -0.72, 0.52], up: [0, 0.5, 0.8], r: 0.2, l: 0.27, re: [-0.9, 0.2, -0.3], le: [0.8, 0.1, 0.3], torso: [-0.3, -0.12, -0.05], head: [0.22, 0.02, 0] }),
   clubDown: pose({ w: [-0.052, 0.27, 0.35], dir: [0.06, 0.2, -0.96], up: [0, 0.96, 0.2], r: 0.2, l: 0.27, re: [-0.9, -0.3, -0.4], le: [0.8, -0.6, 0], torso: [0.18, 0.42, 0], head: [-0.1, -0.22, 0] }),
+  // A pike or a scythe on its long staff: grounded by the right foot, sloped on the march, then levelled and driven home.
+  pikeOrder: pose({ w: [-0.1, 0.23, 0.036], dir: [0.03, 1, -0.015], up: [-0.3, 0, 1], r: 0.012, l: [0.079, 0.186, 0.006], re: [-0.8, -0.3, -0.6], head: [0, 0.02, 0] }),
+  pikeShoulder: pose({ w: [-0.078, 0.352, 0.03], dir: [0.03, 1, -0.3], up: [0, 0.3, 1], r: -0.125, l: [0.078, 0.188, 0.01], re: [-0.7, -0.5, -0.5] }),
+  pikeLevel: pose({ w: [-0.058, 0.262, 0.052], dir: [0.11, 0.1, 1], up: [0, 1, 0], r: -0.075, l: 0.06, re: [-0.9, 0, -0.8], le: [0.4, -1, 0.1], torso: [-0.6, 0.12, 0], head: [0.55, -0.06, 0] }),
+  pikeThrust: pose({ w: [-0.042, 0.286, 0.158], dir: [0.1, 0.08, 1], up: [0, 1, 0], r: -0.075, l: 0.035, re: [-0.8, 0.2, -0.7], le: [0.5, -1, 0], torso: [-0.35, 0.32, 0], head: [0.32, -0.18, 0] }),
   // A grenade: the match blown on, the arm drawn back, and the throw; the musket waits in the left hand.
   light: pose({ w: [0.08, 0.262, 0.05], dir: [0.12, 1, -0.02], up: [0.2, 0, 1], l: 0.01, r: [-0.034, 0.33, 0.112], le: [0.9, -0.3, -0.5], re: [-1, -0.6, 0], head: [-0.1, 0.24, 0] }),
   windup: pose({ w: [0.074, 0.268, 0.082], dir: [0.2, 1, 0.12], up: [0.2, 0, 1], l: 0.01, r: [-0.15, 0.425, -0.105], le: [0.9, -0.4, -0.3], re: [-0.8, -0.2, -0.7], torso: [-0.62, -0.16, -0.08], head: [0.5, -0.06, 0] }),
@@ -142,6 +155,9 @@ export const FOOT = {
   guard: pose({ w: [-0.052, 0.268, 0.072], dir: [0.2, 0.62, 0.9], up: [0, 0.9, -0.6], r: -0.01, l: 0.115, re: [-1, -0.2, -0.5], le: [0.5, -0.9, 0.1], torso: [-0.45, 0.04, 0], head: [0.42, 0, 0] }),
   limp: pose({ w: [-0.12, 0.2, 0.1], dir: [0.2, 0.1, 1], up: [0, 1, 0], l: [0.15, 0.3, 0.02], r: [-0.14, 0.38, 0.03], le: [0.4, 0.2, -0.8], re: [-0.4, -0.2, -0.8], head: [0.4, -0.2, 0.2] }),
 } as const;
+
+/** A blunderbuss clubbed, held by its shorter barrel. */
+export const SHORT_CLUB = { up: choked(FOOT.clubUp, 0.1), down: choked(FOOT.clubDown, 0.1) };
 
 /** Officers, colour-bearers, drummers and gunners. */
 export const STAFF = {

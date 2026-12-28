@@ -5,10 +5,10 @@ import { UNITS, isArtillery, isCavalry, isGuns, isHeavyInfantry, isLightInfantry
 import { TEAM } from '../../ui/teamColors';
 import { TILE, WATER_LEVEL, angleDelta, clamp, facingToHeading, smoothstep } from '../core/constants';
 import { hashString } from '../core/noise';
-import { FootKind, FootWeapon, COLOUR_HANG, MUSKET, ROCKET_TAIL, buildRocket } from '../models/soldierModels';
+import { FootKind, FootWeapon, COLOUR_HANG, MUSKET, PIKE_TIP, ROCKET_TAIL, buildRocket, isClubbed, isPole, muzzleReach } from '../models/soldierModels';
 import { GUIDON_HANG, HORSE_VARIANTS, LANCE_TIP, RiderBody, RiderWeapon, SABRE } from '../models/horseModels';
 import { GUNS, GunPiece, RACK, WHEEL_R, WHEEL_X, buildBatteryKit, buildGun, buildRocketCar, buildRocketKit, buildWheel } from '../models/gunModels';
-import { FOOT_KIT, footPart, footUniform, hasOwnUniform } from '../models/uniforms';
+import { footPart, footUniform, hasOwnUniform } from '../models/uniforms';
 import { buildEarthworks, buildPalisade } from '../models/fieldworks';
 import { disposeFlagMesh, makeFlagMesh, makeFlagTexture } from '../models/flags';
 import { Effects } from '../scene/effects';
@@ -20,7 +20,7 @@ import { BatchSet } from './batches';
 import { ContactShadows } from './contactShadows';
 import { FormationMode, RAMMING, Slot, TWIN_X, isFront, rankSlots, specialSlot } from './formations';
 import { LOOKS, Look, RIDER_ARMS, footWeapon } from './looks';
-import { FOOT, FootKit, MOUNTED, Pose, RiderKit, STAFF, Sink, clonePose, footKit, lieFlat, mixPose, onWeapon, pushDropped, pushFoot, pushRider, riderKit, weaponPoint } from './rig';
+import { FOOT, FootKit, MOUNTED, Pose, RiderKit, SHORT_CLUB, STAFF, Sink, clonePose, footKit, lieFlat, mixPose, onWeapon, pushDropped, pushFoot, pushRider, riderKit, weaponPoint } from './rig';
 
 type Role = 'rank' | 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon';
 
@@ -657,7 +657,10 @@ export class RegimentVisual {
     }
 
     // Musketry: line volley, skirmish fire or carbines from the saddle.
-    const ranks = this.figures.filter(f => f.role === 'rank' && !f.dying);
+    const men = this.figures.filter(f => f.role === 'rank' && !f.dying);
+    let ranks = men.filter(f => !isPole(f.arm));
+    // When all who had muskets are down, a pikeman takes one up from the ground.
+    if (!ranks.length && men.length && !this.mounted) { men[0].arm = 'oldmusket'; ranks = [men[0]]; }
     let shooters = ranks;
     if (this.heavy && this.data.isBoxFormation) {
       shooters = ranks.filter(f => {
@@ -1109,20 +1112,23 @@ export class RegimentVisual {
       return t < -0.05 ? [FOOT.windup, 13] : [FOOT.hurl, 30];
     }
     const ranks = this.rankTotal;
-    const front = isFront(this.mode, f.slot, ranks);
+    const front = isFront(this.mode, f.slot, ranks), pole = isPole(f.arm);
     if (now >= this.bayonets.from && now <= this.bayonets.to) {
       const c = f.cuts[0];
-      if (f.arm === 'oldmusket' && c) {
+      if (isClubbed(f.arm) && c) {
         // Without a bayonet they club their muskets and lay about them with the butt.
+        const { up, down } = f.arm === 'blunderbuss' ? SHORT_CLUB : { up: FOOT.clubUp, down: FOOT.clubDown };
         if (now > c.at + 0.4) f.cuts.shift();
-        return now >= c.at && now < c.at + 0.24 ? [FOOT.clubDown, 26] : [FOOT.clubUp, 15];
+        return now >= c.at && now < c.at + 0.24 ? [down, 26] : [up, 15];
       }
       if (c && now >= c.at) {
         if (now > c.at + 0.4) f.cuts.shift();
-        else if (now < c.at + 0.2) return [FOOT.thrust, 24];
+        else if (now < c.at + 0.2) return [pole ? FOOT.pikeThrust : FOOT.thrust, 24];
       }
-      return [FOOT.level, 9];
+      return [pole ? FOOT.pikeLevel : FOOT.level, 9];
     }
+    // A man with a pike or a scythe has nothing to fire: he waits, or marches, with it upright.
+    if (pole) return [marching ? FOOT.pikeShoulder : FOOT.pikeOrder, 5];
     if (f.aimFrom >= 0 && now >= f.aimFrom && now <= f.aimTo) {
       // The front rank drops to one knee so all three can fire.
       const low = !marching && front && (this.mode === 'square' || (this.mode === 'line' && ranks >= 9)) || (this.skirmisher && f.rnd < 0.42);
@@ -1280,7 +1286,7 @@ export class RegimentVisual {
       if (f.role === 'bearer' && this.flag && !f.dying) onWeapon(space, p, [0, 0, COLOUR_HANG], this.flag.position);
       if (f.fireAt >= 0 && now >= f.fireAt && !f.dying) {
         if (footPart(f.foot!) === 'gunner') f.fireAt = -1;
-        else this.discharge(f, space, w === 'rifle' && FOOT_KIT[this.nation].rifles ? 0.76 : 1, 1);
+        else this.discharge(f, space, muzzleReach(w, this.nation), w === 'blunderbuss' ? 1.35 : 1);
       }
       if (f.throwAt >= 0 && !f.dying) {
         if (f.throwTo) {
@@ -1296,7 +1302,7 @@ export class RegimentVisual {
       const c = f.cuts[0];
       if (c && !c.struck && now > c.at + 0.13 && !f.dying) {
         c.struck = true;
-        if (Math.random() < 0.3) ctx.effects.clash(onWeapon(space, p, [0, 0.008, MUSKET.tip], _v), _dir.set(Math.sin(f.heading), 0.3, Math.cos(f.heading)), 0.75);
+        if (Math.random() < 0.3) ctx.effects.clash(onWeapon(space, p, [0, 0.008, isPole(w) ? PIKE_TIP : MUSKET.tip], _v), _dir.set(Math.sin(f.heading), 0.3, Math.cos(f.heading)), 0.75);
       }
     }
     if (f.dropped) this.emitDropped(f, ctx.batches, lod, clamp((now - f.deathStart) / 0.55, 0, 1), this.sink);

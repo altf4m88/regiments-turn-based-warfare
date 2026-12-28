@@ -133,11 +133,21 @@ export const belgicShako = (b: GeoBuilder, plumeColor: string, cords = WHITE) =>
   plume(b, [0.0358, y + 0.084, 0.0165], 0.05, plumeColor, '#b3261e', 0.002);
 };
 
-/** The rifles' stovepipe shako with its green tuft and silver bugle horn. */
-export const stovepipe = (b: GeoBuilder, plumeColor: string) => {
+/** The rifles' stovepipe shako with its green tuft and silver bugle horn; the Lusitanian Legion's had an oval plate, a lettered band and a cockade instead. */
+export const stovepipe = (b: GeoBuilder, plumeColor: string, o: { plate?: string | null; cockade?: string[]; tip?: string } = {}) => {
   const y = BROW;
   b.surf('wool').lathe([[0.0348, y - 0.001], [0.0352, y + 0.007, BLACK, 'leather'], [0.0355, y + 0.0072, BLACK, 'wool'], [0.0362, y + 0.086], [0.035, y + 0.088], [0.001, y + 0.087]], 18, BLACK, { p: [0, 0, -0.0015], caps: false });
   hatPeak(b);
+  if (o.plate) {
+    if (b.lod < 2) {
+      b.surf('brass').lathe([[0.0362, y + 0.0085], [0.0366, y + 0.0095], [0.0367, y + 0.0165], [0.0363, y + 0.0175]], 18, o.plate, { p: [0, 0, -0.0015], caps: false });
+      b.ball(1, o.plate, { p: [0, y + 0.0405, 0.0344], s: [0.0112, 0.0148, 0.0032] }, 2).ball(1, GOLD, { p: [0, y + 0.0405, 0.0372], s: [0.0052, 0.0078, 0.0016] }, 1);
+      if (b.lod === 0) for (const x of [-0.0105, 0, 0.0105]) b.surf('iron').box(0.0036, 0.0048, 0.0012, '#5d4a26', { p: [x, y + 0.013, Math.sqrt(0.0372 ** 2 - x * x) - 0.0012] }); // the initials L.L.L.
+      b.surf('paint');
+      o.cockade?.forEach((c, i) => b.ball(1, c, { p: [0, y + 0.0735, 0.0345 + i * 0.0012], s: [0.0078 - i * 0.0034, 0.0078 - i * 0.0034, 0.0026] }, 1));
+    }
+    return plume(b, [0, y + 0.0815, 0.0325], 0.056, plumeColor, plumeColor, 0, 1.1, o.tip);
+  }
   if (b.lod < 2) {
     b.surf('steel').add(new THREE.TorusGeometry(0.0068, 0.0017, 4, 10, Math.PI * 1.35), STEEL, { p: [0, y + 0.042, 0.0358], r: [0, 0, 0.8] });
     b.surf('linen').rod([-0.0365, y + 0.075, 0.004], [-0.038, y + 0.034, 0.006], 0.0018, '#3f7a4c', 4);
@@ -722,16 +732,19 @@ export interface ShakoTrim {
   stays?: boolean;
   scales?: boolean;
   rim?: boolean;
-  /** A shield of this metal in front; and the loop that holds the cockade. */
+  /** A shield or a lozenge of this metal in front; and the loop that holds the cockade. */
   shield?: string;
+  lozenge?: string;
   loop?: string;
+  /** Austrian oak leaves at the left. */
+  sprig?: boolean;
 }
 
 /**
  * A shako of the pattern that spread from France to the lesser powers: a felt crown widening to its top, with a peak, a
- * cockade, cords, and a plume of a given height, or a pompon in its place.
+ * cockade, cords, and a plume of a given height, or a pompon in its place (or neither, if no colour is given).
  */
-export const plainShako = (b: GeoBuilder, o: ShakoTrim & { plume: string; base?: string; tip?: string; height?: number; cords?: string; twist?: string; cockade?: string[] }) => {
+export const plainShako = (b: GeoBuilder, o: ShakoTrim & { plume?: string; base?: string; tip?: string; height?: number; cords?: string; twist?: string; cockade?: string[] }) => {
   const y = BROW, body = o.body ?? BLACK, edge = o.bands ?? BLACK, trim: Surface = o.bands ? 'linen' : 'leather';
   b.surf('wool').lathe([
     [0.0346, y - 0.001, edge, trim], [0.0352, y + 0.0062, body, 'wool'], [0.0364, y + 0.03], [0.0388, y + 0.056], [0.0416, y + 0.0725],
@@ -750,14 +763,122 @@ export const plainShako = (b: GeoBuilder, o: ShakoTrim & { plume: string; base?:
       { c: [0, y + 0.0155, z - 0.0008], a: 0.0022, b: 0.0016 }, { c: [0, y + 0.0225, z], a: 0.0088, b: 0.0022, n: 3 }, { c: [0, y + 0.0375, z + 0.0012], a: 0.0112, b: 0.0024, n: 3.4 }, { c: [0, y + 0.0405, z + 0.0014], a: 0.0118, b: 0.0024, n: 3.4 },
       { c: [0, y + 0.0412, z + 0.0014], a: 0.0062, b: 0.0022 }, { c: [0, y + 0.0472, z + 0.0022], a: 0.0068, b: 0.0022 },
     ], 8, o.shield, { caps: true });
+    if (o.lozenge) b.surf('brass').box(0.0212, 0.0212, 0.0028, o.lozenge, { p: [0, y + 0.0285, z + 0.0006], r: [-0.1, 0, Math.PI / 4] }).ball(1, GOLD, { p: [0, y + 0.0285, z + 0.0022], s: [0.0052, 0.0062, 0.0018] }, 1);
     if (o.cockade) {
-      const h = o.shield ? 0.0635 : 0.056, out = o.shield ? 0.0402 : 0.0384;
+      const plate = o.shield ?? o.lozenge, h = plate ? 0.0635 : 0.056, out = plate ? 0.0402 : 0.0384;
       if (o.loop) b.surf(o.loop === BRASS ? 'brass' : 'linen').limb([0, y + h, out + 0.0012], [0, y + 0.0265, z + 0.0008], 0.0058, 0.0022, o.loop).surf('brass').ball(0.0034, o.loop, { p: [0, y + 0.0265, z + 0.002] }, 0);
       b.surf('paint');
       o.cockade.forEach((c, i) => b.ball(1, c, { p: [0, y + h, out + i * 0.0012], s: [0.0074 - i * 0.0027, 0.0074 - i * 0.0027, 0.0026], r: [-0.14, 0, 0] }, 1));
     }
   }
   if (o.cords) shakoCords(b, o.cords, 0.0418, y + 0.067, 0.018, 0.05, o.twist);
+  if (o.sprig) { const at = b.mark(); oakSprig(b, [0, 0, 0]); b.place(at, { p: [0.0405, y + 0.0555, 0.0115], r: [0.1, 0.5, -0.12], s: [1.25, 1.3, 1.25] }); }
+  if (!o.plume) return;
   if (o.height) plume(b, [0, y + 0.0775, 0.0365], o.height, o.plume, o.base ?? o.plume, 0, 1.05, o.tip);
   else b.surf('fur').ball(0.0102, o.plume, { p: [0, y + 0.087, 0.0355] }, 1);
+};
+
+/** The make of a round hat: what shape it is, and what is tied about it. */
+export interface RoundHat {
+  /** Its crown from the brow to the top, as [radius, height] pairs. */
+  crown: [number, number][];
+  /** How wide the brim is, and how far it curls up before and behind, at the right, and at the left: 0 is flat, 1 stands straight up at its edge. */
+  brim: [wide: number, ends: number, right: number, left: number];
+  felt?: string;
+  /** Lacquered rather than plain felt. */
+  lacquer?: boolean;
+  /** A ribbon round the foot of the crown (or a cord with two tassels), and binding along the brim. */
+  band?: string;
+  cord?: boolean;
+  edge?: string;
+  /** A rosette or bow at the left, its colours from the rim inwards. */
+  bow?: string[];
+  /** Where a feather stands (radians round from the front to the left), how high and how thick it is, and how far up the crown its foot is; and whether it is a few loose cock's feathers. */
+  feather?: [turn: number, h: number, fat: number, foot?: number];
+  cock?: boolean;
+  /** A kerchief under it, knotted at the back of the head. */
+  kerchief?: string;
+}
+
+/** A kerchief tied round the head, its ends hanging from the knot down the neck: over the whole skull, or only what shows beneath a hat. */
+export const headKerchief = (b: GeoBuilder, color: string, under = false) => {
+  const y = BROW;
+  b.surf('linen').lathe(under
+    ? [[0.0312, y - 0.0155], [0.0342, y - 0.0125], [0.0356, y - 0.004], [0.0352, y + 0.004]]
+    : [[0.0322, y - 0.0125], [0.0346, y - 0.0095], [0.0352, y + 0.002], [0.0328, y + 0.0125], [0.0262, y + 0.0212], [0.0148, y + 0.0268], [0.001, y + 0.0282]], 16, color, { p: [0, 0, -0.0015], caps: false });
+  if (b.lod > 1) return;
+  // The knot, and two ends of unequal length.
+  b.ball(1, color, { p: [0.001, y - 0.0085, -0.0372], s: [0.0062, 0.0052, 0.0046] }, 1);
+  for (const [s, len] of [[1, 0.052], [-1, 0.043]]) b.sheet((u, v) => [s * (0.0012 + v * 0.0085) + (u - 0.5) * (0.0055 + v * 0.0088), y - 0.009 - v * len, -0.0382 - Math.sin(v * 2.4) * 0.0062 - (u - 0.5) * s * 0.003], 2, 4, color);
+};
+
+/** A round hat of felt or lacquer, a soldier's or a countryman's: its crown and brim take any shape, with a band, a rosette, a feather, or a kerchief beneath. */
+export const brimmedHat = (b: GeoBuilder, hat: RoundHat, o: { plume: string; base?: string; tip?: string }) => {
+  const y = BROW - 0.001, felt = hat.felt ?? '#2a2824', [wide, ends, right, left] = hat.brim, foot = hat.crown[0][0];
+  const around = (h: number) => {
+    const i = Math.max(1, hat.crown.findIndex(c => c[1] >= h)), [r0, h0] = hat.crown[i - 1], [r1, h1] = hat.crown[i];
+    return r0 + (r1 - r0) * Math.min(1, Math.max(0, (h - h0) / Math.max(1e-5, h1 - h0)));
+  };
+  if (hat.kerchief) headKerchief(b, hat.kerchief, true);
+  b.surf(hat.lacquer ? 'leather' : 'wool').lathe(hat.crown.map(([r, h]) => [r, y + h]), 20, felt, { p: [0, 0, -0.0015], caps: false });
+  // The brim curls along an arc, more or less of it on each side.
+  const brim = (t: number, v: number, lift = 0): V3 => {
+    const s = Math.sin(t), curl = (ends * (1 - s * s) + (s > 0 ? left : right) * s * s) * Math.PI / 2 + 1e-4;
+    const r = foot - 0.001 + wide * Math.sin(curl * v) / curl, a = curl * v;
+    return [s * (r - Math.sin(a) * lift), y + 0.0012 + wide * (1 - Math.cos(a)) / curl + Math.cos(a) * lift, Math.cos(t) * (r - Math.sin(a) * lift) - 0.0015];
+  };
+  b.sheet((u, v) => brim(u * Math.PI * 2, v), 26, 3, felt, '#35312b');
+  if (hat.edge && b.lod < 2) for (const lift of [0.0006, -0.0006]) b.surf('linen').sheet((u, v) => brim(u * Math.PI * 2, 0.86 + v * 0.16, lift), 26, 1, hat.edge);
+  if (b.lod < 2) {
+    if (hat.band && hat.cord) {
+      b.surf('wool').lathe([[around(0.004) + 0.0006, y + 0.003], [around(0.006) + 0.0026, y + 0.0052], [around(0.009) + 0.0006, y + 0.0078]], 18, hat.band, { p: [0, 0, -0.0015], caps: false });
+      for (const s of [-1, 1]) b.rod([0.031 + s * 0.002, y + 0.0055, 0.0195 + s * 0.0045], [0.0405 + s * 0.0022, y + 0.0045, 0.0215 + s * 0.007], 0.0013, hat.band, 4).ball(1, hat.band, { p: [0.0432 + s * 0.0022, y + 0.0042, 0.0218 + s * 0.0076], s: [0.0046, 0.003, 0.003] }, 1);
+    } else if (hat.band) b.surf('linen').lathe([[around(0.0035) + 0.0008, y + 0.0032], [around(0.0115) + 0.0008, y + 0.0115]], 20, hat.band, { p: [0, 0, -0.0015], caps: false });
+    if (hat.bow) {
+      // Pinned to the brim where that stands up, else to the crown above the band.
+      const up = left > 0.85, p: V3 = up ? brim(Math.PI / 2, 0.78, -0.0016) : [around(0.017) + 0.0012, y + 0.017, -0.0015];
+      b.surf('paint');
+      hat.bow.forEach((c, i) => { const r = 0.0082 - i * 0.0027; b.ball(1, c, { p: [p[0] + i * 0.0011, p[1], p[2] + 0.002], s: [0.0022, r, r] }, 1); });
+      if (hat.bow.length > 2 && b.lod === 0) for (const s of [-1, 1]) b.surf('linen').limb([p[0] + 0.0008, p[1] - 0.004, p[2] + 0.002 + s * 0.002], [p[0] + 0.0014, p[1] - 0.0145, p[2] + 0.002 + s * 0.0065], 0.0018, 0.0052, hat.bow[s > 0 ? 0 : 1]);
+    }
+  }
+  if (!hat.feather) return;
+  const [turn, h, fat, up = 0.011] = hat.feather, r = around(up) + 0.0032, at: V3 = [Math.sin(turn) * r, y + up, Math.cos(turn) * r - 0.0015];
+  if (hat.cock) {
+    // Long tail feathers curling over backwards.
+    for (const [k, len, back] of [[0, 1, 0.024], [1, 0.84, 0.034], [2, 0.7, 0.015]]) {
+      const p = (v: number): V3 => [at[0] + 0.002 + k * 0.0012 + v * 0.0035, at[1] + h * len * Math.sin(v * 1.9) * 1.04, at[2] - k * 0.0022 - back * v * v];
+      const n = b.lod === 0 ? 5 : 3;
+      b.surf('fur').loft(Array.from({ length: n + 1 }, (_, i) => { const v = i / n; return { c: p(v), a: 0.0011 + 0.0011 * Math.sin(v * Math.PI), b: 0.0014 + 0.0038 * fat * 2 * Math.sin(Math.min(1, v * 1.15) * Math.PI) }; }), 5, k === 1 ? '#2f3a35' : o.plume, { ref: [0, 0, 1], caps: true });
+    }
+  } else plume(b, at, h, o.plume, o.base ?? o.plume, 0.004 * Math.sin(turn), fat, o.tip);
+};
+
+/** A countryman's knitted cap, its long end folded over to the right with a tassel. */
+export const woolCap = (b: GeoBuilder, color: string, band: string) => {
+  const y = BROW;
+  b.surf('wool').loft([
+    { c: [0, y - 0.006, -0.0015], a: 0.0338, b: 0.0366, color: band }, { c: [0, y - 0.001, -0.0015], a: 0.0352, b: 0.0372, color: band }, { c: [0, y + 0.0085, -0.0018], a: 0.0348, b: 0.0366, color },
+    { c: [-0.0015, y + 0.0235, -0.002], a: 0.0312, b: 0.0326 }, { c: [-0.0085, y + 0.0385, -0.0025], a: 0.0228, b: 0.0246 }, { c: [-0.0232, y + 0.0425, -0.003], a: 0.0152, b: 0.0178 }, { c: [-0.0365, y + 0.0312, -0.0035], a: 0.0112, b: 0.0142 },
+    { c: [-0.0425, y + 0.0135, -0.004], a: 0.0078, b: 0.0106 }, { c: [-0.0442, y - 0.002, -0.004], a: 0.0032, b: 0.0042 },
+  ], 14, color, { caps: 'end' });
+  if (b.lod < 2) b.surf('fur').ball(1, band, { p: [-0.0445, y - 0.0085, -0.004], s: [0.0044, 0.0072, 0.0048] }, 1);
+};
+
+/** The Norwegian skiers' cap: low and round without a peak, its front raised to an arch that bears the lion of Norway, with a feather at the left. */
+export const skiCap = (b: GeoBuilder, o: { plume: string; tip?: string; badge: string }) => {
+  const y = BROW;
+  b.surf('wool').lathe([[0.0348, y - 0.004], [0.0357, y - 0.0015], [0.0362, y + 0.021], [0.0342, y + 0.0315], [0.0255, y + 0.0375], [0.001, y + 0.0392]], 18, BLACK, { p: [0, 0, -0.0015], caps: false });
+  b.sheet((u, v) => {
+    const t = (u - 0.5) * 2.5, k = Math.abs(u - 0.5) * 2, h = 0.027 + 0.0285 * Math.pow(1 - Math.pow(k, 2.4), 0.8), r = 0.0374 - v * 0.0012;
+    return [Math.sin(t) * r, y - 0.003 + v * h, Math.cos(t) * r - 0.0012];
+  }, 14, 3, '#2b2723', '#35312b');
+  if (b.lod < 2) {
+    // The lion, crowned and striding, axe in paw.
+    const z = 0.0376, c = o.badge;
+    b.surf('brass').limb([-0.0078, y + 0.0262, z - 0.0008], [0.0068, y + 0.0292, z - 0.0006], 0.0062, 0.0022, c).ball(1, c, { p: [0.0098, y + 0.0342, z - 0.0008], s: [0.0042, 0.0044, 0.0022] }, 1);
+    for (const [x0, x1] of [[-0.0072, -0.0102], [-0.0052, -0.0038], [0.0048, 0.0028], [0.0066, 0.0112]]) b.limb([x0, y + 0.0258, z - 0.0006], [x1, y + 0.0165, z - 0.0004], 0.0025, 0.0018, c);
+    if (b.lod === 0) b.limb([-0.0078, y + 0.0275, z - 0.0009], [-0.0132, y + 0.0355, z - 0.0032], 0.0018, 0.0016, c).limb([-0.0132, y + 0.0355, z - 0.0032], [-0.0098, y + 0.0402, z - 0.0022], 0.0022, 0.0016, c);
+  }
+  plume(b, [0.0322, y + 0.0165, 0.0165], 0.082, o.plume, o.plume, 0.005, 1.3, o.tip);
 };

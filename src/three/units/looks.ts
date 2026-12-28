@@ -40,33 +40,33 @@ export const LOOKS: Record<UnitType, Look> = {
   volunteer_jaeger: { rank: 'volunteerJaeger', figures: 11, mode: 'skirmish', speed: 2.1, glyph: '⁘', officer: 'lightOfficer' },
   cossacks: { rank: 'cossack', figures: 6, mode: 'loose', speed: 3.6, glyph: '➹' },
   position_battery: { rank: 'gunner', figures: 8, mode: 'twinbattery', speed: 1.1, glyph: '◉', pieces: ['heavy', 'unicorn'] },
-  grenzer: { rank: 'line', figures: 21, mode: 'line', speed: 1.9, glyph: '◢', bearer: 'bearer', officer: 'officer', drummer: 'drummer' },
+  grenzer: { rank: 'grenzer', figures: 21, mode: 'line', speed: 1.9, glyph: '◢', bearer: 'grenzerBearer', officer: 'grenzerOfficer', drummer: 'grenzerDrummer' },
   cavalry_battery: { rank: 'gunner', figures: 4, mode: 'battery', speed: 2.4, glyph: '⊙', pieces: ['field'] },
   krakusi: { rank: 'hussar', figures: 6, mode: 'loose', speed: 3.6, glyph: '⚔' },
   cuirassiers: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.2, glyph: '◈' },
   garrochistas: { rank: 'hussar', figures: 6, mode: 'loose', speed: 3.6, glyph: '»' },
-  guerrilleros: { rank: 'light', figures: 10, mode: 'skirmish', speed: 2.1, glyph: '¤', officer: 'lightOfficer' },
+  guerrilleros: { rank: ['guerrillero', 'guerrilleroBlue', 'guerrilleroShirt'], figures: 10, mode: 'skirmish', speed: 2.1, glyph: '¤', officer: 'guerrilleroChief', arms: ['oldmusket', 'oldmusket', 'blunderbuss', 'musket'] },
   dragoons: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.4, glyph: '✪' },
-  mountain_riflemen: { rank: 'light', figures: 10, mode: 'skirmish', speed: 2.1, glyph: '▲', officer: 'lightOfficer' },
+  mountain_riflemen: { rank: ['mountainVolunteer', 'mountaineer', 'mountainVolunteer', 'mountaineerGrey'], figures: 10, mode: 'skirmish', speed: 2.1, glyph: '▲', officer: 'mountainOfficer' },
   garde_du_corps: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.4, glyph: '♛' },
   zastrow_cuirassiers: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.2, glyph: '❖' },
-  finnish_infantry: { rank: 'line', figures: 24, mode: 'line', speed: 1.7, glyph: '≡', bearer: 'bearer', officer: 'officer', drummer: 'drummer' },
+  finnish_infantry: { rank: 'finn', figures: 24, mode: 'line', speed: 1.7, glyph: '≡', bearer: 'finnBearer', officer: 'finnOfficer', drummer: 'finnDrummer' },
   horse_battery: { rank: 'gunner', figures: 4, mode: 'battery', speed: 2.4, glyph: '◎', pieces: ['field'] },
-  lusitanian_legion: { rank: 'line', figures: 21, mode: 'line', speed: 1.9, glyph: '↔︎', officer: 'officer', drummer: 'drummer' },
-  ordenanca: { rank: 'light', figures: 18, mode: 'line', speed: 1.8, glyph: '♣︎' },
+  lusitanian_legion: { rank: 'legionary', figures: 21, mode: 'line', speed: 1.9, glyph: '↔︎', officer: 'legionOfficer', drummer: 'legionDrummer' },
+  ordenanca: { rank: ['levyman', 'levymanCap', 'levymanFleece', 'levyman', 'levymanCap', 'levymanFleece', 'levymanCap'], figures: 18, mode: 'line', speed: 1.8, glyph: '♣︎', arms: ['musket', 'pike', 'pike', 'musket', 'scythe', 'pike', 'pike'] },
   gunboats: { rank: 'gunner', figures: 4, mode: 'battery', speed: 1.6, glyph: '≈', pieces: ['field'] },
-  ski_battalion: { rank: 'light', figures: 10, mode: 'skirmish', speed: 2.5, glyph: '❄︎', officer: 'lightOfficer' },
-  real_africano: { rank: 'line', figures: 24, mode: 'line', speed: 1.7, glyph: '♜', bearer: 'bearer', officer: 'officer', drummer: 'drummer' },
+  ski_battalion: { rank: 'skier', figures: 10, mode: 'skirmish', speed: 2.5, glyph: '❄︎', officer: 'skiOfficer' },
+  real_africano: { rank: 'africano', figures: 24, mode: 'line', speed: 1.7, glyph: '♜', bearer: 'africanoBearer', officer: 'africanoOfficer', drummer: 'africanoDrummer' },
   guards_of_honour: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.4, glyph: '✧' },
 };
 
 /** What a man carries by his part in the regiment. A gunner's tool goes by his place at the gun instead. */
 const CARRIES: Record<FootPart, FootWeapon | null> = {
-  ranker: 'musket', skirmisher: 'rifle', officer: 'sword', bearer: 'colour', drummer: null, gunner: null,
+  ranker: 'musket', skirmisher: 'rifle', irregular: 'oldmusket', officer: 'sword', bearer: 'colour', drummer: null, gunner: null,
 };
 
 /** Those who carry something else. */
-const OWN_ARMS: Partial<Record<FootKind, FootWeapon>> = { landwehr: 'oldmusket' };
+const OWN_ARMS: Partial<Record<FootKind, FootWeapon>> = { landwehr: 'oldmusket', mountaineer: 'rifle', mountaineerGrey: 'rifle' };
 
 export const footWeapon = (kind: FootKind) => OWN_ARMS[kind] ?? CARRIES[footPart(kind)];
 
