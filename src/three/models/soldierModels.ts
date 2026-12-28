@@ -76,7 +76,7 @@ export const collarPiping = (b: GeoBuilder, color: string, dy = 0) => {
   }, 14, 1, color);
 };
 
-const buttons = (b: GeoBuilder, skin: Skin, u: number, y0: number, y1: number, n: number, color = BRASS) => {
+export const buttons = (b: GeoBuilder, skin: Skin, u: number, y0: number, y1: number, n: number, color = BRASS) => {
   if (b.lod > 0) return;
   b.surf('brass');
   for (let i = 0; i < n; i++) {
@@ -138,10 +138,10 @@ export const closedCoat = (b: GeoBuilder, skin: Skin, coat: string, button: stri
 };
 
 /** Cloth straps from the collar out over the points of the shoulders. */
-export const shoulderStraps = (b: GeoBuilder, color: string, dy = 0, edge?: string) => {
+export const shoulderStraps = (b: GeoBuilder, color: string, dy = 0, edge?: string, surf: 'wool' | 'brass' | 'steel' = 'wool') => {
   const line: [number, number][] = [[0.023, 0.3656], [0.036, 0.3588], [0.05, 0.3562], [0.064, 0.3562], [0.0745, 0.3512]];
   const lay = (wide: number, lift: number, c: string) => {
-    for (const s of [-1, 1]) b.surf('wool').sheet((u, v) => {
+    for (const s of [-1, 1]) b.surf(surf).sheet((u, v) => {
       const k = Math.min(3.999, v * 4), i = Math.floor(k), f = k - i;
       return [s * (line[i][0] + (line[i + 1][0] - line[i][0]) * f), line[i][1] + (line[i + 1][1] - line[i][1]) * f + dy + lift, (u - 0.5) * (0.0135 + v * 0.004) * s * wide];
     }, 1, 4, c);
@@ -339,18 +339,18 @@ const accoutrements = (b: GeoBuilder, kind: FootKind, u: FootUniform, canteen?: 
 };
 
 /** A short jacket hanging open over a waistcoat and a shirt unbuttoned at the throat, its collar turned down over the jacket's. */
-const openJacket = (b: GeoBuilder, skin: Skin, coat: string, { waistcoat, shirt, edge = coat }: NonNullable<FootUniform['open']>) => {
+export const openJacket = (b: GeoBuilder, skin: Skin, coat: string, { waistcoat, shirt, edge = coat }: NonNullable<FootUniform['open']>, dy = 0) => {
   const half = (v: number) => 1 - 0.42 * v * v; // of the opening, waist to throat
-  b.surf('wool').patch(skin, -0.088, 0.088, 0.242, 0.355, 0.0014, 6, 7, waistcoat, (u, v) => [0.5 + (u - 0.5) * half(v), v]);
-  b.surf('linen').patch(skin, -0.06, 0.06, 0.31, 0.366, 0.0024, 4, 4, shirt, (u, v) => [0.5 + (u - 0.5) * (0.18 + 0.82 * v), v]);
+  b.surf('wool').patch(skin, -0.088, 0.088, 0.242 + dy, 0.355 + dy, 0.0014, 6, 7, waistcoat, (u, v) => [0.5 + (u - 0.5) * half(v), v]);
+  b.surf('linen').patch(skin, -0.06, 0.06, 0.31 + dy, 0.366 + dy, 0.0024, 4, 4, shirt, (u, v) => [0.5 + (u - 0.5) * (0.18 + 0.82 * v), v]);
   b.sheet((u, v) => {
     const t = (0.055 + u * 0.89) * Math.PI * 2, r = 0.0212 + v * 0.0135;
-    return [Math.sin(t) * r, 0.3725 - v * 0.0115 + (1 - Math.abs(u - 0.5) * 2) * 0.002, Math.cos(t) * r * 0.94 + 0.0005];
+    return [Math.sin(t) * r, 0.3725 + dy - v * 0.0115 + (1 - Math.abs(u - 0.5) * 2) * 0.002, Math.cos(t) * r * 0.94 + 0.0005];
   }, 14, 2, shirt);
   if (b.lod > 1) return;
-  for (const s of [-1, 1]) b.surf('wool').strap(skin, [[s * 0.09, 0.242], [s * 0.083, 0.28], [s * 0.07, 0.318], [s * 0.055, 0.352]], 0.0062, 0.0042, edge, 8);
-  buttons(b, skin, 0, 0.252, 0.305, 5);
-  for (const s of [-1, 1]) buttons(b, skin, s * 0.102, 0.256, 0.332, 5, '#c9ccd1'); // filigree down the jacket's edge
+  for (const s of [-1, 1]) b.surf('wool').strap(skin, [[s * 0.09, 0.242 + dy], [s * 0.083, 0.28 + dy], [s * 0.07, 0.318 + dy], [s * 0.055, 0.352 + dy]], 0.0062, 0.0042, edge, 8);
+  buttons(b, skin, 0, 0.252 + dy, 0.305 + dy, 5);
+  for (const s of [-1, 1]) buttons(b, skin, s * 0.102, 0.256 + dy, 0.332 + dy, 5, '#c9ccd1'); // filigree down the jacket's edge
 };
 
 /** A shepherd's jerkin of sheepskin with the wool outwards, open down the front. */
@@ -646,6 +646,9 @@ export const buildUpperArm = (coat: string, shoulders: FootUniform['shoulders'],
     const { color, fringe } = shoulders;
     if (fringe) b.loft([{ c: [0, -0.009, 0], a: 0.0215, b: 0.0215 }, { c: [0, 0.006, 0], a: 0.0208, b: 0.0208 }, { c: [0, 0.0135, 0], a: 0.0185, b: 0.0185 }], 16, color, { ringColors: x => (Math.floor(x * 16) % 2 ? fringe : color) });
     else b.lathe([[0.0215, -0.009], [0.0208, 0.006], [0.0185, 0.0135]], 12, color, { caps: false });
+  } else if (shoulders.kind === 'scales') {
+    // A crescent of metal over the point of the shoulder, the last of a strap of scales.
+    b.surf(shoulders.color === BRASS ? 'brass' : 'steel').ball(1, shoulders.color, { p: [0, 0.0145, 0], s: [0.0198, 0.0052, 0.0192] }, 1).lathe([[0.0196, 0.0062], [0.0222, 0.0078], [0.0226, 0.0108], [0.0192, 0.0142]], 14, shoulders.color, { caps: false });
   } else if (shoulders.kind === 'tuft') {
     b.surf('fur').ball(1, shoulders.color, { p: [0, 0.008, 0], s: [0.0198, 0.0072, 0.0205] }, 1);
   } else if (shoulders.kind === 'nest') {

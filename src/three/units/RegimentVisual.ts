@@ -6,11 +6,11 @@ import { TEAM } from '../../ui/teamColors';
 import { TILE, WATER_LEVEL, angleDelta, clamp, facingToHeading, smoothstep } from '../core/constants';
 import { hashString } from '../core/noise';
 import { FootKind, FootWeapon, COLOUR_HANG, MUSKET, PIKE_TIP, ROCKET_TAIL, buildRocket, isClubbed, isPole, muzzleReach } from '../models/soldierModels';
-import { GUIDON_HANG, HORSE_VARIANTS, LANCE_TIP, RiderBody, RiderWeapon, SABRE } from '../models/horseModels';
+import { GUIDON_HANG, HORSE_VARIANTS, LANCE_TIP, RiderBody, RiderWeapon, bladeOf } from '../models/horseModels';
 import { GUNS, GunPiece, RACK, WHEEL_R, WHEEL_X, buildBatteryKit, buildGun, buildRocketCar, buildRocketKit, buildWheel } from '../models/gunModels';
 import { footPart, footUniform, hasOwnUniform } from '../models/uniforms';
 import { buildEarthworks, buildPalisade } from '../models/fieldworks';
-import { disposeFlagMesh, makeFlagMesh, makeFlagTexture } from '../models/flags';
+import { disposeFlagMesh, isSquare, makeFlagMesh, makeFlagTexture } from '../models/flags';
 import { Effects } from '../scene/effects';
 import { BattleAudio } from '../scene/audio';
 import { Obstacles } from '../world/obstacles';
@@ -276,11 +276,11 @@ export class RegimentVisual {
     ctx.group.add(this.label);
     this.updateLabel();
 
-    if (this.heavy || this.mounted) {
+    if (this.heavy || this.mounted && !this.look.standard) {
       const num = parseInt(data.name, 10) || 1;
       const guidon = !this.heavy;
       const tex = makeFlagTexture(this.nation, data.standardColor, num, guidon, this.type);
-      this.flag = guidon ? makeFlagMesh(tex, 0.25, 0.19, true) : makeFlagMesh(tex, 0.36, 0.31);
+      this.flag = !guidon ? makeFlagMesh(tex, 0.36, 0.31) : isSquare(this.type) ? makeFlagMesh(tex, 0.205, 0.195) : makeFlagMesh(tex, 0.25, 0.19, true);
       ctx.group.add(this.flag);
     }
   }
@@ -288,7 +288,7 @@ export class RegimentVisual {
   // -- setup -----------------------------------------------------------------
 
   private specialRoles(): Role[] {
-    if (this.mounted) return ['guidon'];
+    if (this.mounted) return this.look.standard === 'none' ? [] : ['guidon'];
     if (isArtillery(this.data)) return this.look.pieces?.[1] ? ['gun', 'gun2'] : ['gun'];
     return (['bearer', 'officer', 'drummer'] as const).filter(r => this.look[r]);
   }
@@ -307,14 +307,14 @@ export class RegimentVisual {
       foot,
       arm,
       rider,
-      horse: Math.random() < 0.42 ? 0 : Math.random() < 0.55 ? 1 : Math.random() < 0.72 ? 2 : HORSE_VARIANTS - 1,
+      horse: look.horses ? look.horses[this.made % look.horses.length] : Math.random() < 0.42 ? 0 : Math.random() < 0.55 ? 1 : Math.random() < 0.72 ? 2 : HORSE_VARIANTS - 1,
       gun,
       x: 0, z: 0, heading: 0, slot: 0,
       phase: Math.random() * Math.PI * 2,
       speed: 0,
       rnd: Math.random(),
       seed: 0.05 + Math.random() * 0.94,
-      pose: clonePose(rider ? (role === 'guidon' ? MOUNTED.guidon : { sabre: MOUNTED.carry, lance: MOUNTED.lance, carbine: MOUNTED.carbine }[RIDER_ARMS[rider]]) : FOOT.shoulder),
+      pose: clonePose(rider ? (role === 'guidon' ? MOUNTED.guidon : { sabre: MOUNTED.carry, broadsword: MOUNTED.carry, lance: MOUNTED.lance, carbine: MOUNTED.carbine }[RIDER_ARMS[rider]]) : FOOT.shoulder),
       aimFrom: -1, aimTo: -1, fireAt: -1, firedAt: -9, loadTo: -1, poseUntil: -1, throwAt: -1, throwTo: null, cuts: [],
       doomed: false, dying: false, deathStart: 0, fall: 1, twist: 0, blast: null, dropped: null,
       recoil: 0, wheel: 0, kit: 1,
@@ -1069,7 +1069,7 @@ export class RegimentVisual {
     if (f.rider) {
       if (f.role === 'guidon') return [MOUNTED.guidon, 8];
       const arm = RIDER_ARMS[f.rider];
-      if (arm === 'sabre') {
+      if (arm === 'sabre' || arm === 'broadsword') {
         const c = f.cuts[0];
         if (c && now >= c.at) {
           const t = now - c.at;
@@ -1173,7 +1173,7 @@ export class RegimentVisual {
   }
 
   private riderWeapon(f: Figure): RiderWeapon {
-    return f.role === 'guidon' ? 'guidon' : RIDER_ARMS[f.rider!];
+    return f.role !== 'guidon' ? RIDER_ARMS[f.rider!] : this.look.standard === 'horsetail' ? 'horsetail' : 'guidon';
   }
 
   private footKitFor(B: BatchSet, f: Figure, w: FootWeapon | null, lod: Lod) {
@@ -1256,11 +1256,12 @@ export class RegimentVisual {
         c.struck = true;
         if (Math.random() < 0.5) ctx.effects.clash(onWeapon(space, p, [0, 0, LANCE_TIP], _v), _dir.set(Math.sin(f.heading), 0.2, Math.cos(f.heading)), 0.8);
       }
-      if (c && w === 'sabre' && !f.dying) {
+      const blade = c && !f.dying ? bladeOf(w, this.nation) : null;
+      if (c && blade) {
         const t = now - c.at;
         if (t > CUT.swing - 0.03 && t < CUT.bite + 0.09) {
-          const tip = onWeapon(space, p, [0, SABRE.rise(SABRE.tip), SABRE.tip], _v);
-          ctx.effects.blade(`${this.id}:${f.seed}`, onWeapon(space, p, [0, SABRE.rise(0.15), 0.15], _v2), tip);
+          const tip = onWeapon(space, p, [0, blade.rise(blade.tip), blade.tip], _v);
+          ctx.effects.blade(`${this.id}:${f.seed}`, onWeapon(space, p, [0, blade.rise(0.15), 0.15], _v2), tip);
           if (!c.struck && t > CUT.bite - 0.02) {
             c.struck = true;
             if (Math.random() < 0.8) ctx.effects.clash(tip, _dir.set(Math.sin(f.heading), 0.2, Math.cos(f.heading)), 1);

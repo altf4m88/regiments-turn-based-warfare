@@ -23,6 +23,10 @@ export interface Look {
   arms?: FootWeapon[];
   /** The guns it serves, from its right to its left. */
   pieces?: GunPiece[];
+  /** Horse that rode without a guidon: behind a horse's tail on a pike, or with nothing at all. */
+  standard?: 'horsetail' | 'none';
+  /** The colours of its horses (by number in HORSE_COATS), where they were matched; else they are mixed, bays above all. */
+  horses?: number[];
 }
 
 export const LOOKS: Record<UnitType, Look> = {
@@ -42,14 +46,14 @@ export const LOOKS: Record<UnitType, Look> = {
   position_battery: { rank: 'gunner', figures: 8, mode: 'twinbattery', speed: 1.1, glyph: '◉', pieces: ['heavy', 'unicorn'] },
   grenzer: { rank: 'grenzer', figures: 21, mode: 'line', speed: 1.9, glyph: '◢', bearer: 'grenzerBearer', officer: 'grenzerOfficer', drummer: 'grenzerDrummer' },
   cavalry_battery: { rank: 'gunner', figures: 4, mode: 'battery', speed: 2.4, glyph: '⊙', pieces: ['field'] },
-  krakusi: { rank: 'hussar', figures: 6, mode: 'loose', speed: 3.6, glyph: '⚔' },
-  cuirassiers: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.2, glyph: '◈' },
-  garrochistas: { rank: 'hussar', figures: 6, mode: 'loose', speed: 3.6, glyph: '»' },
+  krakusi: { rank: 'krakus', figures: 6, mode: 'loose', speed: 3.6, glyph: '↯', standard: 'horsetail' },
+  cuirassiers: { rank: 'cuirassier', figures: 6, mode: 'squadron', speed: 3.2, glyph: '◈', horses: [0, 0, 1] },
+  garrochistas: { rank: 'garrochista', figures: 6, mode: 'loose', speed: 3.6, glyph: '»', standard: 'none', horses: [3, 0, 1, 0, 3, 2] },
   guerrilleros: { rank: ['guerrillero', 'guerrilleroBlue', 'guerrilleroShirt'], figures: 10, mode: 'skirmish', speed: 2.1, glyph: '¤', officer: 'guerrilleroChief', arms: ['oldmusket', 'oldmusket', 'blunderbuss', 'musket'] },
-  dragoons: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.4, glyph: '✪' },
+  dragoons: { rank: 'dragoon', figures: 6, mode: 'squadron', speed: 3.4, glyph: '✪' },
   mountain_riflemen: { rank: ['mountainVolunteer', 'mountaineer', 'mountainVolunteer', 'mountaineerGrey'], figures: 10, mode: 'skirmish', speed: 2.1, glyph: '▲', officer: 'mountainOfficer' },
-  garde_du_corps: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.4, glyph: '♛' },
-  zastrow_cuirassiers: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.2, glyph: '❖' },
+  garde_du_corps: { rank: 'gardeDuCorps', figures: 6, mode: 'squadron', speed: 3.4, glyph: '♛', horses: [2] },
+  zastrow_cuirassiers: { rank: 'zastrow', figures: 6, mode: 'squadron', speed: 3.2, glyph: '❖', horses: [2] },
   finnish_infantry: { rank: 'finn', figures: 24, mode: 'line', speed: 1.7, glyph: '≡', bearer: 'finnBearer', officer: 'finnOfficer', drummer: 'finnDrummer' },
   horse_battery: { rank: 'gunner', figures: 4, mode: 'battery', speed: 2.4, glyph: '◎', pieces: ['field'] },
   lusitanian_legion: { rank: 'legionary', figures: 21, mode: 'line', speed: 1.9, glyph: '↔︎', officer: 'legionOfficer', drummer: 'legionDrummer' },
@@ -57,7 +61,7 @@ export const LOOKS: Record<UnitType, Look> = {
   gunboats: { rank: 'gunner', figures: 4, mode: 'battery', speed: 1.6, glyph: '≈', pieces: ['field'] },
   ski_battalion: { rank: 'skier', figures: 10, mode: 'skirmish', speed: 2.5, glyph: '❄︎', officer: 'skiOfficer' },
   real_africano: { rank: 'africano', figures: 24, mode: 'line', speed: 1.7, glyph: '♜', bearer: 'africanoBearer', officer: 'africanoOfficer', drummer: 'africanoDrummer' },
-  guards_of_honour: { rank: 'hussar', figures: 6, mode: 'squadron', speed: 3.4, glyph: '✧' },
+  guards_of_honour: { rank: 'guardOfHonour', figures: 6, mode: 'squadron', speed: 3.4, glyph: '✧' },
 };
 
 /** What a man carries by his part in the regiment. A gunner's tool goes by his place at the gun instead. */
@@ -73,4 +77,5 @@ export const footWeapon = (kind: FootKind) => OWN_ARMS[kind] ?? CARRIES[footPart
 /** The weapon each kind of horseman fights with, which decides his drill too. */
 export const RIDER_ARMS: Record<RiderBody, Exclude<RiderWeapon, 'guidon'>> = {
   hussar: 'sabre', chasseur: 'carbine', lancer: 'lance', cossack: 'lance',
+  krakus: 'lance', cuirassier: 'broadsword', garrochista: 'lance', dragoon: 'sabre', gardeDuCorps: 'broadsword', zastrow: 'broadsword', guardOfHonour: 'sabre',
 };

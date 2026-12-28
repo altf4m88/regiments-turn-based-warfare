@@ -429,8 +429,8 @@ export const bicorne = (b: GeoBuilder, hat: CockedHat, lace: string | null) => {
 };
 
 /** The Polish cap: a black turban, a brass sunburst, and a waisted crown spreading to a square top set corner to the front. The lancers' is of coloured cloth with a plume; the infantry's of black felt, corded, with a white eagle. */
-export const czapka = (b: GeoBuilder, o: { cloth: string; plume: string; cords?: string; tall?: boolean }) => {
-  const y = BROW, ref: V3 = [1, 0, 1], foot = !!o.cords, edge = foot ? '#3d3932' : WHITE;
+export const czapka = (b: GeoBuilder, o: { cloth: string; plume: string; cords?: string; tall?: boolean; /** The piping, plate and cords of a cavalryman's, and the top of his plume. */ piping?: string; plate?: string; lines?: string; tip?: string }) => {
+  const y = BROW, ref: V3 = [1, 0, 1], foot = !!o.cords, edge = foot ? '#3d3932' : o.piping ?? WHITE;
   b.surf('leather').lathe([[0.035, y - 0.002], [0.0358, y + 0.004], [0.036, y + 0.026], [0.0335, y + 0.029]], 18, BLACK, { p: [0, 0, -0.0015], caps: false });
   b.surf('wool').loft([
     { c: [0, y + 0.0275, -0.0015], a: 0.0325, b: 0.0325, n: 2.4 }, { c: [0, y + 0.042, -0.0015], a: 0.0298, b: 0.0298, n: 3 }, { c: [0, y + 0.062, -0.0015], a: 0.0345, b: 0.0345, n: 5 },
@@ -441,20 +441,26 @@ export const czapka = (b: GeoBuilder, o: { cloth: string; plume: string; cords?:
   if (b.lod < 2) {
     // Lace round the band and up the four edges, and a rayed plate at the front.
     if (!foot) b.surf('linen').lathe([[0.0362, y + 0.0235], [0.0364, y + 0.0275]], 18, WHITE, { p: [0, 0, -0.0015], caps: false });
-    if (!foot) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2, at = (r: number, h: number): V3 => [Math.sin(a) * r, y + h, Math.cos(a) * r - 0.0015]; b.limb(at(0.0365, 0.044), at(0.0445, 0.062), 0.0032, 0.0028, WHITE).limb(at(0.0445, 0.062), at(0.0565, 0.0815), 0.0032, 0.0028, WHITE); }
-    b.surf('brass');
-    for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * Math.PI * 0.96; b.cone(0.0042, 0.0165, 4, BRASS, { p: [Math.sin(a) * 0.0105, y + 0.0215 + Math.cos(a) * 0.0105, 0.0372 + Math.cos(a) * 0.0012], r: [0.06, 0, -a], s: [1, 1, 0.4] }); }
-    if (!foot) b.ball(1, '#e6dfc9', { p: [0, y + 0.0205, 0.0375], s: [0.0072, 0.0072, 0.003] }, 1);
+    if (!foot) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2, at = (r: number, h: number): V3 => [Math.sin(a) * r, y + h, Math.cos(a) * r - 0.0015]; b.limb(at(0.0365, 0.044), at(0.0445, 0.062), 0.0032, 0.0028, edge).limb(at(0.0445, 0.062), at(0.0565, 0.0815), 0.0032, 0.0028, edge); }
+    b.surf(o.plate ? 'steel' : 'brass');
+    for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * Math.PI * 0.96; b.cone(0.0042, 0.0165, 4, o.plate ?? BRASS, { p: [Math.sin(a) * 0.0105, y + 0.0215 + Math.cos(a) * 0.0105, 0.0372 + Math.cos(a) * 0.0012], r: [0.06, 0, -a], s: [1, 1, 0.4] }); }
+    if (!foot) (o.plate ? b.surf('brass') : b).ball(1, o.plate ? GOLD : '#e6dfc9', { p: [0, y + 0.0205, 0.0375], s: [0.0072, 0.0072, 0.003] }, 1);
   }
-  if (!foot) return plume(b, [0.0405, y + 0.064, 0.008], 0.094, o.plume, o.plume, 0.004, 1.15);
+  // Cords looped from corner to corner, with a tassel at the right.
+  const n = b.lod === 0 ? 5 : 3, corner = (a: number, k: number): V3 => { const r = 0.0545 - 0.012 * Math.sin(k * Math.PI), t = a + (k * Math.PI) / 2; return [Math.sin(t) * r, y + 0.079 - 0.026 * Math.sin(k * Math.PI), Math.cos(t) * r - 0.0015]; };
+  const loops = (color: string) => {
+    b.surf('linen');
+    for (const a of [-Math.PI / 2, 0]) for (let i = 0; i < n; i++) b.rod(corner(a, i / n), corner(a, (i + 1) / n), b.lod === 0 ? 0.0019 : 0.0027, color, 4);
+    b.rod([-0.056, y + 0.079, -0.0015], [-0.0535, y + 0.029, 0.004], 0.002, color, 4).ball(0.0046, color, { p: [-0.053, y + 0.024, 0.004], s: [0.8, 1.5, 0.8] }, 1);
+  };
+  if (!foot) {
+    if (o.lines && b.lod < 2) loops(o.lines);
+    return plume(b, [0.0405, y + 0.064, 0.008], 0.094, o.plume, o.plume, 0.004, 1.15, o.tip);
+  }
   if (b.lod < 2) {
     b.surf('steel').ball(1, '#eceef0', { p: [0, y + 0.0265, 0.0392], s: [0.0042, 0.0082, 0.0026] }, 1).ball(0.003, '#eceef0', { p: [0, y + 0.0355, 0.0396] }, 0);
     for (const s of [-1, 1]) b.limb([s * 0.003, y + 0.028, 0.0392], [s * 0.0125, y + 0.0345, 0.0378], 0.0066, 0.0022, '#eceef0').limb([s * 0.003, y + 0.0235, 0.0392], [s * 0.0108, y + 0.026, 0.038], 0.005, 0.0022, '#eceef0');
-    // Cords looped from corner to corner, with a tassel at the right.
-    b.surf('linen');
-    const n = b.lod === 0 ? 5 : 3, corner = (a: number, k: number): V3 => { const r = 0.0545 - 0.012 * Math.sin(k * Math.PI), t = a + (k * Math.PI) / 2; return [Math.sin(t) * r, y + 0.079 - 0.026 * Math.sin(k * Math.PI), Math.cos(t) * r - 0.0015]; };
-    for (const a of [-Math.PI / 2, 0]) for (let i = 0; i < n; i++) b.rod(corner(a, i / n), corner(a, (i + 1) / n), b.lod === 0 ? 0.0019 : 0.0027, o.cords!, 4);
-    b.rod([-0.056, y + 0.079, -0.0015], [-0.0535, y + 0.029, 0.004], 0.002, o.cords!, 4).ball(0.0046, o.cords!, { p: [-0.053, y + 0.024, 0.004], s: [0.8, 1.5, 0.8] }, 1);
+    loops(o.cords!);
   }
   peakRim(b, 0.0362, 0.02, BROW - 0.001);
   // The cockade and what stands over it, at the left front.
@@ -574,6 +580,78 @@ export const raupenhelm = (b: GeoBuilder, o: { plume: string; base: string; tall
   }
   if (o.tall) plume(b, [0.0398, y + 0.0165, 0.003], 0.092, o.plume, o.base, 0.003, 1.1);
   else b.surf('fur').ball(1, o.plume, { p: [0.0392, y + 0.034, 0.003], s: [0.0074, 0.0104, 0.0074] }, 1);
+};
+
+/** The Krakusi's cap of 1814: a round crown of cloth gathered under white cords, on a black band without a peak, a plume at its left. */
+export const krakuska = (b: GeoBuilder, o: { cloth: string; cords: string; plume: string }) => {
+  const y = BROW, at = (a: number, r: number, h: number): V3 => [Math.sin(a) * r, y + h, Math.cos(a) * r - 0.0015];
+  b.surf('fur').lathe([[0.0348, y - 0.005], [0.0374, y - 0.002], [0.0381, y + 0.0055], [0.0368, y + 0.0105]], 18, '#26221f', { p: [0, 0, -0.0015], caps: false });
+  b.surf('wool').lathe([[0.0362, y + 0.009], [0.0378, y + 0.02], [0.0408, y + 0.0415], [0.0398, y + 0.0505], [0.0325, y + 0.0562], [0.001, y + 0.0575]], 18, o.cloth, { p: [0, 0, -0.0015], caps: false });
+  if (b.lod < 2) {
+    const n = b.lod === 0 ? 16 : 9, w = b.lod === 0 ? 0.0013 : 0.002;
+    b.surf('linen').lathe([[0.0374, y + 0.0098], [0.0384, y + 0.0112], [0.0374, y + 0.0138]], 18, o.cords, { p: [0, 0, -0.0015], caps: false });
+    // Up the sides in slight waves, over the edge, and in to a button on top.
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, d = (i % 2 ? 1 : -1) * 0.05;
+      b.rod(at(a, 0.0378, 0.013), at(a + d, 0.0398, 0.028), w, o.cords, 4).rod(at(a + d, 0.0398, 0.028), at(a, 0.0412, 0.0445), w, o.cords, 4);
+      if (b.lod === 0) b.rod(at(a, 0.0412, 0.0445), at(a, 0.0335, 0.0568), w, o.cords, 4);
+    }
+    b.lathe([[0.0342, y + 0.0555], [0.0352, y + 0.0575], [0.0312, y + 0.0588]], 16, o.cords, { p: [0, 0, -0.0015], caps: false });
+    for (const a of [0.4, 1.97, 3.54, 5.11]) b.rod(at(a, 0.033, 0.0578), at(a, 0.002, 0.0588), w * 1.2, o.cords, 4);
+    b.ball(1, o.cords, { p: [0, y + 0.0595, -0.0015], s: [0.0052, 0.0028, 0.0052] }, 1);
+    b.surf('steel').ball(1, '#dfe2e6', { p: at(0.92, 0.0398, 0.0245), s: [0.0055, 0.0078, 0.0055] }, 1);
+  }
+  plume(b, at(0.92, 0.0418, 0.03), 0.078, o.plume, o.plume, 0.012, 1.5);
+};
+
+/** A cuirassier's helmet: an iron skull in a turban of black fur, a tall brass comb from which a mane of horsehair flows down his back, and a plume at the left. */
+export const cuirassierHelmet = (b: GeoBuilder, o: { plume: string; mane?: string }) => {
+  const y = BROW, mane = o.mane ?? '#211d1b';
+  b.surf('steel').lathe([[0.0352, y - 0.003], [0.0366, y + 0.005], [0.0365, y + 0.0265], [0.0335, y + 0.0435], [0.0242, y + 0.0565], [0.001, y + 0.0625]], 18, '#bcc3ca', { p: [0, 0, -0.0015], caps: false });
+  b.surf('fur').lathe([[0.036, y - 0.002], [0.0394, y + 0.002], [0.0404, y + 0.0095], [0.0396, y + 0.0175], [0.0366, y + 0.021]], 18, '#26221f', { p: [0, 0, -0.0015], caps: false });
+  hatPeak(b, 0.0372, 0.0205);
+  peakRim(b, 0.0372, 0.0205);
+  // The comb: a thin fin over the crown, rearing up over the brow.
+  const comb = 8;
+  b.surf('brass').loft(Array.from({ length: comb + 1 }, (_, i): Ring => {
+    const k = i / comb, t = -0.86 + k * 1.95, h = (0.031 - 0.019 * Math.pow(k, 0.8)) / 2, r = 0.0545 + (0.0355 - 0.0545) * Math.sin(Math.abs(t)) ** 2;
+    return { c: [0, y + 0.007 + Math.cos(t) * (r + h), -0.0015 - Math.sin(t) * (r + h)], a: h + 0.003, b: 0.0052 - k * 0.0016, n: 3, fine: i % 2 === 1 };
+  }), 8, BRASS, { ref: [1, 0, 0], caps: true });
+  if (b.lod < 2) {
+    // A tuft in a socket at the comb's fore end.
+    b.rod([0, y + 0.0635, 0.0495], [0, y + 0.0805, 0.0552], 0.0036, GOLD, b.seg(6), 0.0046).surf('mane').loft([{ c: [0, y + 0.0795, 0.0549], a: 0.0036, b: 0.0036 }, { c: [0, y + 0.0905, 0.0585], a: 0.0062, b: 0.0062 }, { c: [0, y + 0.0965, 0.0602], a: 0.0045, b: 0.0045 }], 6, mane, { ref: [0, 0, 1], caps: true });
+    for (const s of [-1, 1]) b.surf('brass').ball(1, BRASS, { p: [s * 0.0402, y + 0.005, 0.004], s: [0.0026, 0.0062, 0.0062] }, 1);
+  }
+  // The mane, springing from the ridge and falling to the shoulders.
+  b.surf('mane').loft([
+    { c: [0, y + 0.0865, 0.017], a: 0.0035, b: 0.0032 }, { c: [0, y + 0.0905, -0.004], a: 0.0062, b: 0.0068, fine: true }, { c: [0, y + 0.083, -0.0285], a: 0.0088, b: 0.0092 }, { c: [0, y + 0.0555, -0.0502], a: 0.0112, b: 0.0095 },
+    { c: [0, y + 0.0165, -0.0598], a: 0.0128, b: 0.0088 }, { c: [0, y - 0.0275, -0.0608], a: 0.0122, b: 0.0078 }, { c: [0, y - 0.0625, -0.0572], a: 0.0082, b: 0.0055 }, { c: [0, y - 0.0815, -0.0542], a: 0.0014, b: 0.0014 },
+  ], 8, mane, { caps: true });
+  if (b.lod === 0) for (const s of [-1, 1]) b.loft([
+    { c: [s * 0.004, y + 0.074, -0.034], a: 0.0045, b: 0.005 }, { c: [s * 0.0105, y + 0.034, -0.0565], a: 0.0062, b: 0.0062 }, { c: [s * 0.0135, y - 0.018, -0.0588], a: 0.0058, b: 0.0055 }, { c: [s * 0.0105, y - 0.069, -0.0535], a: 0.0012, b: 0.0012 },
+  ], 6, mane, { caps: true });
+  plume(b, [0.0418, y + 0.0165, 0.005], 0.088, o.plume, o.plume, 0.004, 1.12);
+};
+
+/** The helmet of the Saxon heavy horse, of 1810: a brass skull banded with black fur, its comb buried in a great roll of wool that hangs over the brow, and a white plume at the left. */
+export const saxonHelmet = (b: GeoBuilder, o: { crest: string; plume: string }) => {
+  const y = BROW;
+  b.surf('brass').lathe([[0.0352, y - 0.003], [0.0366, y + 0.005], [0.0365, y + 0.0265], [0.0338, y + 0.045], [0.0245, y + 0.0585], [0.001, y + 0.0645]], 18, BRASS, { p: [0, 0, -0.0015], caps: false });
+  b.surf('fur').lathe([[0.036, y - 0.002], [0.0393, y + 0.0015], [0.0402, y + 0.0085], [0.0394, y + 0.016], [0.0366, y + 0.0195]], 18, '#26221f', { p: [0, 0, -0.0015], caps: false });
+  hatPeak(b, 0.0372, 0.0205);
+  peakRim(b, 0.0372, 0.0205);
+  // The front of the comb, a tapering plate that stands up from the band to the wool.
+  b.surf('brass').sheet((u, v) => {
+    const k = (u - 0.5) * 2, t = k * (0.62 - 0.36 * v), r = 0.0385 - 0.0062 * v * v;
+    return [Math.sin(t) * r, y + 0.0185 + v * 0.0425 - k * k * 0.002, Math.cos(t) * r - 0.001];
+  }, 8, 4, GOLD, '#6d5a34');
+  helmetCrest(b, { y: y + 0.0155, ry: 0.0515, rz: 0.035, from: -1.0, to: 1.62, high: k => 0.036 - 0.022 * Math.pow(k, 1.4), wide: 0.0138, side: o.crest, ridge: o.crest });
+  // Its end rolls forward over the brow.
+  if (b.lod < 2) {
+    b.surf('fur').ball(1, o.crest, { p: [0, y + 0.0665, 0.0435], s: [0.0142, 0.0155, 0.0132] }, 1);
+    for (const s of [-1, 1]) b.surf('brass').ball(1, BRASS, { p: [s * 0.0402, y + 0.0035, 0.004], s: [0.0026, 0.0062, 0.0062] }, 1);
+  }
+  plume(b, [0.0412, y + 0.0165, 0.004], 0.092, o.plume, o.plume, 0.011, 1.35);
 };
 
 /** The Spanish grenadier's tall fur cap: no plate, but a long embroidered bag falling from its peak down his back. */

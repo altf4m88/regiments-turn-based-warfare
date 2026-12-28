@@ -10,7 +10,7 @@ import {
   HORSE, RIDER, RiderBody, RiderWeapon, buildHorseHead, buildHorseLowerLeg, buildHorseTail, buildHorseTrunk, buildHorseUpperLeg,
   buildRiderBody, buildRiderForearm, buildRiderHead, buildRiderUpperArm, buildRiderWeapon,
 } from '../models/horseModels';
-import { footPart } from '../models/uniforms';
+import { footPart, riderUniform } from '../models/uniforms';
 
 /*
  * Bends the jointed models into life. A pose says where a man's weapon is, which hands are
@@ -235,7 +235,7 @@ export const footKit = (B: BatchSet, kind: FootKind, weapon: FootWeapon | null, 
 };
 
 export const riderKit = (B: BatchSet, body: RiderBody, weapon: RiderWeapon, coat: number, n: Nation, lod: Lod): RiderKit => {
-  const k = `${body}:${n}:${lod}`, h = `${coat}:${lod}`;
+  const k = `${body}:${n}:${lod}`, h = `${coat}:${lod}`, { browband } = riderUniform(n, body);
   return {
     body: B.get(`r-body:${k}`, () => buildRiderBody(body, n, lod), 32),
     head: B.get(`r-head:${k}`, () => buildRiderHead(body, n, lod), 32),
@@ -243,7 +243,7 @@ export const riderKit = (B: BatchSet, body: RiderBody, weapon: RiderWeapon, coat
     fore: B.get(`r-fore:${k}`, () => buildRiderForearm(body, n, lod), 64),
     weapon: B.get(`w-${weapon}:${n}:${lod}`, () => buildRiderWeapon(weapon, n, lod), 32),
     trunk: B.get(`h-trunk:${h}:${k}`, () => buildHorseTrunk(coat, n, body, lod), 16),
-    neck: B.get(`h-neck:${h}`, () => buildHorseHead(coat, lod), 32),
+    neck: browband ? B.get(`h-neck:${h}:${k}`, () => buildHorseHead(coat, lod, true, browband), 16) : B.get(`h-neck:${h}`, () => buildHorseHead(coat, lod), 32),
     tail: B.get(`h-tail:${h}`, () => buildHorseTail(coat, lod), 32),
     legs: {
       frontUpper: B.get(`h-fu:${h}`, () => buildHorseUpperLeg(coat, true, lod), 64),
