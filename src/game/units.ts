@@ -1,4 +1,4 @@
-import { Nation, UnitType } from './types';
+import { Nation, Tile, UnitType } from './types';
 
 /**
  * How a kind of regiment fights, whatever army it belongs to. Most rules ask about the arm, so
@@ -37,6 +37,8 @@ export interface UnitSpec {
   defense: number;
   mp: number;
   range: number;
+  /** Ground it knows better than others do: what a tile costs it to enter, and the cover it finds there. */
+  ground?: Partial<Record<Tile['terrain'], { mp?: number; cover?: number }>>;
   /** A colour of its own for its standard. */
   standard?: string;
   /** What sets a special regiment apart: a few words, and the rule. */
@@ -90,7 +92,7 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   // Britain
   marines: {
     arm: 'line', id: 'm', label: 'Royal Marines', brief: ['marines', 'marines'], aliases: ['marine', 'royal_marine', 'royal_marines'], nation: 'british',
-    cost: 360, limit: 2, men: 900, attack: 0.18, defense: 0.12, mp: 3, range: 2, standard: '#2b4a9a',
+    cost: 360, limit: 2, men: 900, attack: 0.18, defense: 0.12, mp: 3, range: 2, standard: '#2b4a9a', ground: { river: { mp: 1, cover: 0 } },
     trait: { label: 'At home in rivers', detail: 'Royal Marines cross rivers for 1 MP a tile and fight in them without a penalty.' },
   },
   rockets: {

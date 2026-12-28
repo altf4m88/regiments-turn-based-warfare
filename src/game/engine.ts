@@ -733,11 +733,10 @@ export const findPath = (
   return bestPath;
 };
 
-/** Royal Marines wade and fight in a river as if it were open ground. */
-const atHomeInWater = (unit?: Pick<Regiment, 'type'> | null) => unit?.type === 'marines';
-
+/** What cover a tile gives the regiment on it, as a share of the damage it is spared; below 0 it suffers more. */
 export const getTerrainDefenseBonus = (terrain: Tile['terrain'], unit?: Pick<Regiment, 'type'> | null): number => {
-  if (terrain === 'river' && atHomeInWater(unit)) return 0;
+  const own = unit && UNITS[unit.type].ground?.[terrain]?.cover;
+  if (own != null) return own;
   switch (terrain) {
     case 'forest': return 0.5;
     case 'mountain': return 0.3;
@@ -750,9 +749,10 @@ export const getTerrainDefenseBonus = (terrain: Tile['terrain'], unit?: Pick<Reg
   }
 };
 
-/** The movement points a tile costs to enter; `unit` is who is marching, as Royal Marines cross rivers freely. */
+/** The movement points a tile costs to enter; `unit` is who is marching, as some know rivers or hills better than others. */
 export const getTerrainMpCost = (terrain: Tile['terrain'], unit?: Pick<Regiment, 'type'> | null): number => {
-  if (terrain === 'river' && atHomeInWater(unit)) return 1;
+  const own = unit && UNITS[unit.type].ground?.[terrain]?.mp;
+  if (own != null) return own;
   switch (terrain) {
     case 'mountain': return 2;
     case 'river': return 3;

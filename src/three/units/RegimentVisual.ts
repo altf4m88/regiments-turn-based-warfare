@@ -988,8 +988,9 @@ export class RegimentVisual {
   private terrainFactorAt(tx: number, ty: number) {
     const t = this.ctx.model.terrainAt(tx, ty);
     if (this.ctx.model.bridgeAt(tx, ty)) return 1;
+    if (t && UNITS[this.type].ground?.[t]?.mp === 1) return 0.95;
     switch (t) {
-      case 'river': return this.type === 'marines' ? 0.95 : 0.55;
+      case 'river': return 0.55;
       case 'forest': return 0.75;
       case 'mountain': return 0.7;
       case 'road': return 1.15;

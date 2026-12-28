@@ -75,6 +75,7 @@ import { startsCompact, useCompact } from './ui/useCompact';
 import { RecordsView } from './ui/RecordsView';
 import { inCharacter, personaBriefing, whoIsWho } from './ai/persona';
 import { doctrineBriefing } from './ai/doctrine';
+import { nationalBriefing } from './ai/national';
 import { TurnBanner } from './ui/TurnBanner';
 import { DispatchBubble } from './ui/DispatchBubble';
 import { CommanderPortrait } from './ui/CommanderPortrait';
@@ -718,13 +719,13 @@ const AiConfigModal = ({
  */
 const VERSUS_BRIEFING = `
 
-## 8. Against a human commander
+## Against a human commander
 
 In this battle your opponent is a human general, who will punish any regiment you leave idle. Every turn:
 - Give every regiment an order: march, attack, turn to face, entrench, form square or raise palisades. If you mean a regiment to stay where it is, order \`hold <id>\` (free; it can still fight) so the choice is deliberate.
 - Each of your replies shows a ROLL CALL of the regiments you have not used yet this turn, with the enemies each can engage now and the nearest enemy. \`ls idle\` shows the same list at any time.
 - Your \`end\` is refused while any regiment is unaccounted for, except on your fifth and last reply. Use your replies to work through the roll call.
-- Do not forget your cavalry. Horse of every kind have 6 MP: every turn, send them round the flanks, after enemy light infantry and cannon, into the flank of line infantry, or toward the enemy Command Center.
+- Do not forget your cavalry. Horse of every kind have 6 MP or more: every turn, send them round the flanks, after enemy light infantry and cannon, into the flank of line infantry, or toward the enemy Command Center.
 - Reinforcements count too: from the turn after they arrive, march them to the fight.`;
 
 /** CLI commands that only show information, so they also work on an AI general's turn. */
@@ -1866,6 +1867,7 @@ export default function App() {
         model,
         thinkingLevel,
         systemInstruction: aiInstructions
+          + nationalBriefing(gameState)
           + (gameState.gameMode === 'versus' ? VERSUS_BRIEFING : '')
           + (inCharacter(gameState, gameState.currentPlayer) ? personaBriefing(gameState, gameState.currentPlayer) : '')
           + doctrineBriefing(gameState, gameState.currentPlayer),
