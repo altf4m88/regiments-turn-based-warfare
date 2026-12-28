@@ -152,7 +152,7 @@ export class TerrainModel {
     return b ? Math.max(h, deckHeight(b, deckFrame(b, x, z).u)) : h;
   }
 
-  /** What shot and sparks fall on: the ground, or the river, whose surface is exactly at WATER_LEVEL. */
+  /** What shot, sparks and clicks fall on: the ground, or the river, whose surface is exactly at WATER_LEVEL. */
   surface(x: number, z: number): number {
     return Math.max(this.ground(x, z), WATER_LEVEL);
   }

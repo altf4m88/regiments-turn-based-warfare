@@ -80,7 +80,9 @@
   z-index: 2;
 }
 
+/* Clicks go through the selected regiment's card, to the enemy it may hang over. */
 .rg-label.sel {
+  pointer-events: none;
   background: #141414;
   color: #e4e3e0;
   border-color: #facc15;

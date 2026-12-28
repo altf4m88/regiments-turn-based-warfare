@@ -442,7 +442,7 @@ export class Battlefield {
     return { x: Math.floor(p.x / TILE), y: Math.floor(p.z / TILE) };
   }
 
-  /** Ray-marches the height field (much cheaper than triangle raycasts). */
+  /** Ray-marches the ground and the water's surface (much cheaper than triangle raycasts). */
   private rayGround(ray: THREE.Ray) {
     if (!this.model) return null;
     const o = ray.origin, d = ray.direction;
@@ -452,12 +452,12 @@ export class Battlefield {
     let prev = t;
     for (let i = 0; i < 1500; i++) {
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
-      if (y <= this.model.ground(x, z)) {
+      if (y <= this.model.surface(x, z)) {
         let lo = prev, hi = t;
         for (let k = 0; k < 8; k++) {
           const m = (lo + hi) / 2;
           const yy = o.y + d.y * m;
-          if (yy <= this.model.ground(o.x + d.x * m, o.z + d.z * m)) hi = m; else lo = m;
+          if (yy <= this.model.surface(o.x + d.x * m, o.z + d.z * m)) hi = m; else lo = m;
         }
         return new THREE.Vector3(o.x + d.x * hi, o.y + d.y * hi, o.z + d.z * hi);
       }
