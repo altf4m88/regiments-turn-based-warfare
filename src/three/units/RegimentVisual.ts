@@ -27,6 +27,8 @@ type Role = 'rank' | 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon
 export interface Figure {
   role: Role;
   foot: FootKind | null;
+  /** What he carries, unless he serves a gun. */
+  arm: FootWeapon | null;
   rider: RiderBody | null;
   horse: number;
   gun: boolean;
@@ -210,6 +212,8 @@ export class RegimentVisual {
   private busyAt = 0;
   /** Rank and file still standing, counted once a frame. */
   private rankTotal = 0;
+  /** Men made so far, so that those of a mixed band take turns in dress and arms. */
+  private made = 0;
   private flag: THREE.Mesh | null = null;
   private works: THREE.Mesh | null = null;
   private worksT = 0;
@@ -292,12 +296,16 @@ export class RegimentVisual {
   private makeFigure(role: Role): Figure {
     const { mounted, look } = this, gun = role === 'gun' || role === 'gun2';
     const rider = mounted ? (look.rank as RiderBody) : null;
-    let foot = mounted || gun ? null : (role === 'rank' ? look.rank : look[role as 'bearer']!) as FootKind;
+    const turn = <T,>(o: T | T[]) => (Array.isArray(o) ? o[this.made % o.length] : o);
+    let foot = mounted || gun ? null : (role === 'rank' ? turn(look.rank) : look[role as 'bearer']!) as FootKind;
     // Most armies dressed their grenadiers' drummers like the line's.
     if (foot === 'grenadierDrummer' && !hasOwnUniform(this.nation, foot)) foot = 'drummer';
+    const arm = !foot ? null : role === 'rank' && look.arms ? turn(look.arms) : footWeapon(foot);
+    if (role === 'rank') this.made++;
     return {
       role,
       foot,
+      arm,
       rider,
       horse: Math.random() < 0.42 ? 0 : Math.random() < 0.55 ? 1 : Math.random() < 0.72 ? 2 : HORSE_VARIANTS - 1,
       gun,
@@ -611,7 +619,7 @@ export class RegimentVisual {
       return burst || contact;
     }
 
-    if (UNITS[this.type].arm === 'rocket') return this.fireRockets(target, t0, opts);
+    if (isArtillery(this.data) && !this.look.pieces) return this.fireRockets(target, t0, opts);
 
     if (isGuns(this.data)) {
       if (!this.data.isPalisaded) {
@@ -1104,8 +1112,8 @@ export class RegimentVisual {
     const front = isFront(this.mode, f.slot, ranks);
     if (now >= this.bayonets.from && now <= this.bayonets.to) {
       const c = f.cuts[0];
-      if (this.type === 'landwehr' && c) {
-        // The Landwehr club their muskets and lay about them with the butt.
+      if (f.arm === 'oldmusket' && c) {
+        // Without a bayonet they club their muskets and lay about them with the butt.
         if (now > c.at + 0.4) f.cuts.shift();
         return now >= c.at && now < c.at + 0.24 ? [FOOT.clubDown, 26] : [FOOT.clubUp, 15];
       }
@@ -1150,12 +1158,12 @@ export class RegimentVisual {
   }
 
   private gunnerWeapon(f: Figure): FootWeapon {
-    if (this.type === 'rockets') return f.slot % 4 === 2 ? 'linstock' : 'rocket';
+    if (!this.look.pieces) return f.slot % 4 === 2 ? 'linstock' : 'rocket';
     return (['rammer', 'shot', 'linstock', 'handspike'] as const)[f.slot % 4];
   }
 
   private weaponOf(f: Figure): FootWeapon | null {
-    return footPart(f.foot!) === 'gunner' ? this.gunnerWeapon(f) : footWeapon(f.foot!);
+    return footPart(f.foot!) === 'gunner' ? this.gunnerWeapon(f) : f.arm;
   }
 
   private riderWeapon(f: Figure): RiderWeapon {
@@ -1179,7 +1187,7 @@ export class RegimentVisual {
   }
 
   private emitGun(f: Figure, root: THREE.Matrix4, B: BatchSet, lod: Lod, sink: Sink) {
-    const n = this.nation, rockets = this.type === 'rockets';
+    const n = this.nation, rockets = !this.look.pieces;
     if (rockets) {
       sink(B.get(`rocket-car:${n}:${lod}`, () => buildRocketCar(n, lod), 4), root);
       // Rockets leave the rack one by one, and the troughs are filled again from right to left.

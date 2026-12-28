@@ -63,7 +63,7 @@ import { twMerge } from 'tailwind-merge';
 
 import { Client } from "langsmith";
 import { Regiment, Tile, GameState, GameMode, UnitType, Facing, GameAnimation, AiConfig, Nation, ThinkingLevelSetting, ArmyDoctrine } from './game/types';
-import { getInitialState, getTerrainMpCost, isTargetInFiringLine, getZoCStatus, getTerrainDefenseBonus, arrivalPlace, arrivalRule, arrivalTiles, choosesArrival, describeArrivals, hasJaegerAid, raiseRegiment, reinforcementProblem, atUnitLimit, SUPPLY_PER_TURN, SUPPLY_NODE_BONUS, findPath, resolveAttack, NATIONS, nationOf, DEFAULT_NATIONS, NATION_LIST, chooseNation, doctrinesFor, isNation, isAiPlayer, aiPlayerOf, humanPlayerOf, VERSUS_AI_PLAYER, idleRegiments, describeIdle, COMMANDERS, DEFAULT_COMMANDERS, normalizeCommander, commanderOf, DOCTRINES, doctrineOf, isDoctrine, bumpTally, snapshot, sideStats, victoryReason, randomSeed, normalizeSeed } from './game/engine';
+import { getInitialState, getTerrainMpCost, isTargetInFiringLine, getZoCStatus, getTerrainDefenseBonus, arrivalPlace, arrivalRule, arrivalTiles, choosesArrival, describeArrivals, hasJaegerAid, raiseRegiment, reinforcementProblem, atUnitLimit, SUPPLY_PER_TURN, SUPPLY_NODE_BONUS, findPath, resolveAttack, applyAttack, NATIONS, nationOf, DEFAULT_NATIONS, NATION_LIST, chooseNation, doctrinesFor, isNation, isAiPlayer, aiPlayerOf, humanPlayerOf, VERSUS_AI_PLAYER, idleRegiments, describeIdle, COMMANDERS, DEFAULT_COMMANDERS, normalizeCommander, commanderOf, DOCTRINES, doctrineOf, isDoctrine, bumpTally, snapshot, sideStats, victoryReason, randomSeed, normalizeSeed } from './game/engine';
 import { UNITS, isCavalry, isGuns, isHeavyInfantry, mayField, parseUnitType, unitTypesFor } from './game/units';
 import { AI_MODELS, AI_PROVIDERS, PROVIDERS, THINKING_LEVELS, describeModel, isOpenRouterId, keyPatch, modelPatch, resolveAiModel, thinkingLevelsFor } from './ai/models';
 import { AiSession, startAiSession } from './ai/session';
@@ -1210,30 +1210,9 @@ export default function App() {
   };
 
   const performAttack = (attacker: Regiment, defender: Regiment) => {
-    const { damage: actualDamage, counterDamage: actualCounterDamage, bayonet, grenades } = resolveAttack(attacker, defender, gameState.map, gameState.regiments);
-
-    setGameState(prev => {
-      const tally = bumpTally(prev.tally, attacker.owner, { attacks: 1, charges: bayonet ? 1 : 0 });
-      let newRegiments = prev.regiments.map(r => {
-        if (r.id === defender.id) {
-          return { ...r, men: Math.max(0, r.men - actualDamage) };
-        }
-        if (r.id === attacker.id) {
-          return { ...r, men: Math.max(0, r.men - actualCounterDamage), hasAttacked: true, mp: Math.max(0, r.mp - 1) };
-        }
-        return r;
-      });
-
-      newRegiments = newRegiments.filter(r => r.men > 0);
-
-      const p1Units = newRegiments.filter(r => r.owner === 1);
-      const p2Units = newRegiments.filter(r => r.owner === 2);
-      let winner = null;
-      if (p1Units.length === 0) winner = 2;
-      else if (p2Units.length === 0) winner = 1;
-
-      return { ...prev, regiments: newRegiments, winner, tally };
-    });
+    const fight = resolveAttack(attacker, defender, gameState.map, gameState.regiments);
+    const { damage: actualDamage, counterDamage: actualCounterDamage, bayonet, grenades } = fight;
+    setGameState(prev => applyAttack(prev, attacker.id, defender.id, fight));
 
     addAnimation({ type: 'attack', fromX: attacker.x, fromY: attacker.y, toX: defender.x, toY: defender.y, unitType: attacker.type, bayonet, grenades });
     addAnimation({ type: 'damage', fromX: defender.x, fromY: defender.y, damage: actualDamage });
@@ -1673,15 +1652,10 @@ export default function App() {
           if (dist > unit.range) { error = "Out of range."; break; }
           if (!isTargetInFiringLine(unit, target.x, target.y)) { error = "Not in firing line."; break; }
           
-          const { damage: actualDamage, counterDamage: actualCounterDamage, bayonet, grenades } = resolveAttack(unit, target, currentState.map, currentState.regiments);
+          const fight = resolveAttack(unit, target, currentState.map, currentState.regiments);
+          const { damage: actualDamage, counterDamage: actualCounterDamage, bayonet, grenades } = fight;
           const steel = `with ${grenades ? 'grenades and ' : ''}${UNITS[unit.type].steel ?? 'the bayonet'}`;
-          
-          currentState.regiments = currentState.regiments.map(r => {
-            if (r.id === target.id) return { ...r, men: Math.max(0, r.men - actualDamage) };
-            if (r.id === unit.id) return { ...r, men: Math.max(0, r.men - actualCounterDamage), hasAttacked: true, mp: Math.max(0, r.mp - 1) };
-            return r;
-          }).filter(r => r.men > 0);
-          currentState.tally = bumpTally(currentState.tally, unit.owner, { attacks: 1, charges: bayonet ? 1 : 0 });
+          currentState = applyAttack(currentState, unit.id, target.id, fight);
 
           // Add animations
           const timestamp = Date.now();
@@ -1693,10 +1667,6 @@ export default function App() {
           if (actualCounterDamage > 0) {
             currentState.animations.push({ id: Math.random().toString(36).substr(2, 9), timestamp, type: 'damage', fromX: unit.x, fromY: unit.y, damage: actualCounterDamage });
           }
-
-          // Wiping out an army wins, as it does for attacks made from the UI.
-          if (!currentState.regiments.some(r => r.owner === 1)) currentState.winner = 2;
-          else if (!currentState.regiments.some(r => r.owner === 2)) currentState.winner = 1;
 
           localAddBattlefieldLog(`[${unit.id}] ${bayonet ? 'charged' : 'engaged'} [${target.id}]${bayonet ? ` ${steel}` : ''}. Casualties: Enemy ${actualDamage}, Own ${actualCounterDamage}`);
           if (target.isBoxFormation && isCavalry(unit)) {

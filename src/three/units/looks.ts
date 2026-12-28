@@ -7,8 +7,8 @@ import { FormationMode } from './formations';
 
 /** How a kind of regiment is drawn: who stands in it, how it forms up and moves, and its mark on the label. */
 export interface Look {
-  /** Its rank and file, and how many figures stand for a full regiment. */
-  rank: FootKind | RiderBody;
+  /** Its rank and file (in a band where no two dressed alike, each kind in turn), and how many figures stand for a full regiment. */
+  rank: FootKind | RiderBody | FootKind[];
   figures: number;
   /** How it stands when it is not on the march; infantry of the line can also form a square. */
   mode: Exclude<FormationMode, 'column' | 'square'>;
@@ -19,6 +19,8 @@ export interface Look {
   bearer?: FootKind;
   officer?: FootKind;
   drummer?: FootKind;
+  /** What its men carry, each in turn, where they were not all armed alike. */
+  arms?: FootWeapon[];
   /** The guns it serves, from its right to its left. */
   pieces?: GunPiece[];
 }

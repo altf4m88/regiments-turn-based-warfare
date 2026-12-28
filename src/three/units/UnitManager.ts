@@ -3,7 +3,7 @@ import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { GameAnimation, GameState, Regiment } from '../../game/types';
 import { findPath, nationOf } from '../../game/engine';
 import { isShockCavalry } from '../../game/units';
-import { TILE, tileCenter } from '../core/constants';
+import { MAP_N, TILE, tileCenter } from '../core/constants';
 import { BattleAudio } from '../scene/audio';
 import { Effects } from '../scene/effects';
 import { Obstacles } from '../world/obstacles';
@@ -205,12 +205,13 @@ export class UnitManager {
     return res && res.path.length ? res.path : [{ x: r.x, y: r.y }];
   }
 
-  /** Where reinforcements come from: out of their Command Center, or in over the edge of the map. */
+  /** Where reinforcements come from: out of their Command Center, in over the edge of the map, or out of hiding where they stand. */
   private arrivesFrom(state: GameState, r: Regiment) {
     const cc = state.map.flat().find(t => t.terrain === 'command_center' && t.owner === r.owner);
     const c = tileCenter(r.x, r.y);
     if (cc && Math.max(Math.abs(cc.x - r.x), Math.abs(cc.y - r.y)) <= 1) return tileCenter(cc.x, cc.y);
-    return r.x === 0 ? { x: c.x - TILE * 1.6, z: c.z } : { x: c.x + TILE * 1.6, z: c.z };
+    if (r.x === 0) return { x: c.x - TILE * 1.6, z: c.z };
+    return r.x === MAP_N - 1 ? { x: c.x + TILE * 1.6, z: c.z } : c;
   }
 
   applySelection(state: GameState, hover: { x: number; y: number } | null) {

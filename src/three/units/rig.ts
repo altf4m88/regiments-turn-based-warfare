@@ -10,6 +10,7 @@ import {
   HORSE, RIDER, RiderBody, RiderWeapon, buildHorseHead, buildHorseLowerLeg, buildHorseTail, buildHorseTrunk, buildHorseUpperLeg,
   buildRiderBody, buildRiderForearm, buildRiderHead, buildRiderUpperArm, buildRiderWeapon,
 } from '../models/horseModels';
+import { footPart } from '../models/uniforms';
 
 /*
  * Bends the jointed models into life. A pose says where a man's weapon is, which hands are
@@ -203,7 +204,7 @@ export interface RiderKit extends HumanKit {
 }
 
 export const footKit = (B: BatchSet, kind: FootKind, weapon: FootWeapon | null, n: Nation, lod: Lod): FootKit => {
-  const many = kind === 'line' || kind === 'grenadier' || kind === 'landwehr' ? 192 : kind === 'youngGuard' || kind === 'marine' ? 96 : 48;
+  const many = footPart(kind) === 'ranker' ? 192 : 48;
   const k = `${kind}:${n}:${lod}`;
   return {
     body: B.get(`f-body:${k}`, () => buildFootBody(kind, n, lod), many),

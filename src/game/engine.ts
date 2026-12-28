@@ -1094,6 +1094,27 @@ export const resolveAttack = (attacker: Regiment, defender: Regiment, map: Tile[
   };
 };
 
+/**
+ * The field once an attack is over: both sides' losses taken off, the attacker's movement point and
+ * its attack for this turn spent, and the battle won if an army has nobody left. Clicks and the `eg`
+ * command both go through here.
+ */
+export const applyAttack = (state: GameState, attackerId: string, defenderId: string, fight: ReturnType<typeof resolveAttack>): GameState => {
+  const owner = state.regiments.find(r => r.id === attackerId)?.owner ?? state.currentPlayer;
+  const regiments = state.regiments.map(r => {
+    if (r.id === defenderId) return { ...r, men: Math.max(0, r.men - fight.damage) };
+    if (r.id === attackerId) return { ...r, men: Math.max(0, r.men - fight.counterDamage), hasAttacked: true, mp: Math.max(0, r.mp - 1) };
+    return r;
+  }).filter(r => r.men > 0);
+  const beaten = [1, 2].find(p => !regiments.some(r => r.owner === p));
+  return {
+    ...state,
+    regiments,
+    winner: beaten ? 3 - beaten : state.winner,
+    tally: bumpTally(state.tally, owner, { attacks: 1, charges: fight.bayonet ? 1 : 0 }),
+  };
+};
+
 export const isTargetInFiringLine = (attacker: Regiment, targetX: number, targetY: number): boolean => {
   if (attacker.isPalisaded) {
     const dx = targetX - attacker.x;
