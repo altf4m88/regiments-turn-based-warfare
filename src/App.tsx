@@ -79,7 +79,7 @@ import { twMerge } from 'tailwind-merge';
 
 import { Client } from "langsmith";
 import { Regiment, Tile, GameState, GameMode, UnitType, Facing, GameAnimation, AiConfig, Nation, ThinkingLevelSetting, ArmyDoctrine } from './game/types';
-import { getInitialState, getTerrainMpCost, isTargetInFiringLine, getZoCStatus, getTerrainDefenseBonus, advantages, rangeAt, canStrike, stepCost, facingAfter, fightNotes, raiderOf, supplyIncome, arrivalPlace, arrivalRule, arrivalTiles, choosesArrival, describeArrivals, hasJaegerAid, raiseRegiment, reinforcementProblem, atUnitLimit, SUPPLY_NODE_BONUS, findPath, resolveAttack, applyAttack, NATIONS, nationOf, DEFAULT_NATIONS, NATION_LIST, chooseNation, doctrinesFor, isNation, isAiPlayer, aiPlayerOf, humanPlayerOf, VERSUS_AI_PLAYER, idleRegiments, describeIdle, COMMANDERS, DEFAULT_COMMANDERS, normalizeCommander, commanderOf, DOCTRINES, doctrineOf, isDoctrine, bumpTally, snapshot, sideStats, victoryReason, randomSeed, normalizeSeed } from './game/engine';
+import { getInitialState, getTerrainMpCost, isTargetInFiringLine, getZoCStatus, getTerrainDefenseBonus, advantages, rangeAt, canStrike, stepCost, facingAfter, fightEvents, fightNotes, raiderOf, supplyIncome, arrivalPlace, arrivalRule, arrivalTiles, choosesArrival, describeArrivals, hasJaegerAid, raiseRegiment, reinforcementProblem, atUnitLimit, SUPPLY_NODE_BONUS, findPath, resolveAttack, applyAttack, NATIONS, nationOf, DEFAULT_NATIONS, NATION_LIST, chooseNation, doctrinesFor, isNation, isAiPlayer, aiPlayerOf, humanPlayerOf, VERSUS_AI_PLAYER, idleRegiments, describeIdle, COMMANDERS, DEFAULT_COMMANDERS, normalizeCommander, commanderOf, DOCTRINES, doctrineOf, isDoctrine, bumpTally, snapshot, sideStats, victoryReason, randomSeed, normalizeSeed } from './game/engine';
 import { UNITS, isAfloat, isCavalry, isGuns, isHeavyInfantry, mayField, parseUnitType, unitTypesFor } from './game/units';
 import { AI_MODELS, AI_PROVIDERS, PROVIDERS, THINKING_LEVELS, describeModel, isOpenRouterId, keyPatch, modelPatch, resolveAiModel, thinkingLevelsFor } from './ai/models';
 import { AiSession, startAiSession } from './ai/session';
@@ -168,6 +168,9 @@ function cn(...inputs: ClassValue[]) {
 }
 
 const TILE_SIZE = 48;
+
+/** An event for the views to play, marked so that each is played once. */
+const stamped = (anim: Omit<GameAnimation, 'id' | 'timestamp'>): GameAnimation => ({ ...anim, id: Math.random().toString(36).substr(2, 9), timestamp: Date.now() });
 
 const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation[], mapRotation: number }) => {
   return (
@@ -331,6 +334,21 @@ const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation
                 className="absolute -ml-4 -mt-8 text-red-600 font-bold text-lg z-[60] drop-shadow-sm"
               >
                 -{anim.damage}
+              </motion.div>
+            );
+          }
+
+          if (anim.type === 'notice') {
+            return (
+              <motion.div
+                key={anim.id}
+                initial={{ x: fromX, y: fromY + 14, opacity: 0, scale: 0.7, rotate: -mapRotation }}
+                animate={{ y: fromY + 6, opacity: 1, scale: 1, rotate: -mapRotation }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3, delay: 0.25 }}
+                className="absolute w-0 flex justify-center z-[60]"
+              >
+                <span className="whitespace-nowrap font-serif italic font-bold text-[13px] text-[#141414] [text-shadow:0_1px_0_#fff,0_0_5px_#fff,0_0_5px_#fff]">{anim.text}</span>
               </motion.div>
             );
           }
@@ -990,12 +1008,8 @@ export default function App() {
   };
 
   const addAnimation = (anim: Omit<GameAnimation, 'id' | 'timestamp'>) => {
-    const id = Math.random().toString(36).substr(2, 9);
-    const timestamp = Date.now();
-    setGameState(prev => ({
-      ...prev,
-      animations: [...prev.animations, { ...anim, id, timestamp }]
-    }));
+    const event = stamped(anim);
+    setGameState(prev => ({ ...prev, animations: [...prev.animations, event] }));
   };
 
   useEffect(() => {
@@ -1251,12 +1265,8 @@ export default function App() {
     const { damage: actualDamage, counterDamage: actualCounterDamage, bayonet, grenades } = fight;
     setGameState(prev => applyAttack(prev, attacker.id, defender.id, fight));
 
-    addAnimation({ type: 'attack', fromX: attacker.x, fromY: attacker.y, toX: defender.x, toY: defender.y, unitType: attacker.type, bayonet, grenades });
-    addAnimation({ type: 'damage', fromX: defender.x, fromY: defender.y, damage: actualDamage });
-    if (actualCounterDamage > 0) {
-      addAnimation({ type: 'damage', fromX: attacker.x, fromY: attacker.y, damage: actualCounterDamage });
-    }
-    
+    fightEvents(attacker, defender, fight).forEach(addAnimation);
+
     addBattlefieldLog(bayonet
       ? `[${attacker.id}] ${attacker.name} charged [${defender.id}] ${defender.name} with ${grenades ? 'grenades and ' : ''}${UNITS[attacker.type].steel ?? 'the bayonet'}!`
       : `[${attacker.id}] ${attacker.name} engaged [${defender.id}] ${defender.name}.`);
@@ -1379,7 +1389,7 @@ export default function App() {
     }
 
     // The next player's Command Center and supply nodes pay, some of it perhaps to the enemy.
-    const { gained, taken } = supplyIncome(prev, nextPlayer);
+    const { gained, taken, raids } = supplyIncome(prev, nextPlayer);
     let tally = bumpTally(prev.tally, nextPlayer, { supplyEarned: gained });
     if (taken) tally = bumpTally(tally, prev.currentPlayer, { supplyEarned: taken });
     if (newCapturePointTurns > prev.capturePointTurns) tally = bumpTally(tally, prev.currentPlayer, { capturePointTurns: 1 });
@@ -1397,6 +1407,7 @@ export default function App() {
         [nextPlayer]: prev.supply[nextPlayer] + gained,
         [prev.currentPlayer]: prev.supply[prev.currentPlayer] + taken
       },
+      animations: [...prev.animations, ...[...raids].map(([r, supply]) => stamped({ type: 'notice', fromX: r.x, fromY: r.y, text: `+${supply} supply` }))],
       battlefieldLogs: taken ? [`Player ${prev.currentPlayer} waylaid ${taken} supply on its way to Player ${nextPlayer}.`, ...prev.battlefieldLogs].slice(0, 20) : prev.battlefieldLogs,
       regiments: prev.regiments.map(r => ({
         ...r,
@@ -1682,16 +1693,7 @@ export default function App() {
           const steel = `with ${grenades ? 'grenades and ' : ''}${UNITS[unit.type].steel ?? 'the bayonet'}`;
           currentState = applyAttack(currentState, unit.id, target.id, fight);
 
-          // Add animations
-          const timestamp = Date.now();
-          currentState.animations = [
-            ...currentState.animations,
-            { id: Math.random().toString(36).substr(2, 9), timestamp, type: 'attack', fromX: unit.x, fromY: unit.y, toX: target.x, toY: target.y, unitType: unit.type, bayonet, grenades },
-            { id: Math.random().toString(36).substr(2, 9), timestamp, type: 'damage', fromX: target.x, fromY: target.y, damage: actualDamage }
-          ];
-          if (actualCounterDamage > 0) {
-            currentState.animations.push({ id: Math.random().toString(36).substr(2, 9), timestamp, type: 'damage', fromX: unit.x, fromY: unit.y, damage: actualCounterDamage });
-          }
+          currentState.animations = [...currentState.animations, ...fightEvents(unit, target, fight).map(stamped)];
 
           localAddBattlefieldLog(`[${unit.id}] ${bayonet ? 'charged' : 'engaged'} [${target.id}]${bayonet ? ` ${steel}` : ''}. Casualties: Enemy ${actualDamage}, Own ${actualCounterDamage}`);
           fightNotes(unit, target, fight).forEach(localAddBattlefieldLog);

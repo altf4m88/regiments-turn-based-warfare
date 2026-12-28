@@ -52,7 +52,7 @@ export interface Tile {
   owner?: number; // For command_center, supply_node, and capture_point
 }
 
-export type AnimationType = 'attack' | 'move' | 'entrench' | 'box_formation' | 'palisade' | 'damage' | 'gauntlet';
+export type AnimationType = 'attack' | 'move' | 'entrench' | 'box_formation' | 'palisade' | 'damage' | 'gauntlet' | 'notice';
 
 export interface GameAnimation {
   id: string;
@@ -72,6 +72,10 @@ export interface GameAnimation {
   bayonet?: boolean;
   /** 'attack': grenadiers throwing hand grenades as they close. */
   grenades?: boolean;
+  /** 'notice': a word over the field at (fromX, fromY) for what a special rule did, shown once the fire on (toX, toY), if given, has landed. */
+  text?: string;
+  /** 'notice': the regiment there is not routed but taken: how many of its men laid down their arms (0 where only its guns fell into enemy hands). */
+  captured?: number;
   timestamp: number;
 }
 

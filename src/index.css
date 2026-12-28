@@ -188,6 +188,13 @@
   letter-spacing: 0.06em;
 }
 
+.rg-pop.note {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 16px;
+  color: #141414;
+}
+
 @keyframes rg-rise {
   0% { transform: translateY(6px) scale(0.6); opacity: 0; }
   12% { transform: translateY(0) scale(1.15); opacity: 1; }

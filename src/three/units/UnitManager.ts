@@ -169,6 +169,16 @@ export class UnitManager {
       const pos = new THREE.Vector3(c.x, this.model.surface(c.x, c.z) + 0.75, c.z);
       this.pending.push({ at: when, fn: () => this.popup(pos, `−${d.damage ?? 0}`, 'dmg') });
     }
+    // A word over the field for what a special rule did, and which of the beaten are taken rather than routed.
+    const captured = new Map<UnitVisual, GameAnimation>();
+    for (const a of fresh) {
+      if (a.type !== 'notice') continue;
+      const v = this.at(a.fromX, a.fromY, this.regs.values());
+      if (a.captured !== undefined) { if (v) captured.set(v, a); continue; }
+      const cause = a.toX !== undefined && a.toY !== undefined ? this.at(a.toX, a.toY, this.regs.values()) : undefined;
+      const c = tileCenter(a.fromX, a.fromY), pos = new THREE.Vector3(c.x, this.model.surface(c.x, c.z) + 1.1, c.z);
+      this.pending.push({ at: Math.max(now, cause?.impactAt ?? now) + 0.3, fn: () => this.popup(pos, a.text ?? '', 'note', true) });
+    }
     for (const a of fresh) {
       if (a.type === 'box_formation') {
         const v = this.at(a.fromX, a.fromY, this.regs.values());
@@ -198,11 +208,12 @@ export class UnitManager {
     }
     for (const [id, v] of this.regs) {
       if (ids.has(id)) continue;
-      v.destroy(Math.max(now, v.impactAt));
+      const word = captured.get(v);
+      v.destroy(Math.max(now, v.impactAt), word && { men: word.captured!, way: this.ledOff(state, v.data) });
       this.regs.delete(id);
       this.fading.push(v);
       const p = v.pos3();
-      this.pending.push({ at: Math.max(now, v.impactAt) + 0.2, fn: () => this.popup(p.clone().setY(p.y + 1.0), v.end.toUpperCase(), 'routed') });
+      this.pending.push({ at: Math.max(now, v.impactAt) + 0.2, fn: () => this.popup(p.clone().setY(p.y + 1.0), (word?.text ?? v.end).toUpperCase(), 'routed', !!word) });
       this.onAction({ kind: 'destroyed', from: p, to: p });
     }
   }
@@ -213,6 +224,17 @@ export class UnitManager {
     const others = state.regiments.filter(o => o.id !== r.id);
     const res = findPath({ x: old.x, y: old.y }, { x: r.x, y: r.y }, { ...r, x: old.x, y: old.y }, others, state.map);
     return res && res.path.length ? res.path : [{ x: r.x, y: r.y }];
+  }
+
+  /** The way prisoners are led off: round everybody between, and out over their captors' side of the field. */
+  private ledOff(state: GameState, r: Regiment) {
+    const captor = 3 - r.owner, out = captor === 1 ? 1 : -1, edge = captor === 1 ? MAP_N - 1 : 0;
+    const clear = [...Array(MAP_N).keys()].filter(x => !state.regiments.some(o => o.x === x && o.y === edge)).sort((a, b) => Math.abs(a - r.x) - Math.abs(b - r.x));
+    const found = findPath(r, { x: clear[0] ?? r.x, y: edge }, { ...r, owner: captor }, state.regiments, state.map);
+    const way: { x: number; y: number }[] = found ? [...found.path] : [...Array(Math.abs(edge - r.y)).keys()].map(i => ({ x: r.x, y: r.y + (i + 1) * out }));
+    const { x } = way[way.length - 1] ?? r;
+    for (let i = 1; i <= 5; i++) way.push({ x, y: edge + i * out });
+    return way;
   }
 
   /** Where reinforcements come from: out of their Command Center, in over the edge of the map, or out of hiding where they stand. */
@@ -230,7 +252,8 @@ export class UnitManager {
     }
   }
 
-  private popup(pos: THREE.Vector3, text: string, cls: string) {
+  /** A word that rises over the field and is gone; `clear` keeps it above the card of the regiment there. */
+  private popup(pos: THREE.Vector3, text: string, cls: string, clear = false) {
     // CSS2DRenderer positions the outer element with an inline transform, so
     // the rise animation lives on an inner element.
     const el = document.createElement('div');
@@ -240,6 +263,7 @@ export class UnitManager {
     el.appendChild(inner);
     el.style.pointerEvents = 'none';
     const obj = new CSS2DObject(el);
+    if (clear) obj.center.set(0.5, 2.1);
     obj.position.copy(pos);
     this.group.add(obj);
     this.popups.push({ obj, until: this.time + 1.9 });

@@ -21,7 +21,7 @@ import { hitch, horseSpot, pinOf, pushTeam } from './horseTeam';
 import { RegimentLabel } from './label';
 import { LOOKS, Look, RIDER_ARMS, footWeapon } from './looks';
 import { FOOT, FootKit, MOUNTED, Pose, RiderKit, SHORT_CLUB, STAFF, Sink, clonePose, footKit, lieFlat, mixPose, onWeapon, pushDropped, pushFoot, pushRider, riderKit, weaponPoint } from './rig';
-import { AttackOptions, UnitVisual } from './visual';
+import { AttackOptions, Capture, UnitVisual } from './visual';
 
 type Role = 'rank' | 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon'
   /** Horse artillery: the limber with its pair of horses, and a gunner's own horse. */
@@ -206,7 +206,7 @@ export class RegimentVisual implements UnitVisual {
   heading: number;
   readonly figures: Figure[] = [];
   destroyed = false;
-  readonly end = 'routed';
+  end: 'routed' | 'captured' = 'routed';
   impactAt = 0;
   /** When its latest bayonet charge meets the enemy. */
   clashAt = 0;
@@ -246,6 +246,8 @@ export class RegimentVisual implements UnitVisual {
   private seed: number;
   private gone = false;
   private destroyedAt = 0;
+  /** Those left have surrendered. */
+  private captive = false;
   private now = 0;
 
   constructor(private ctx: UnitContext, data: Regiment, opts: { nation: Nation; spawnFrom?: { x: number; z: number } }) {
@@ -552,7 +554,11 @@ export class RegimentVisual implements UnitVisual {
       f.blast = { x: Math.cos(h) * out, z: -Math.sin(h) * out, h: 0.03, from: f.raise };
     }
     if (f.gun || f.stowed || f.role === 'team' || f.role === 'bearer' || f.role === 'guidon' || f.role === 'drummer') return;
-    // His weapon flies from his hands and lies where it lands.
+    this.letGo(f);
+  }
+
+  /** His weapon flies from his hands and lies where it lands. */
+  private letGo(f: Figure) {
     const root = this.figureMatrix(f, new THREE.Matrix4(), this.now - 1);
     const p0 = f.pose.w.clone().applyMatrix4(root), q0 = new THREE.Quaternion().setFromRotationMatrix(root).multiply(f.pose.q);
     const a = Math.random() * Math.PI * 2, d = rand(0.08, 0.2);
@@ -566,19 +572,53 @@ export class RegimentVisual implements UnitVisual {
     f.deathStart = -99;
   }
 
-  /** Regiment wiped out: everybody left falls, the colours go down. */
-  destroy(at: number) {
+  /** Regiment wiped out: everybody left falls, the colours go down. If it is captured, its guns are left standing, and what men remain of it surrender. */
+  destroy(at: number, captured?: Capture) {
     if (this.destroyed) return;
     this.destroyed = true;
     this.busyAt = this.now;
     this.destroyedAt = Math.max(at, this.now);
     this.path.length = 0;
-    for (const f of this.figures) {
+    if (captured) this.end = 'captured';
+    if (captured?.men) this.surrender(captured);
+    else for (const f of this.figures) {
       if (f.dying) continue;
       f.doomed = true;
-      this.timeline.push({ at: this.destroyedAt + Math.random() * 0.7, fn: () => this.kill(f) });
+      this.timeline.push({ at: this.destroyedAt + Math.random() * 0.7, fn: () => (captured && f.gun ? this.abandon(f) : this.kill(f)) });
     }
     this.label.close(this.end);
+  }
+
+  /** Some fall; the rest throw down their arms, put up their hands, and are marched off. */
+  private surrender({ men, way }: Capture) {
+    const left = this.rankFigures().filter(f => !f.doomed).length, stand = Math.max(1, Math.ceil((men / this.data.maxMen) * this.look.figures));
+    this.captive = true;
+    this.scheduleKills(left - stand, this.destroyedAt);
+    for (const f of this.figures) if (!f.doomed) this.timeline.push({ at: this.destroyedAt + 0.8 + f.rnd * 0.9, fn: () => this.layDownArms(f) });
+    this.timeline.push({ at: this.destroyedAt + 4.2, fn: () => {
+      this.path = way.map(s => new THREE.Vector2((s.x + 0.5) * TILE, (s.y + 0.5) * TILE));
+      this.marchSound();
+    } });
+  }
+
+  private layDownArms(f: Figure) {
+    f.aimFrom = f.aimTo = f.fireAt = f.throwAt = -1;
+    f.cuts.length = 0;
+    f.deathStart = this.now;
+    this.letGo(f);
+    const thrown = { ...f }, { x, y, z } = f.dropped!.p1;
+    this.timeline.push({ at: this.now + 0.55, fn: () => {
+      f.dropped = null;
+      f.stowed = true;
+      this.ctx.corpses.add({ x, y, z, seed: f.seed, emit: (B, lod, sink) => this.emitDropped(thrown, B, lod, 1, sink) });
+    } });
+  }
+
+  /** A gun whose crew is gone stands where it was. */
+  private abandon(f: Figure) {
+    const root = this.figureMatrix(f, new THREE.Matrix4(), this.now);
+    this.ctx.corpses.add({ x: f.x, y: this.ctx.model.ground(f.x, f.z), z: f.z, seed: f.seed, emit: (B, lod, sink) => this.emitGun(f, root, B, lod, sink) });
+    this.figures.splice(this.figures.indexOf(f), 1);
   }
 
   /** True once every figure has fallen and the visual can be dropped. */
@@ -1057,7 +1097,7 @@ export class RegimentVisual implements UnitVisual {
     // March along the path.
     this.prevAnchor.copy(this.anchor);
     let travelHeading: number | null = null;
-    if (this.path.length && !this.destroyed) {
+    if (this.path.length && (!this.destroyed || this.captive)) {
       const tgt = this.path[0];
       const dx = tgt.x - this.anchor.x, dz = tgt.y - this.anchor.y;
       const dist = Math.hypot(dx, dz);
@@ -1164,7 +1204,7 @@ export class RegimentVisual implements UnitVisual {
         wantH = this.mode === 'limbered' ? f.heading : slotH;
         if (this.mode !== 'limbered') f.trail = Math.max(0, f.trail - dt * 2.6);
       } else if (f.role === 'mount' && now < this.rollAt) wantH = f.heading;
-      if (f.stowed && this.mode !== 'limbered' && dist < 0.12) f.stowed = false;
+      if (f.stowed && !this.captive && this.mode !== 'limbered' && dist < 0.12) f.stowed = false;
       if (drawn && f.role === 'rank' && this.mode === 'limbered') f.stowed = true;
       // Infantry fall back from a charge facing the enemy, not turning their backs.
       if (this.charge && !f.rider && now >= this.charge.contact) wantH = slotH;
@@ -1186,13 +1226,14 @@ export class RegimentVisual implements UnitVisual {
       alive.push(f);
     }
     this.figures.length = 0;
-    this.figures.push(...alive);
+    // Prisoners are gone once they are off the field.
+    if (!this.captive || moving || now < this.destroyedAt + 5) this.figures.push(...alive);
 
     this.updateFlag(now);
     this.updateWorks(dt);
     const gy = ctx.model.ground(this.anchor.x, this.anchor.y);
     const lift = this.mounted || this.look.gunners ? 1.12 : isArtillery(this.data) ? 0.78 : 1.02;
-    this.label.place(this.anchor.x, gy + lift, this.anchor.y, !this.destroyed || now < this.destroyedAt + 1.2);
+    this.label.place(this.anchor.x, gy + lift, this.anchor.y, !this.destroyed || now < this.destroyedAt + (this.captive ? 4 : 1.2));
   }
 
   /** How fast each part of a battery of horse artillery gets to its place. */
@@ -1285,6 +1326,7 @@ export class RegimentVisual implements UnitVisual {
   /** What the drill book has this man doing at this moment, and how smartly he moves to it. */
   private drill(f: Figure, now: number): [Pose, number] {
     if (f.dying) return [f.rider ? MOUNTED.limp : FOOT.limp, 7];
+    if (this.captive && (f.dropped || f.stowed)) return [STAFF.handsUp, 7];
     const marching = f.speed > 0.25 || this.path.length > 0;
     if (f.role === 'team') return [MOUNTED.drive, 6];
     if (f.role === 'mount') return [MOUNTED.ride, 6];
@@ -1504,14 +1546,14 @@ export class RegimentVisual implements UnitVisual {
       if (f.raise < 0.1) ctx.contact.push(f.x, gy, f.z, f.heading, 0.2, 0.2 + p.kneel * 0.12, sl.x, sl.z);
       const w = this.weaponOf(f);
       const amp = f.dying ? 0 : clamp(f.speed / 0.45, 0, 1) + clamp((f.speed - 2.1) / 1.4, 0, 1);
-      if (f.role === 'drummer' && !f.dying) {
+      if (f.role === 'drummer' && !f.dying && !f.stowed) {
         // Beating the step on the march, the long roll in action, taps at rest.
         const hot = now < this.busyAt, beat = now * (hot ? 26 : amp > 0.2 ? 13 : 5) + f.seed * 6, h = hot ? 0.016 : amp > 0.2 ? 0.026 : 0.009;
         p.l.at.y = STAFF.drum.l.at.y + Math.max(0, Math.sin(beat)) * h;
         p.r.at.y = STAFF.drum.r.at.y + Math.max(0, -Math.sin(beat)) * h;
       }
       // Free arms swing with the step.
-      const lz = p.l.at.z, rz = p.r.at.z, sw = Math.sin(f.phase) * 0.052 * Math.min(1.4, amp);
+      const lz = p.l.at.z, rz = p.r.at.z, sw = this.captive ? 0 : Math.sin(f.phase) * 0.052 * Math.min(1.4, amp);
       if (p.r.on < 0.5 && f.role !== 'drummer') p.r.at.z += sw;
       if (p.l.on < 0.5 && f.role !== 'drummer') p.l.at.z -= sw;
       const space = pushFoot(root, p, { phase: f.phase, amp, sprawl: smoothstep(0, 0.8, fell), seed: f.seed }, this.footKitFor(ctx.batches, f, w, lod), this.sink, !f.dropped && !f.stowed);
@@ -1583,7 +1625,7 @@ export class RegimentVisual implements UnitVisual {
     if (!this.flag) return;
     // Its bearer placed it at the head of his staff as he was drawn.
     const bearer = this.figures.find(f => f.role === 'bearer' || f.role === 'guidon');
-    this.flag.visible = !!bearer && !bearer.dying;
+    this.flag.visible = !!bearer && !bearer.dying && !bearer.dropped && !bearer.stowed;
     if (!this.flag.visible) return;
     // Streams with the wind, and behind the bearer when on the move.
     const wx = 0.9 - this.vel.x * 0.6, wz = 0.35 - this.vel.y * 0.6;

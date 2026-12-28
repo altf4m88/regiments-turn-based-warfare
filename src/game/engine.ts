@@ -1,4 +1,4 @@
-import { Regiment, UnitType, Tile, GameState, Facing, Nation, SideTally, TurnSnapshot, ArmyDoctrine } from './types';
+import { Regiment, UnitType, Tile, GameAnimation, GameState, Facing, Nation, SideTally, TurnSnapshot, ArmyDoctrine } from './types';
 import { DEFAULT_MODELS, DEFAULT_THINKING_LEVEL } from '../ai/models';
 import { ArrivalPlace, UNITS, UNIT_TYPES, charges, isAfloat, isArtillery, isCavalry, isHeavyInfantry, isInfantry, isLightInfantry, isShockCavalry, mayField } from './units';
 
@@ -594,13 +594,17 @@ export const raiderOf = (tile: Tile, regiments: Regiment[]): Regiment | undefine
 /** The supply a tile pays its owner each turn. */
 const incomeFrom = (tile: Tile) => (!tile.owner ? 0 : tile.terrain === 'command_center' ? SUPPLY_PER_TURN : tile.terrain === 'supply_node' ? SUPPLY_NODE_BONUS : 0);
 
-/** The supply that comes in as a player's turn begins, and how much of it goes to the enemy instead because raiders took it. */
-export const supplyIncome = (state: Pick<GameState, 'map' | 'regiments'>, player: number): { gained: number; taken: number } => {
+/** The supply that comes in as a player's turn begins, and how much of it goes to the enemy instead, and to which raiders. */
+export const supplyIncome = (state: Pick<GameState, 'map' | 'regiments'>, player: number): { gained: number; taken: number; raids: Map<Regiment, number> } => {
   let gained = 0, taken = 0;
+  const raids = new Map<Regiment, number>();
   for (const tile of state.map.flat().filter(t => t.owner === player)) {
-    if (raiderOf(tile, state.regiments)) taken += incomeFrom(tile); else gained += incomeFrom(tile);
+    const raider = raiderOf(tile, state.regiments), due = incomeFrom(tile);
+    if (!raider) { gained += due; continue; }
+    taken += due;
+    raids.set(raider, (raids.get(raider) ?? 0) + due);
   }
-  return { gained, taken };
+  return { gained, taken, raids };
 };
 
 /**
@@ -1330,6 +1334,11 @@ export const resolveAttack = (attacker: Regiment, defender: Regiment, map: Tile[
 const gunPrize = (victor: Regiment, beaten: Regiment, losses: number) =>
   losses >= beaten.men && isArtillery(beaten) ? UNITS[victor.type].gunPrize ?? 0 : 0;
 
+/** The batteries that change hands in a fight, and what their captors gain. */
+const gunsTaken = (attacker: Regiment, defender: Regiment, fight: Fight) =>
+  ([[attacker, defender, fight.damage], [defender, attacker, fight.counterDamage]] as const)
+    .map(([victor, beaten, losses]) => ({ victor, beaten, prize: gunPrize(victor, beaten, losses) })).filter(g => g.prize);
+
 /** What the special rules are doing for a regiment where it stands now, for its panel and for the AI generals. */
 export const advantages = (state: Pick<GameState, 'map' | 'regiments'>, r: Regiment): string[] => {
   const { attacks, escorts, raids } = UNITS[r.type], range = rangeAt(r, state.map), found: string[] = [];
@@ -1347,11 +1356,25 @@ export const fightNotes = (attacker: Regiment, defender: Regiment, fight: Fight)
   const notes: string[] = [];
   if (fight.ambush) notes.push(`[${attacker.id}] struck from ambush: nobody could hit back.`);
   if (fight.prisoners) notes.push(`[${defender.id}] laid down its arms: ${fight.prisoners} men taken prisoner!`);
-  for (const [victor, beaten, losses] of [[attacker, defender, fight.damage], [defender, attacker, fight.counterDamage]] as const) {
-    const prize = gunPrize(victor, beaten, losses);
-    if (prize) notes.push(`[${victor.id}] captured the guns of [${beaten.id}]: +${prize} supply for Player ${victor.owner}!`);
-  }
+  for (const { victor, beaten, prize } of gunsTaken(attacker, defender, fight)) notes.push(`[${victor.id}] captured the guns of [${beaten.id}]: +${prize} supply for Player ${victor.owner}!`);
   return notes;
+};
+
+/** A fight as both views of the field play it: the attack, what it costs each side, and a word for whatever is out of the ordinary. */
+export const fightEvents = (attacker: Regiment, defender: Regiment, fight: Fight): Omit<GameAnimation, 'id' | 'timestamp'>[] => {
+  const at = (r: Regiment) => ({ fromX: r.x, fromY: r.y });
+  const { damage, counterDamage, bayonet, grenades, prisoners, ambush } = fight;
+  const events: Omit<GameAnimation, 'id' | 'timestamp'>[] = [
+    { type: 'attack', ...at(attacker), toX: defender.x, toY: defender.y, unitType: attacker.type, bayonet, grenades },
+    { type: 'damage', ...at(defender), damage },
+  ];
+  if (counterDamage > 0) events.push({ type: 'damage', ...at(attacker), damage: counterDamage });
+  if (ambush) events.push({ type: 'notice', ...at(attacker), text: 'Ambush' });
+  if (prisoners) events.push({ type: 'notice', ...at(defender), text: `${prisoners} prisoners`, captured: prisoners });
+  for (const { victor, beaten, prize } of gunsTaken(attacker, defender, fight)) {
+    events.push({ type: 'notice', ...at(beaten), text: 'Guns captured', captured: 0 }, { type: 'notice', ...at(victor), toX: beaten.x, toY: beaten.y, text: `+${prize} supply` });
+  }
+  return events;
 };
 
 /**
@@ -1373,8 +1396,7 @@ export const applyAttack = (state: GameState, attackerId: string, defenderId: st
   }).filter(r => r.men > 0);
   const beaten = [1, 2].find(p => !regiments.some(r => r.owner === p));
   let supply = state.supply, tally = bumpTally(state.tally, attacker.owner, { attacks: 1, charges: fight.bayonet ? 1 : 0 });
-  for (const [owner, prize] of [[attacker.owner, gunPrize(attacker, defender, fight.damage)], [defender.owner, gunPrize(defender, attacker, fight.counterDamage)]]) {
-    if (!prize) continue;
+  for (const { victor: { owner }, prize } of gunsTaken(attacker, defender, fight)) {
     supply = { ...supply, [owner]: supply[owner] + prize };
     tally = bumpTally(tally, owner, { supplyEarned: prize });
   }

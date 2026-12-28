@@ -197,6 +197,8 @@ export const STAFF = {
   // Running to the horses with his tools stowed, and astride the trail of a cavalry gun, a hand on the man in front.
   free: pose({ l: [0.082, 0.232, 0.052], r: [-0.082, 0.232, 0.052], torso: [0, 0.1, 0] }),
   ride: pose({ l: [0.052, 0.262, 0.088], r: [-0.05, 0.272, 0.094], le: [0.9, -0.5, -0.4], re: [-0.9, -0.5, -0.4], torso: [0, 0.08, 0], head: [0, -0.04, 0], sit: 1, astride: 1 }),
+  // A prisoner.
+  handsUp: pose({ l: [0.106, 0.468, 0.026], r: [-0.106, 0.468, 0.026], le: [1, -0.3, 0.1], re: [-1, -0.3, 0.1], torso: [0, 0.02, 0], head: [0, 0.12, 0] }),
   // Turning from the blast, hands to the ears.
   ears: pose({ w: [-0.1, 0.06, 0.05], dir: [0, 1, 0], up: [0, 0, 1], l: [0.04, 0.408, 0.006], r: [-0.04, 0.408, 0.006], le: [1, 0.1, 0], re: [-1, 0.1, 0], torso: [0.2, 0.2, 0], head: [0.2, 0.2, 0] }),
 } as const;

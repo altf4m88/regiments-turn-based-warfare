@@ -14,13 +14,16 @@ export interface AttackOptions {
   onBurst?: (p: THREE.Vector3) => void;
 }
 
+/** A regiment that falls into the enemy's hands: how many men lay down their arms, and the tiles by which they are led off. */
+export interface Capture { men: number; way: { x: number; y: number }[] }
+
 /** A regiment as the battlefield shows it, on land or afloat: all that the unit manager asks of it. */
 export interface UnitVisual {
   data: Regiment;
   readonly id: string;
   readonly destroyed: boolean;
   /** What becomes of it at the last. */
-  readonly end: 'routed' | 'sunk';
+  readonly end: 'routed' | 'captured' | 'sunk';
   /** Nothing is left of it but what lies on the field, so it can be dropped. */
   readonly finished: boolean;
   /** When the latest fire upon it lands. */
@@ -35,7 +38,7 @@ export interface UnitVisual {
   brace(now: number, contact: number): void;
   feelBurst(p: THREE.Vector3): void;
   dropCasualty(at: number): void;
-  destroy(at: number): void;
+  destroy(at: number, captured?: Capture): void;
   /** Seconds until it reaches a tile on its way, or null if it does not pass there. */
   etaTo(steps: { x: number; y: number }[], tx: number, ty: number): number | null;
   pos3(out?: THREE.Vector3): THREE.Vector3;
