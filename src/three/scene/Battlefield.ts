@@ -103,7 +103,7 @@ export class Battlefield {
     this.rig = new CameraRig(this.renderer.domElement);
     this.audio = new BattleAudio(this.rig.camera);
     this.env = new Environment(this.scene, 2048, this.renderer);
-    this.effects = new Effects(this.scene, (x, z) => (this.model ? this.model.ground(x, z) : 0));
+    this.effects = new Effects(this.scene, (x, z) => (this.model ? this.model.surface(x, z) : 0));
     this.applyQuality();
 
     const el = this.renderer.domElement;

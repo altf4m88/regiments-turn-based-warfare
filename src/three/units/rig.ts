@@ -68,7 +68,7 @@ interface PoseSpec {
 const _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3();
 const _basis = new THREE.Matrix4();
 
-const aimQuat = (dir: V3, up: V3) => {
+export const aimQuat = (dir: V3, up: V3) => {
   _bz.set(dir[0], dir[1], dir[2]).normalize();
   _bx.crossVectors(_by.set(up[0], up[1], up[2]), _bz).normalize();
   _by.crossVectors(_bz, _bx);
@@ -188,6 +188,12 @@ export const STAFF = {
   // A rocket carried upright by its stick, and laid down in its trough.
   rocket: pose({ w: [-0.086, 0.292, 0.054], dir: [0.06, 1, -0.05], up: [0, 0.05, 1], r: -0.1, l: [0.078, 0.19, 0.012], re: [-0.8, -0.3, -0.5] }),
   rocketLay: pose({ w: [-0.03, 0.262, 0.118], dir: [0.5, 0.22, 0.8], up: [0, 1, 0], r: -0.1, l: 0.03, re: [-1, -0.2, -0.5], le: [0.8, -0.8, 0], torso: [0, 0.26, 0], head: [0, 0.1, 0] }),
+  // On a gunboat's low platform: reaching down to the vent, and ramming on one knee, the staff held out over the bow.
+  touchOff: pose({ w: [-0.052, 0.338, 0.03], dir: [0.12, -0.74, 0.62], up: [0, 0.6, 0.7], r: 0, l: [0.07, 0.36, 0.03], re: [-0.9, 0.2, -0.4], le: [1, 0.2, 0], torso: [0.2, 0.16, 0.06], head: [-0.3, 0.12, 0.12] }),
+  bowRamBack: pose({ w: [0.098, 0.15, 0.262], dir: [0.015, 0.06, -1], up: [0, 1, 0], r: 0.02, l: 0.085, re: [-0.6, -0.8, 0.2], le: [1, -0.5, 0], torso: [0.42, 0.72, 0], head: [0.1, -0.5, 0], kneel: 1 }),
+  bowRamIn: pose({ w: [0.098, 0.14, 0.16], dir: [0.015, 0.05, -1], up: [0, 1, 0], r: 0.01, l: -0.05, re: [-0.7, -0.7, 0], le: [1, -0.6, 0], torso: [0.36, 0.42, 0], head: [0.1, -0.24, 0], kneel: 1 }),
+  // Bent double beneath a bridge, his tools held low.
+  duck: pose({ w: [-0.05, 0.13, 0.12], dir: [0.1, 0.02, 1], up: [0, 1, 0], r: 0, l: 0.1, re: [-0.8, 0.2, -0.6], le: [0.7, 0.2, -0.6], torso: [0, 1.32, 0], head: [0, 0.1, 0], kneel: 1 }),
   // Running to the horses with his tools stowed, and astride the trail of a cavalry gun, a hand on the man in front.
   free: pose({ l: [0.082, 0.232, 0.052], r: [-0.082, 0.232, 0.052], torso: [0, 0.1, 0] }),
   ride: pose({ l: [0.052, 0.262, 0.088], r: [-0.05, 0.272, 0.094], le: [0.9, -0.5, -0.4], re: [-0.9, -0.5, -0.4], torso: [0, 0.08, 0], head: [0, -0.04, 0], sit: 1, astride: 1 }),

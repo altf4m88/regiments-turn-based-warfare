@@ -330,6 +330,7 @@ export type NationalFootKind = 'youngGuard' | 'marine' | 'marineOfficer' | 'mari
   | 'levyman' | 'levymanCap' | 'levymanFleece'
   | 'mountainVolunteer' | 'mountaineer' | 'mountaineerGrey' | 'mountainOfficer'
   | 'skier' | 'skiOfficer'
+  | 'oarsman' | 'oarsmanRed' | 'oarsmanBlue' | 'boatGunner' | 'boatOfficer'
   | 'horseGunner';
 export type FootKind = CoreFootKind | NationalFootKind;
 
@@ -350,6 +351,7 @@ const FOOT_PARTS: Record<FootKind, FootPart> = {
   levyman: 'ranker', levymanCap: 'irregular', levymanFleece: 'irregular',
   mountainVolunteer: 'skirmisher', mountaineer: 'irregular', mountaineerGrey: 'irregular', mountainOfficer: 'officer',
   skier: 'skirmisher', skiOfficer: 'officer',
+  oarsman: 'irregular', oarsmanRed: 'irregular', oarsmanBlue: 'irregular', boatGunner: 'irregular', boatOfficer: 'officer',
   horseGunner: 'gunner',
 };
 export const footPart = (kind: FootKind) => FOOT_PARTS[kind];
@@ -730,6 +732,17 @@ const noSkier: FootUniform = {
 const NA_OFFICER_SHAKO: HatTrim = { cockade: [WHITE, NA_AMARANTH], shako: { shield: BRASS, bands: GOLD, rim: true, scales: true } };
 const naOfficer: Partial<FootUniform> = { plume: WHITE, tallPlume: true, cords: GOLD, pack: null, shoulders: { kind: 'epaulette', color: GOLD }, straps: undefined, swordKnot: undefined };
 
+/** The Danish gunboats' sailors: short jackets or linen frocks, wide white trousers, and a low black hat, varnished against the wet. */
+const SAILOR_HAT: RoundHat = {
+  crown: [[0.0354, 0], [0.0358, 0.004], [0.0344, 0.024], [0.0338, 0.031], [0.0296, 0.0345], [0.001, 0.0352]], brim: [0.0165, 0.14, 0.12, 0.12],
+  felt: '#1d1c1e', lacquer: true, band: '#2c4372',
+};
+const dkSailor: FootUniform = {
+  coat: '#e2dccc', facing: '#e2dccc', lapels: null, lace: null, turnbacks: WHITE, tailless: true, trousers: '#dfd9ca', belts: '#4a3422', plume: BLACK,
+  headgear: 'brimmed', hat: { round: SAILOR_HAT }, pack: null, shoulders: { kind: 'strap', color: '#e2dccc' }, gaiters: 'short', stock: '#25304f',
+};
+const dkBoatGunner: FootUniform = { ...dkSailor, coat: '#29365c', facing: '#a9322c', shoulders: { kind: 'strap', color: '#29365c' }, buttons: '#d2a947', stock: BLACK };
+
 const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<Record<NationalFootKind, FootUniform>>> = {
   british: {
     line: britLine,
@@ -986,6 +999,15 @@ const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<
     skiOfficer: {
       ...noSkier, skis: undefined, swordKnot: undefined, girdle: undefined, shoulders: { kind: 'epaulette', color: SILVER }, gloves: undefined, headgear: 'brimmed',
       hat: { round: { ...FINN_HAT, crown: [[0.0352, 0], [0.0358, 0.004], [0.0352, 0.034], [0.0368, 0.0665], [0.0355, 0.069], [0.001, 0.068]], band: SILVER, feather: [0.9, 0.082, 1.25] }, tip: '#3f8a4a' },
+    },
+    oarsman: dkSailor,
+    oarsmanRed: { ...dkSailor, coat: '#8c4433', facing: '#8c4433', shoulders: { kind: 'strap', color: '#8c4433' }, open: { waistcoat: '#d8d0bb', shirt: '#efe9da' }, stock: '#d8d0bb' },
+    oarsmanBlue: { ...dkSailor, coat: '#3d5c8c', facing: '#3d5c8c', shoulders: { kind: 'strap', color: '#3d5c8c' }, open: { waistcoat: '#b5483a', shirt: '#efe9da' }, stock: '#efe9da' },
+    boatGunner: dkBoatGunner,
+    // Naval officers wore dark blue and gold, and the cocked hat.
+    boatOfficer: {
+      ...dkBoatGunner, coat: '#222d50', facing: '#222d50', piping: GOLD, turnbacks: WHITE, corners: undefined, tailless: false, trousers: '#e8e3d6', headgear: 'bicorne',
+      hat: { lace: GOLD, cocked: { cockade: ['#2b2927'], loop: GOLD } }, shoulders: { kind: 'epaulette', color: GOLD }, gorget: null,
     },
   },
   neapolitan: {

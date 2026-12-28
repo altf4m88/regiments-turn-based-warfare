@@ -1,8 +1,6 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Nation, Regiment, UnitType } from '../../game/types';
 import { UNITS, isArtillery, isCavalry, isGuns, isHeavyInfantry, isLightInfantry, isShockCavalry } from '../../game/units';
-import { TEAM } from '../../ui/teamColors';
 import { TILE, WATER_LEVEL, angleDelta, clamp, facingToHeading, smoothstep } from '../core/constants';
 import { hashString } from '../core/noise';
 import { FootKind, FootWeapon, COLOUR_HANG, MAN, MUSKET, PIKE_TIP, ROCKET_TAIL, buildRocket, isClubbed, isPole, muzzleReach } from '../models/soldierModels';
@@ -20,8 +18,10 @@ import { BatchSet } from './batches';
 import { ContactShadows } from './contactShadows';
 import { FormationMode, RAMMING, Slot, isFront, mountSlot, pieceSpot, rankSlots, specialSlot } from './formations';
 import { hitch, horseSpot, pinOf, pushTeam } from './horseTeam';
+import { RegimentLabel } from './label';
 import { LOOKS, Look, RIDER_ARMS, footWeapon } from './looks';
 import { FOOT, FootKit, MOUNTED, Pose, RiderKit, SHORT_CLUB, STAFF, Sink, clonePose, footKit, lieFlat, mixPose, onWeapon, pushDropped, pushFoot, pushRider, riderKit, weaponPoint } from './rig';
+import { AttackOptions, UnitVisual } from './visual';
 
 type Role = 'rank' | 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon'
   /** Horse artillery: the limber with its pair of horses, and a gunner's own horse. */
@@ -113,6 +113,9 @@ export const lodFor = (dist: number, bias: number, now: Lod | -1 = -1): Lod => {
   return dist < mid * (now === 1 ? 1.1 : 1) ? 1 : 2;
 };
 
+/** The sound of round shot coming down. */
+export const thud = (ctx: UnitContext, p: THREE.Vector3) => (ctx.effects.wet(p.x, p.z) ? ctx.audio.plunge(p) : ctx.audio.impact(p));
+
 interface Corpse { x: number; y: number; z: number; seed: number; lod: Lod; emit: (B: BatchSet, lod: Lod, sink: Sink) => void }
 
 /** The fallen stay on the field for the rest of the battle, in batches of their own that are only refilled when something changes. */
@@ -150,14 +153,6 @@ export class Corpses {
   }
 }
 
-/** Reinforcements get long ids (`1-hussars-1712345678901`); abbreviate unless hovered/selected. */
-const idHtml = (id: string) => {
-  if (id.length <= 10) return `<span class="rg-id">${id}</span>`;
-  const parts = id.split('-');
-  const short = `${parts[0]}-${(parts[1] ?? '').slice(0, 4)}…${id.slice(-3)}`;
-  return `<span class="rg-id rg-short">${short}</span><span class="rg-id rg-full">${id}</span>`;
-};
-
 const _m = new THREE.Matrix4();
 const _m2 = new THREE.Matrix4();
 const _m3 = new THREE.Matrix4();
@@ -193,7 +188,8 @@ interface Charge {
 
 interface Timed { at: number; fn: () => void }
 
-export class RegimentVisual {
+/** A regiment on land. */
+export class RegimentVisual implements UnitVisual {
   data: Regiment;
   readonly id: string;
   readonly type: UnitType;
@@ -210,6 +206,7 @@ export class RegimentVisual {
   heading: number;
   readonly figures: Figure[] = [];
   destroyed = false;
+  readonly end = 'routed';
   impactAt = 0;
   /** When its latest bayonet charge meets the enemy. */
   clashAt = 0;
@@ -243,11 +240,7 @@ export class RegimentVisual {
   private worksT = 0;
   private pal: THREE.Mesh | null = null;
   private palT = 0;
-  private label: CSS2DObject;
-  private labelEl: HTMLDivElement;
-  private labelSig = '';
-  private selected = false;
-  private hovered = false;
+  private label: RegimentLabel;
   private prevAnchor = new THREE.Vector2();
   private vel = new THREE.Vector2();
   private seed: number;
@@ -295,17 +288,7 @@ export class RegimentVisual {
     }
     if (opts.spawnFrom && this.look.gunners) this.driveUp(opts.spawnFrom);
 
-    this.labelEl = document.createElement('div');
-    this.labelEl.className = 'rg-label';
-    this.labelEl.addEventListener('pointerdown', e => e.stopPropagation());
-    this.labelEl.addEventListener('click', e => {
-      e.stopPropagation();
-      ctx.onLabelClick(this.data.x, this.data.y);
-    });
-    this.label = new CSS2DObject(this.labelEl);
-    this.label.center.set(0.5, 1);
-    ctx.group.add(this.label);
-    this.updateLabel();
+    this.label = new RegimentLabel(ctx.group, this.nation, this.look.glyph, data, () => ctx.onLabelClick(this.data.x, this.data.y));
 
     if (this.heavy || this.mounted && !this.look.standard) {
       const num = parseInt(data.name, 10) || 1;
@@ -442,7 +425,7 @@ export class RegimentVisual {
     if (old.isPalisaded !== r.isPalisaded && r.isPalisaded) {
       this.ctx.effects.digging(this.pos3(), 0.8, this.heading);
     }
-    this.updateLabel();
+    this.label.update(r);
   }
 
   /**
@@ -498,11 +481,7 @@ export class RegimentVisual {
   }
 
   setSelected(sel: boolean, hover: boolean) {
-    if (sel === this.selected && hover === this.hovered) return;
-    this.selected = sel;
-    this.hovered = hover;
-    this.labelSig = '';
-    this.updateLabel();
+    this.label.select(sel, hover);
   }
 
   pos3(out = new THREE.Vector3()) {
@@ -599,9 +578,7 @@ export class RegimentVisual {
       f.doomed = true;
       this.timeline.push({ at: this.destroyedAt + Math.random() * 0.7, fn: () => this.kill(f) });
     }
-    this.labelEl.classList.add('dead');
-    this.labelSig = '';
-    this.updateLabel();
+    this.label.close(this.end);
   }
 
   /** True once every figure has fallen and the visual can be dropped. */
@@ -613,7 +590,7 @@ export class RegimentVisual {
    * Plays this regiment's attack on a target point and returns the sim time at
    * which the damage lands (so casualties drop when the shot arrives).
    */
-  attack(target: THREE.Vector3, now: number, delay = 0, opts: { intoSquare?: boolean; wheel?: boolean; bayonet?: boolean; grenades?: boolean; damage?: number; onBurst?: (p: THREE.Vector3) => void } = {}): number {
+  attack(target: THREE.Vector3, now: number, delay = 0, opts: AttackOptions = {}): number {
     // Horse artillery first ends its ride and unlimbers.
     const t0 = Math.max(now + delay, this.unlimberedBy(now)), end = this.look.gunners && this.path[this.path.length - 1];
     this.busyAt = t0 + 4;
@@ -711,9 +688,9 @@ export class RegimentVisual {
             const h = g ? g.heading : toward;
             this.ctx.effects.cannonBlast(src, vent, _dir.set(Math.sin(h), laid.tilt, Math.cos(h)));
             const aim = target.clone().add(new THREE.Vector3(rand(-0.3, 0.3), 0, rand(-0.3, 0.3)));
-            aim.y = this.ctx.model.ground(aim.x, aim.z);
+            aim.y = this.ctx.model.surface(aim.x, aim.z);
             if (canister) this.canister(src, target, flight);
-            else this.ctx.effects.cannonball(src, aim, p => this.ctx.audio.impact(p));
+            else this.ctx.effects.cannonball(src, aim, p => thud(this.ctx, p));
             this.ctx.audio.cannon(src);
             this.ctx.shake(src, 0.12);
             if (g) g.recoil = 1;
@@ -952,7 +929,7 @@ export class RegimentVisual {
     const sin = Math.sin(this.aimHeading), cos = Math.cos(this.aimHeading);
     const shots = falls.map(({ hit, across, along }) => {
       model.confine(target.x + sin * along + cos * across, target.z + cos * along - sin * across, _p);
-      return { hit, to: new THREE.Vector3(_p.x, model.ground(_p.x, _p.z), _p.z), dud: !hit && Math.random() < 0.5, dur: Effects.rocketTime(dist + along) * rand(0.95, 1.06) };
+      return { hit, to: new THREE.Vector3(_p.x, model.surface(_p.x, _p.z), _p.z), dud: !hit && Math.random() < 0.5, dur: Effects.rocketTime(dist + along) * rand(0.95, 1.06) };
     });
     RACK.x.forEach((_, i) => this.timeline.push({
       at: fires[i],
@@ -1215,8 +1192,7 @@ export class RegimentVisual {
     this.updateWorks(dt);
     const gy = ctx.model.ground(this.anchor.x, this.anchor.y);
     const lift = this.mounted || this.look.gunners ? 1.12 : isArtillery(this.data) ? 0.78 : 1.02;
-    this.label.position.set(this.anchor.x, gy + lift, this.anchor.y);
-    this.label.visible = !this.destroyed || now < this.destroyedAt + 1.2;
+    this.label.place(this.anchor.x, gy + lift, this.anchor.y, !this.destroyed || now < this.destroyedAt + 1.2);
   }
 
   /** How fast each part of a battery of horse artillery gets to its place. */
@@ -1662,26 +1638,6 @@ export class RegimentVisual {
     }
   }
 
-  private updateLabel() {
-    const d = this.data;
-    const spent = d.mp <= 0 && d.hasAttacked;
-    const sig = `${d.men}|${d.mp}|${d.maxMp}|${d.hasAttacked}|${d.isEntrenched}|${d.isBoxFormation}|${d.isPalisaded}|${this.selected}|${this.hovered}|${this.destroyed}`;
-    if (sig === this.labelSig) return;
-    this.labelSig = sig;
-    const pct = Math.round((d.men / d.maxMen) * 100);
-    const status = [d.isEntrenched ? '⛨' : '', d.isBoxFormation ? '◻' : '', d.isPalisaded ? '⋔' : ''].join('');
-    const mp = Math.max(0, Math.round(d.mp * 2) / 2);
-    this.labelEl.className = `rg-label${this.selected ? ' sel' : ''}${this.hovered ? ' hov' : ''}${spent ? ' spent' : ''}${this.destroyed ? ' dead' : ''}`;
-    this.labelEl.style.setProperty('--team', TEAM[this.nation].hex);
-    this.labelEl.style.setProperty('--team-pale', TEAM[this.nation].onPale);
-    this.labelEl.innerHTML = this.destroyed
-      ? `<div class="rg-row"><span class="rg-id">${d.id}</span><span class="rg-st">routed</span></div>`
-      : `<div class="rg-row"><span class="rg-ico">${this.look.glyph}</span>${idHtml(d.id)}${status ? `<span class="rg-st">${status}</span>` : ''}</div>` +
-        `<div class="rg-bar"><i style="width:${pct}%"></i></div>` +
-        `<div class="rg-sub"><span>${d.men}</span><span>${mp}/${d.maxMp} MP${d.hasAttacked ? ' · fired' : ''}</span></div>`;
-    this.labelEl.title = `${d.name} — ${UNITS[d.type].label}`;
-  }
-
   /** Axis-aligned pick box around the formation. */
   hitBox(out: THREE.Box3) {
     const gy = this.ctx.model.ground(this.anchor.x, this.anchor.y);
@@ -1691,12 +1647,11 @@ export class RegimentVisual {
   }
 
   setLabelVisible(v: boolean) {
-    this.labelEl.style.display = v ? '' : 'none';
+    this.label.show(v);
   }
 
   dispose() {
-    this.label.removeFromParent();
-    this.labelEl.remove();
+    this.label.dispose();
     if (this.flag) {
       this.flag.removeFromParent();
       disposeFlagMesh(this.flag);

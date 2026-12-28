@@ -18,13 +18,13 @@ export const ROWER_X = 0.112;
 /** The gun: where its trunnions rest when it is run out, its muzzle and vent from there, and how far it runs in. */
 export const BOAT_GUN = { y: 0.187, z: 0.545, tilt: 0.05, muzzle: new THREE.Vector3(0, 0.01, 0.435), vent: new THREE.Vector3(0, 0.052, -0.13), run: 0.17 } as const;
 
-/** The head of the ensign staff, over the stern. */
-export const ENSIGN: V3 = [0, 0.6, -0.985];
+/** The ensign staff over the stern: where it is stepped, how long it is and how far it leans back. */
+export const ENSIGN = { foot: [0, 0.13, -0.885] as V3, length: 0.48, rake: 0.21 } as const;
 
 const TAR = '#3a2f27', RED = '#8e3a2a', DECK = '#a98a5e', RAIL = '#c9a13c', SPAR = '#b98f56', CANVAS = '#d9cfb6';
 
 /** Half the beam at the gunwale, `t` from −1 at the stern to 1 at the bow. */
-const beam = (t: number) => 0.242 * (1 - (t > 0 ? 0.56 * Math.pow(t, 3) : 0.46 * Math.pow(-t, 3.2)));
+const beam = (t: number) => 0.22 * (1 - (t > 0 ? 0.56 * Math.pow(t, 3) : 0.46 * Math.pow(-t, 3.2)));
 /** The gunwale rises towards both ends. */
 const sheer = (t: number) => 0.142 + 0.05 * t * t * (t > 0 ? 1 : 0.8);
 
@@ -34,9 +34,9 @@ const hullAt = (side: number, t: number, v: number, inset = 0): V3 => {
   return [side * x, -0.085 + (top + 0.085) * v, t * BOAT.half + (t > 0 ? 0.045 * v * Math.pow(t, 6) : -0.03 * v * Math.pow(-t, 6))];
 };
 
-/** Where a sweep rests on the gunwale beside a thwart. */
+/** Where a sweep rests on the gunwale: in front of the man on the thwart at `z`, who faces aft. */
 export const tholeAt = (side: number, z: number): V3 => {
-  const t = (z + 0.02) / BOAT.half, p = hullAt(side, t, 1);
+  const p = hullAt(side, (z - 0.098) / BOAT.half, 1);
   return [p[0], p[1] + 0.012, p[2]];
 };
 
@@ -97,11 +97,11 @@ export const buildBoat = (lod: Lod = 0) => {
     }
   }
   // Masts and yards struck and lashed down the middle, their sails furled round them.
-  b.surf('wood', 'z').rod([0.014, 0.142, 0.2], [0.012, 0.15, -0.62], 0.0098, SPAR, b.seg(8), 0.0066).rod([-0.016, 0.142, 0.16], [-0.012, 0.148, -0.58], 0.0085, SPAR, b.seg(8), 0.006);
+  b.surf('wood', 'z').rod([0.014, 0.137, 0.12], [0.012, 0.145, -0.58], 0.0098, SPAR, b.seg(8), 0.0066).rod([-0.016, 0.137, 0.08], [-0.012, 0.143, -0.54], 0.0085, SPAR, b.seg(8), 0.006);
   b.surf('canvas', 'z').loft([
-    { c: [0, 0.162, 0.13], a: 0.007, b: 0.006 }, { c: [0.002, 0.164, 0.06], a: 0.021, b: 0.0155 }, { c: [-0.002, 0.165, -0.1], a: 0.024, b: 0.0175 }, { c: [0.002, 0.167, -0.3], a: 0.0225, b: 0.0165 }, { c: [0, 0.168, -0.46], a: 0.018, b: 0.014 }, { c: [0, 0.166, -0.53], a: 0.006, b: 0.005 },
+    { c: [0, 0.155, 0.075], a: 0.007, b: 0.006 }, { c: [0.002, 0.157, 0.02], a: 0.021, b: 0.0155 }, { c: [-0.002, 0.158, -0.12], a: 0.024, b: 0.0175 }, { c: [0.002, 0.16, -0.3], a: 0.0225, b: 0.0165 }, { c: [0, 0.161, -0.46], a: 0.018, b: 0.014 }, { c: [0, 0.159, -0.53], a: 0.006, b: 0.005 },
   ], 9, CANVAS, { ref: [0, 1, 0], caps: true });
-  if (lod < 2) for (const z of [0.05, -0.08, -0.21, -0.34, -0.45]) b.surf('linen').add(new THREE.TorusGeometry(0.0225, 0.0024, 4, 10), '#7a6a4c', { p: [0, 0.158, z], s: [1.05, 0.95, 1] });
+  if (lod < 2) for (const z of [0.01, -0.1, -0.22, -0.34, -0.45]) b.surf('linen').add(new THREE.TorusGeometry(0.0225, 0.0024, 4, 10), '#7a6a4c', { p: [0, 0.152, z], s: [1.05, 0.95, 1] });
   // The slide the gun runs on: two stout skids on cross-timbers, with the breeching made fast to the sides.
   b.surf('wood', 'z');
   for (const s of [1, -1]) b.limb([s * 0.036, BOAT.platform + 0.014, 0.26], [s * 0.036, BOAT.platform + 0.03, 0.84], 0.02, 0.026, '#7c5c39');
@@ -118,14 +118,19 @@ export const buildBoat = (lod: Lod = 0) => {
     b.surf('wood').lathe([[0.03, 0], [0.034, 0.05], [0.03, 0.052], [0.001, 0.053]], 12, '#6f4c2a', { p: [-0.135, BOAT.platform, 0.33] });
     b.surf('iron').lathe([[0.0338, 0.012], [0.0345, 0.018]], 12, IRON, { p: [-0.135, BOAT.platform, 0.33], caps: false });
   }
-  // Ensign staff over the stern.
-  b.surf('wood', 'y').rod([0, 0.13, -BOAT.half - 0.005], ENSIGN, 0.0062, SPAR, b.seg(7), 0.0045);
-  b.surf('brass').ball(0.0085, '#d8b455', { p: ENSIGN }, 1);
   b.stain('#4a5a4c', (_x, y) => Math.max(0, 0.02 - y) * 9); // weed and wet along the waterline
   b.shade((x, y, z, _nx, ny) => {
     const inside = Math.abs(x) < beam(Math.max(-1, Math.min(1, z / BOAT.half))) - 0.012;
     return (0.88 + 0.12 * ny) * (inside && y < 0.06 ? 0.74 : 1);
   });
+  return b.build();
+};
+
+/** The staff the ensign flies from, standing up from its step. */
+export const buildEnsignStaff = (lod: Lod = 0) => {
+  const b = new GeoBuilder(lod);
+  b.surf('wood', 'y').rod([0, 0, 0], [0, ENSIGN.length, 0], 0.0062, SPAR, b.seg(7), 0.0045);
+  b.surf('brass').ball(0.0085, '#d8b455', { p: [0, ENSIGN.length, 0] }, 1);
   return b.build();
 };
 

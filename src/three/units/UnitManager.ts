@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { GameAnimation, GameState, Regiment } from '../../game/types';
 import { findPath, nationOf } from '../../game/engine';
-import { isShockCavalry } from '../../game/units';
+import { isAfloat, isShockCavalry } from '../../game/units';
 import { MAP_N, TILE, tileCenter } from '../core/constants';
 import { BattleAudio } from '../scene/audio';
 import { Effects } from '../scene/effects';
@@ -10,8 +10,10 @@ import { Obstacles } from '../world/obstacles';
 import { TerrainModel } from '../world/TerrainModel';
 import { BatchSet, ModelLibrary, makeFigureMaterial } from './batches';
 import { ContactShadows } from './contactShadows';
+import { Gunboat } from './Gunboat';
 import { LOOKS } from './looks';
 import { Corpses, RegimentVisual, UnitContext } from './RegimentVisual';
+import { UnitVisual } from './visual';
 
 export interface ActionEvent {
   kind: 'attack' | 'move' | 'spawn' | 'destroyed';
@@ -22,14 +24,14 @@ export interface ActionEvent {
 interface Popup { obj: CSS2DObject; until: number }
 
 /**
- * Keeps one RegimentVisual per regiment in the game state, turns the engine's
+ * Keeps one visual per regiment in the game state, turns the engine's
  * animation events into volleys / charges / cannon fire, and schedules the
  * casualties so men fall when the shot actually lands.
  */
 export class UnitManager {
   readonly group = new THREE.Group();
-  private regs = new Map<string, RegimentVisual>();
-  private fading: RegimentVisual[] = [];
+  private regs = new Map<string, UnitVisual>();
+  private fading: UnitVisual[] = [];
   private batches: BatchSet;
   private models = new ModelLibrary();
   private material = makeFigureMaterial();
@@ -68,9 +70,17 @@ export class UnitManager {
     return this.time;
   }
 
-  private at(x: number, y: number, list: Iterable<RegimentVisual>) {
+  private at(x: number, y: number, list: Iterable<UnitVisual>) {
     for (const v of list) if (!v.destroyed && v.data.x === x && v.data.y === y) return v;
     return undefined;
+  }
+
+  /** A new visual for a regiment: standing on the field from the first, or arriving. */
+  private raise(state: GameState, r: Regiment, arrives = true): UnitVisual {
+    const nation = nationOf(state, r.owner);
+    if (!isAfloat(r)) return new RegimentVisual(this.ctx, r, { nation, spawnFrom: arrives ? this.arrivesFrom(state, r) : undefined });
+    const taken = (x: number, y: number) => state.regiments.some(o => o.x === x && o.y === y);
+    return new Gunboat(this.ctx, r, { nation, arrive: arrives ? this.model.water.approach(r, r.owner === 1, taken) : undefined });
   }
 
   sync(state: GameState) {
@@ -78,7 +88,7 @@ export class UnitManager {
     if (!this.initialized) {
       this.initialized = true;
       for (const a of state.animations) this.seen.add(a.id);
-      for (const r of state.regiments) this.regs.set(r.id, new RegimentVisual(this.ctx, r, { nation: nationOf(state, r.owner) }));
+      for (const r of state.regiments) this.regs.set(r.id, this.raise(state, r, false));
       this.applySelection(state, null);
       return;
     }
@@ -103,7 +113,7 @@ export class UnitManager {
       const target = this.at(a.toX, a.toY, this.regs.values());
       if (!attacker) continue;
       const tc = tileCenter(a.toX, a.toY);
-      const tpos = target ? target.pos3() : new THREE.Vector3(tc.x, this.model.ground(tc.x, tc.z), tc.z);
+      const tpos = target ? target.pos3() : new THREE.Vector3(tc.x, this.model.surface(tc.x, tc.z), tc.z);
       const impact: number = attacker.attack(tpos, now, 0, { intoSquare: !!target?.data.isBoxFormation, bayonet: a.bayonet, grenades: a.grenades, damage: lossAt(a.toX, a.toY), onBurst: p => target?.feelBurst(p) });
       if (target) target.impactAt = Math.max(target.impactAt, impact);
       const counter = damages.some(d => d.fromX === a.fromX && d.fromY === a.fromY);
@@ -124,7 +134,7 @@ export class UnitManager {
     }
     // Cavalry riding through a gap in an enemy line: the line regiments either side wheel
     // and fire into the gap as the horsemen reach it, and the riders fall there.
-    const firstHit = new Map<RegimentVisual, number>();
+    const firstHit = new Map<UnitVisual, number>();
     for (const a of fresh) {
       if (a.type !== 'gauntlet' || a.toX === undefined || a.toY === undefined) continue;
       const rider = this.at(a.fromX, a.fromY, this.regs.values());
@@ -156,7 +166,7 @@ export class UnitManager {
       const v = this.at(d.fromX, d.fromY, this.regs.values());
       const when = Math.max(now, v ? v.impactAt : now);
       const c = tileCenter(d.fromX, d.fromY);
-      const pos = new THREE.Vector3(c.x, this.model.ground(c.x, c.z) + 0.75, c.z);
+      const pos = new THREE.Vector3(c.x, this.model.surface(c.x, c.z) + 0.75, c.z);
       this.pending.push({ at: when, fn: () => this.popup(pos, `−${d.damage ?? 0}`, 'dmg') });
     }
     for (const a of fresh) {
@@ -170,7 +180,7 @@ export class UnitManager {
     for (const r of state.regiments) {
       const v = this.regs.get(r.id);
       if (!v) {
-        const nv = new RegimentVisual(this.ctx, r, { nation: nationOf(state, r.owner), spawnFrom: this.arrivesFrom(state, r) });
+        const nv = this.raise(state, r);
         nv.setLabelVisible(this.labelsVisible);
         this.regs.set(r.id, nv);
         this.audio.bugle(nv.pos3(), 'reinforce');
@@ -192,7 +202,7 @@ export class UnitManager {
       this.regs.delete(id);
       this.fading.push(v);
       const p = v.pos3();
-      this.pending.push({ at: Math.max(now, v.impactAt) + 0.2, fn: () => this.popup(p.clone().setY(p.y + 1.0), 'ROUTED', 'routed') });
+      this.pending.push({ at: Math.max(now, v.impactAt) + 0.2, fn: () => this.popup(p.clone().setY(p.y + 1.0), v.end.toUpperCase(), 'routed') });
       this.onAction({ kind: 'destroyed', from: p, to: p });
     }
   }
@@ -278,7 +288,7 @@ export class UnitManager {
 
   /** Regiment id under a ray, if any. */
   pick(ray: THREE.Ray): Regiment | null {
-    let best: RegimentVisual | null = null;
+    let best: UnitVisual | null = null;
     let bd = Infinity;
     for (const v of this.regs.values()) {
       if (!ray.intersectBox(v.hitBox(this.box), this.hit)) continue;

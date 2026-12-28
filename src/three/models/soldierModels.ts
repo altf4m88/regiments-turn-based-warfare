@@ -605,7 +605,7 @@ export const buildFootHead = (kind: FootKind, n: Nation, lod: Lod = 0) => {
     case 'swedishcap': swedishCap(b, { plume: u.plume, button: trim.button }); break;
     case 'barretina': barretina(b, { plume: u.plume, base: trim.base ?? u.plume, cords: [cords, trim.twist ?? cords], horn: trim.horn, tall }); break;
     case 'plainshako': plainShako(b, { ...trim.shako, plume: trim.bare ? undefined : u.plume, base: trim.base, tip: trim.tip, height: tall ? (trim.short ? 0.045 : 0.07) : 0, cords: u.cords, twist: trim.twist, cockade: trim.cockade }); break;
-    case 'bicorne': if (cockedHat) bicorne(b, { ...cockedHat, ...trim.cocked }, trim.lace ?? (isOfficer(kind) ? GOLD : null)); break;
+    case 'bicorne': if (cockedHat || trim.cocked) bicorne(b, { cockade: [], ...cockedHat, ...trim.cocked }, trim.lace ?? (isOfficer(kind) ? GOLD : null)); break;
     case 'belgic': belgicShako(b, u.plume, cords); break;
     case 'stovepipe': stovepipe(b, u.plume, { plate: trim.plate, cockade: trim.cockade, tip: trim.tip, crowns: trim.crowns }); break;
     case 'french': frenchShako(b, u.plume, tall, { cords, eagle: trim.eagle }); break;
@@ -836,7 +836,7 @@ export const buildFootForearm = (kind: FootKind, n: Nation, lod: Lod) => {
 // ---------------------------------------------------------------------------
 // Weapons and implements, lying along +Z from the right hand, top side up (+Y).
 
-export type FootWeapon = 'musket' | 'oldmusket' | 'rifle' | 'blunderbuss' | 'pike' | 'scythe' | 'sword' | 'colour' | 'rammer' | 'linstock' | 'handspike' | 'shot' | 'rocket';
+export type FootWeapon = 'musket' | 'oldmusket' | 'rifle' | 'blunderbuss' | 'pike' | 'scythe' | 'sword' | 'colour' | 'rammer' | 'linstock' | 'handspike' | 'shot' | 'rocket' | 'oar';
 
 /** Whether it is a staff with an edge or a point on it, which cannot be fired. */
 export const isPole = (w: FootWeapon | null) => w === 'pike' || w === 'scythe';
@@ -1006,6 +1006,17 @@ export const buildHandspike = (lod: Lod = 0) => {
   return b.build();
 };
 
+/** A gunboat's sweep, from where it rests on the gunwale: the handle behind, the loom and its blade out over the water. */
+export const OAR = { handle: 0.19, blade: 0.52 } as const;
+const buildOar = (lod: Lod) => {
+  const b = new GeoBuilder(lod);
+  b.surf('wood', 'z').rod([0, 0, -OAR.handle], [0, 0, -0.04], 0.0052, '#b98f56', b.seg(7), 0.0074).rod([0, 0, -0.04], [0, 0, 0.39], 0.0074, '#b98f56', b.seg(7), 0.0052);
+  b.loft([{ c: [0, 0, 0.35], a: 0.0052, b: 0.0052 }, { c: [0, 0, 0.4], a: 0.0145, b: 0.0036, n: 2.6 }, { c: [0, 0, 0.51], a: 0.0185, b: 0.0026, n: 3 }, { c: [0, 0, OAR.blade], a: 0.0165, b: 0.0022, n: 3 }], 8, '#c9a673', { ref: [0, 1, 0], caps: true });
+  // Leathered where it wears against the pins.
+  if (lod < 2) b.surf('leather').rod([0, 0, -0.022], [0, 0, 0.024], 0.0088, '#4a3422', b.seg(8));
+  return b.build();
+};
+
 /** Round shot strapped to its powder bag, cradled by the loader. */
 const buildShot = (lod: Lod) => {
   const b = new GeoBuilder(lod);
@@ -1044,5 +1055,6 @@ export const buildFootWeapon = (w: FootWeapon, n: Nation, lod: Lod) => {
     case 'handspike': return buildHandspike(lod);
     case 'shot': return buildShot(lod);
     case 'rocket': return buildRocket(lod);
+    case 'oar': return buildOar(lod);
   }
 };

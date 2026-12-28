@@ -60,7 +60,8 @@ export const LOOKS: Record<UnitType, Look> = {
   horse_battery: { rank: 'horseGunner', figures: 4, mode: 'horsebattery', speed: 2.4, glyph: '◎', pieces: ['field'], gunners: 'mounted', horses: [0, 1, 0, 2, 1] },
   lusitanian_legion: { rank: 'legionary', figures: 21, mode: 'line', speed: 1.9, glyph: '↔︎', officer: 'legionOfficer', drummer: 'legionDrummer' },
   ordenanca: { rank: ['levyman', 'levymanCap', 'levymanFleece', 'levyman', 'levymanCap', 'levymanFleece', 'levymanCap'], figures: 18, mode: 'line', speed: 1.8, glyph: '♣︎', arms: ['musket', 'pike', 'pike', 'musket', 'scythe', 'pike', 'pike'] },
-  gunboats: { rank: 'gunner', figures: 4, mode: 'battery', speed: 1.6, glyph: '≈', pieces: ['field'] },
+  // Her oarsmen, in whatever they came in; the gun's crew are seamen of the navy. A boat never forms up, and Gunboat draws her.
+  gunboats: { rank: ['oarsman', 'oarsmanRed', 'oarsmanBlue'], figures: 12, mode: 'battery', speed: 1.6, glyph: '≈', officer: 'boatOfficer' },
   ski_battalion: { rank: 'skier', figures: 10, mode: 'skirmish', speed: 2.5, glyph: '❄︎', officer: 'skiOfficer' },
   real_africano: { rank: 'africano', figures: 24, mode: 'line', speed: 1.7, glyph: '♜', bearer: 'africanoBearer', officer: 'africanoOfficer', drummer: 'africanoDrummer' },
   guards_of_honour: { rank: 'guardOfHonour', figures: 6, mode: 'squadron', speed: 3.4, glyph: '✧' },

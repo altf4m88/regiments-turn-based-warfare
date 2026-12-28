@@ -662,6 +662,8 @@ const saxonStandard = (one: string, two: string): FlagStyle['colour'] => (g, w, 
 const OWN: Partial<Record<UnitType, Pick<FlagStyle, 'colour' | 'fringe'> & { square?: boolean }>> = {
   garde_du_corps: { square: true, fringe: null, colour: saxonStandard('#d9b044', '#30568f') },
   zastrow_cuirassiers: { square: true, fringe: null, colour: saxonStandard('#a51d30', '#f4f1e7') },
+  // The naval ensign: the Dannebrog, split at the fly.
+  gunboats: { fringe: null, colour: (g, w, h) => dannebrog(g, w, h, 13, 0.36) },
   // The colours that Joseph Bonaparte gave his regiments in 1806: a white lozenge lettered in gold, between corners of black and scarlet.
   real_africano: {
     fringe: null,

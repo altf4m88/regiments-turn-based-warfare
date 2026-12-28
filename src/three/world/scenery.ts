@@ -13,7 +13,8 @@ import { buildTetheredHorse, HORSE_VARIANTS } from '../models/horseModels';
 import { makeSurfaceMaterial } from '../materials/surfaces';
 import { makeBannerTexture, makeFlagMesh } from '../models/flags';
 import { Obstacles } from './obstacles';
-import { TerrainModel, deckHeight, deckPoint } from './TerrainModel';
+import { TerrainModel } from './TerrainModel';
+import { deckHeight, deckPoint } from './bridges';
 
 interface InstanceSet {
   geo: THREE.BufferGeometry;

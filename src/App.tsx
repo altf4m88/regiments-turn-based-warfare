@@ -259,7 +259,7 @@ const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation
                       />
                     );
                   })
-                ) : anim.unitType && isGuns({ type: anim.unitType }) ? (
+                ) : anim.unitType && (isGuns({ type: anim.unitType }) || isAfloat({ type: anim.unitType })) ? (
                   <motion.div
                     initial={{ x: fromX, y: fromY, opacity: 1, scale: 1.5 }}
                     animate={{ x: toX, y: toY, opacity: 0.5, scale: 1 }}
