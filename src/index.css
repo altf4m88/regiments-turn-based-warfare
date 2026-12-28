@@ -36,9 +36,11 @@
   cursor: default;
 }
 
+/* A layer of its own: each card gets a z-index by its distance, which must not lift it over the minimap or the toolbar. */
 .bf-labels {
   position: absolute !important;
   inset: 0;
+  isolation: isolate;
   pointer-events: none;
   overflow: hidden;
 }
