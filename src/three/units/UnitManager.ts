@@ -55,7 +55,7 @@ export class UnitManager {
     private effects: Effects,
     private audio: BattleAudio,
     private onAction: (e: ActionEvent) => void,
-    onLabelClick: (x: number, y: number) => void,
+    onLabelClick: (x: number, y: number, e: MouseEvent) => void,
     shake: (pos: THREE.Vector3, amount: number) => void,
   ) {
     this.batches = new BatchSet(this.group, this.models, this.material);

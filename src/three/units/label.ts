@@ -22,10 +22,10 @@ export class RegimentLabel {
   /** What became of it, once it is out of the battle. */
   private end: string | null = null;
 
-  constructor(parent: THREE.Object3D, private nation: Nation, private glyph: string, private data: Regiment, onClick: () => void) {
+  constructor(parent: THREE.Object3D, private nation: Nation, private glyph: string, private data: Regiment, onClick: (e: MouseEvent) => void) {
     this.el.className = 'rg-label';
     this.el.addEventListener('pointerdown', e => e.stopPropagation());
-    this.el.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+    this.el.addEventListener('click', e => { e.stopPropagation(); onClick(e); });
     this.obj = new CSS2DObject(this.el);
     this.obj.center.set(0.5, 1);
     parent.add(this.obj);

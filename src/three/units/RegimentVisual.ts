@@ -101,7 +101,7 @@ export interface UnitContext {
   audio: BattleAudio;
   group: THREE.Group;
   corpses: Corpses;
-  onLabelClick: (x: number, y: number) => void;
+  onLabelClick: (x: number, y: number, e: MouseEvent) => void;
   shake: (pos: THREE.Vector3, amount: number) => void;
 }
 
@@ -290,7 +290,7 @@ export class RegimentVisual implements UnitVisual {
     }
     if (opts.spawnFrom && this.look.gunners) this.driveUp(opts.spawnFrom);
 
-    this.label = new RegimentLabel(ctx.group, this.nation, this.look.glyph, data, () => ctx.onLabelClick(this.data.x, this.data.y));
+    this.label = new RegimentLabel(ctx.group, this.nation, this.look.glyph, data, e => ctx.onLabelClick(this.data.x, this.data.y, e));
 
     if (this.heavy || this.mounted && !this.look.standard) {
       const num = parseInt(data.name, 10) || 1;

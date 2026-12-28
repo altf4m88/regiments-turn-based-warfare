@@ -140,7 +140,7 @@ export class Gunboat implements UnitVisual {
     const kinds = this.look.rank as FootKind[];
     for (let i = 0; i < this.figures(); i++) this.crew.push(enlist(postOf(i).side ? kinds[i % kinds.length] : 'boatGunner', i));
     this.crew.push(enlist(this.look.officer!, -1));
-    this.label = new RegimentLabel(ctx.group, this.nation, this.look.glyph, data, () => ctx.onLabelClick(this.data.x, this.data.y));
+    this.label = new RegimentLabel(ctx.group, this.nation, this.look.glyph, data, e => ctx.onLabelClick(this.data.x, this.data.y, e));
     this.flag = makeFlagMesh(makeFlagTexture(this.nation, data.standardColor, parseInt(data.name, 10) || 1, true, data.type), 0.36, 0.25, true);
     ctx.group.add(this.flag);
   }
