@@ -64,7 +64,7 @@ const ToolButton = ({ on, onClick, title, icon, label, compact }: {
     aria-label={compact ? title : undefined}
     aria-pressed={on}
     className={
-      'flex items-center gap-1.5 border border-[#141414] text-[10px] uppercase font-bold tracking-tight transition-colors ' +
+      'pointer-events-auto relative before:absolute before:-inset-[3px] flex items-center gap-1.5 border border-[#141414] text-[10px] uppercase font-bold tracking-tight transition-colors ' +
       (compact ? 'h-9 w-9 justify-center ' : 'h-8 px-2 ') +
       (on ? 'bg-[#141414] text-[#E4E3E0]' : 'bg-[#E4E3E0]/90 hover:bg-[#141414] hover:text-[#E4E3E0]')
     }
@@ -234,8 +234,8 @@ export default function BattlefieldView({ gameState, mapRotation, aiMode, compac
     <div className="absolute inset-0 overflow-hidden select-none" onContextMenu={e => e.preventDefault()}>
       <div ref={mountRef} className="absolute inset-0" />
 
-      {/* Toolbar */}
-      <div className="absolute top-3 left-3 flex flex-wrap gap-1 z-10 max-w-[calc(100%-1.5rem)]">
+      {/* Toolbar: the empty end of a second row lets clicks through to the field; the buttons close the gaps between them, so that a near miss gives no order */}
+      <div className="absolute top-3 left-3 flex flex-wrap gap-1 z-10 max-w-[calc(100%-1.5rem)] pointer-events-none">
         <ToolButton compact={compact} on={opts.labels} onClick={() => toggle('labels')} title="Regiment labels" icon={<Tag size={compact ? 14 : 12} />} label="Labels" />
         <ToolButton compact={compact} on={opts.grid} onClick={() => toggle('grid')} title="Tile grid" icon={<Grid3x3 size={compact ? 14 : 12} />} label="Grid" />
         <ToolButton compact={compact} on={opts.follow} onClick={() => toggle('follow')} title="Camera follows the action" icon={<Video size={compact ? 14 : 12} />} label="Follow" />
