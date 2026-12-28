@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Nation, Regiment, UnitType } from '../../game/types';
-import { CANISTER } from '../../game/engine';
 import { UNITS, isArtillery, isCavalry, isGuns, isHeavyInfantry, isLightInfantry, isShockCavalry } from '../../game/units';
 import { TEAM } from '../../ui/teamColors';
 import { TILE, WATER_LEVEL, angleDelta, clamp, facingToHeading, smoothstep } from '../core/constants';
@@ -550,7 +549,7 @@ export class RegimentVisual {
     const fx = dx / (dist || 1), fz = dz / (dist || 1);
 
     if (isShockCavalry(this.data)) {
-      const lances = RIDER_ARMS[this.look.rank as RiderBody] === 'lance', balks = !!opts.intoSquare && this.type !== 'lancers';
+      const lances = RIDER_ARMS[this.look.rank as RiderBody] === 'lance', balks = !!opts.intoSquare && !UNITS[this.type].breaksSquares;
       this.aimHeading = toward;
       this.aimUntil = t0 + 3.2;
       // Horses balk at a hedge of bayonets: against a square the charge pulls up short,
@@ -612,7 +611,7 @@ export class RegimentVisual {
       return burst || contact;
     }
 
-    if (this.type === 'rockets') return this.fireRockets(target, t0, opts);
+    if (UNITS[this.type].arm === 'rocket') return this.fireRockets(target, t0, opts);
 
     if (isGuns(this.data)) {
       if (!this.data.isPalisaded) {
@@ -621,7 +620,7 @@ export class RegimentVisual {
       }
       // A Position Battery's two pieces fire one after the other, with canister when the enemy is close.
       const pieces = (['gun', 'gun2'] as const).slice(0, this.look.pieces!.length);
-      const canister = this.type === 'position_battery' && Math.max(Math.abs(dx), Math.abs(dz)) < (CANISTER.range + 0.5) * TILE;
+      const canister = Math.max(Math.abs(dx), Math.abs(dz)) < ((UNITS[this.type].canister?.range ?? -1) + 0.5) * TILE;
       const flight = canister ? 0.1 + dist / 16 : Effects.flightTime(dist);
       pieces.forEach((role, i) => {
         const fireAt = t0 + 0.55 + i * 0.42, crew = this.figures.filter(f => f.role === 'rank' && this.pieceOf(f) === i);

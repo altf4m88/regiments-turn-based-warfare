@@ -1,6 +1,6 @@
 import { Regiment, UnitType, Tile, GameState, Facing, Nation, SideTally, TurnSnapshot, ArmyDoctrine } from './types';
 import { DEFAULT_MODELS, DEFAULT_THINKING_LEVEL } from '../ai/models';
-import { UNITS, UNIT_TYPES, charges, isArtillery, isCavalry, isHeavyInfantry, isInfantry, isLightInfantry, isShockCavalry, mayField } from './units';
+import { ArrivalPlace, UNITS, UNIT_TYPES, charges, isArtillery, isCavalry, isHeavyInfantry, isInfantry, isLightInfantry, isShockCavalry, mayField } from './units';
 
 const MAP_SIZE = 20;
 
@@ -466,19 +466,33 @@ export const atUnitLimit = (regiments: Regiment[], owner: number, type: UnitType
 export const SUPPLY_PER_TURN = 50;
 export const SUPPLY_NODE_BONUS = 25;
 
-/** Don Cossacks may not arrive this close to an enemy regiment, nor in this many rows on the enemy's side of the map. */
-export const COSSACK_ARRIVAL = { clearOf: 3, homeRows: 4 };
+/**
+ * Where the regiments that choose their arrival may turn up, besides beside their Command
+ * Center: never within `clearOf` tiles of an enemy regiment, nor in the `homeRows` rows on
+ * the enemy's side of the map.
+ */
+const ARRIVALS: Record<ArrivalPlace, { place: string; clearOf: number; homeRows: number; open: (tile: Tile) => boolean }> = {
+  edges: { place: `on the left or right edge of the map (x 0 or ${MAP_SIZE - 1})`, clearOf: 3, homeRows: 4, open: t => t.x === 0 || t.x === MAP_SIZE - 1 },
+};
 
-/** The rule in words, for a player who picked a tile that will not do. */
-export const COSSACK_ARRIVAL_RULE =
-  `They need an empty tile on the left or right edge of the map (x 0 or ${MAP_SIZE - 1}) or beside your Command Center: not a river or a hill, not in the enemy's ${COSSACK_ARRIVAL.homeRows} home rows, and more than ${COSSACK_ARRIVAL.clearOf} tiles from every enemy regiment.`;
+const arrivalOf = (type: UnitType) => { const at = UNITS[type].arrives; return at && ARRIVALS[at]; };
 
 /** Whether a kind of regiment may arrive elsewhere than beside its Command Center. */
-export const choosesArrival = (type: UnitType) => type === 'cossacks';
+export const choosesArrival = (type: UnitType) => !!UNITS[type].arrives;
+
+/** Where a kind of regiment may arrive, in a few words, for the player who is about to choose. */
+export const arrivalPlace = (type: UnitType) => `${arrivalOf(type)?.place ?? ''}${choosesArrival(type) ? ', or ' : ''}beside your Command Center`;
+
+/** The rule in full, for a player who picked a tile that will not do. */
+export const arrivalRule = (type: UnitType) => {
+  const a = arrivalOf(type);
+  return `They need an empty tile ${a ? `${a.place} or ` : ''}beside your Command Center: not a river or a hill` +
+    (a ? `, not in the enemy's ${a.homeRows} home rows, and more than ${a.clearOf} tiles from every enemy regiment.` : '.');
+};
 
 /**
  * The tiles where a reinforcement may arrive, best first: the empty ones beside its army's
- * Command Center, and for Don Cossacks also those along the left and right edges of the map.
+ * Command Center, then for those that choose their arrival the ones open to them elsewhere.
  * No one arrives in a river or on a hill.
  */
 export const arrivalTiles = (state: Pick<GameState, 'map' | 'regiments'>, owner: number, type: UnitType): { x: number; y: number }[] => {
@@ -492,29 +506,26 @@ export const arrivalTiles = (state: Pick<GameState, 'map' | 'regiments'>, owner:
   if (cc) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     if (free(cc.x + dx, cc.y + dy)) tiles.push({ x: cc.x + dx, y: cc.y + dy });
   }
-  if (choosesArrival(type)) for (let y = 0; y < MAP_SIZE; y++) for (const x of [0, MAP_SIZE - 1]) {
+  const a = arrivalOf(type);
+  if (a) for (const t of map.flat()) {
     // Player 1's enemy lives in the north, Player 2's in the south.
-    const fromEnemyEdge = owner === 1 ? y : MAP_SIZE - 1 - y;
-    if (fromEnemyEdge < COSSACK_ARRIVAL.homeRows || !free(x, y)) continue;
-    if (regiments.some(r => r.owner !== owner && Math.max(Math.abs(r.x - x), Math.abs(r.y - y)) <= COSSACK_ARRIVAL.clearOf)) continue;
-    tiles.push({ x, y });
+    const fromEnemyEdge = owner === 1 ? t.y : MAP_SIZE - 1 - t.y;
+    if (!a.open(t) || fromEnemyEdge < a.homeRows || !free(t.x, t.y) || tiles.some(o => o.x === t.x && o.y === t.y)) continue;
+    if (regiments.some(r => r.owner !== owner && Math.max(Math.abs(r.x - t.x), Math.abs(r.y - t.y)) <= a.clearOf)) continue;
+    tiles.push({ x: t.x, y: t.y });
   }
   return tiles;
 };
 
-/** The tiles where Don Cossacks may arrive, in words: "x=0 y=8-16, …, or beside the Command Center: 9:18, …". */
+/** The tiles where a regiment that chooses its arrival may turn up now, in words: "x=0 y=8-16,18; x=2 y=9; …". */
 export const describeArrivals = (state: Pick<GameState, 'map' | 'regiments'>, owner: number, type: UnitType): string => {
-  const tiles = arrivalTiles(state, owner, type), edge = (t: { x: number }) => t.x === 0 || t.x === MAP_SIZE - 1;
-  const ranges = [0, MAP_SIZE - 1].map(x => {
-    const runs: number[][] = [];
-    for (const t of tiles.filter(t => t.x === x).sort((a, b) => a.y - b.y)) {
-      const last = runs[runs.length - 1];
-      if (last && last[1] === t.y - 1) last[1] = t.y; else runs.push([t.y, t.y]);
-    }
-    return runs.length ? `x=${x} y=${runs.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(',')}` : '';
-  }).filter(Boolean);
-  const near = tiles.filter(t => !edge(t)).map(t => `${t.x}:${t.y}`);
-  return [ranges.join('; ') || 'no edge tile is open', near.length ? `or beside your Command Center: ${near.join(', ')}` : ''].filter(Boolean).join('; ');
+  const tiles = arrivalTiles(state, owner, type), runs = new Map<number, number[][]>();
+  for (const t of [...tiles].sort((a, b) => a.x - b.x || a.y - b.y)) {
+    const column = runs.get(t.x) ?? [], last = column[column.length - 1];
+    if (last && last[1] === t.y - 1) last[1] = t.y; else column.push([t.y, t.y]);
+    runs.set(t.x, column);
+  }
+  return [...runs].map(([x, rows]) => `x=${x} y=${rows.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(',')}`).join('; ') || 'no tile is open';
 };
 
 /** Why a player cannot call up this kind of regiment now, or null if they can. */
@@ -535,10 +546,10 @@ export const raiseRegiment = (state: GameState, type: UnitType, at?: { x: number
   const owner = state.currentPlayer, { label, cost } = UNITS[type];
   const problem = reinforcementProblem(state, owner, type);
   if (problem) return { error: problem };
-  if (at && !choosesArrival(type)) return { error: `Only ${UNITS.cossacks.label} choose where they arrive; ${label} arrive beside the Command Center.` };
+  if (at && !choosesArrival(type)) return { error: `${label} arrive beside the Command Center: you cannot choose the tile.` };
   const tiles = arrivalTiles(state, owner, type);
   const tile = at ? tiles.find(t => t.x === at.x && t.y === at.y) : tiles[0];
-  if (!tile) return { error: `${label} cannot arrive at ${at!.x}:${at!.y}. ${COSSACK_ARRIVAL_RULE}` };
+  if (!tile) return { error: `${label} cannot arrive at ${at!.x}:${at!.y}. ${arrivalRule(type)}` };
 
   const { id, idCounters } = nextRegimentId(state, owner, type);
   const index = state.regiments.filter(r => r.owner === owner && r.type === type).length;
@@ -953,15 +964,6 @@ export const BAYONET_REPLY_FACTOR = 0.9;
 /** Grenadiers throw hand grenades into the enemy as they charge; this takes the place of the bayonet's bonus. */
 export const GRENADE_BONUS = 2;
 
-/** Rockets fly where they please: each salvo does anything from nothing to this many times its normal damage. */
-export const ROCKET_SPREAD = 2.5;
-
-/** The Landwehr shoot badly (attack 0.12), but fight an adjacent enemy with the full strength of the line. */
-export const LANDWEHR_MELEE = 0.18;
-
-/** A Position Battery fires canister at anything this close, for this many times its damage. Other artillery is poor at arm's length. */
-export const CANISTER = { range: 2, bonus: 2 };
-
 /** Line infantry and Landwehr hit this much harder with Volunteer Jäger on a tile next to them. */
 export const JAEGER_AID = 1.15;
 
@@ -990,7 +992,7 @@ export const calculateDamage = (
   // Grenades reach men behind walls, trees and banks.
   if (melee === 'grenades') terrainBonus = Math.min(0, terrainBonus);
 
-  const baseDefense = defender.defense;
+  const own = UNITS[attacker.type], baseDefense = defender.defense;
   const entrenchBonus = defender.isEntrenched && !melee ? 0.6 : 0;
   const palisadeBonus = defender.isPalisaded && !melee ? 0.7 : 0;
   
@@ -1004,16 +1006,11 @@ export const calculateDamage = (
     }
   }
 
-  // Cavalry vs Light Infantry bonus
-  let bonus = 1.0 * flankingBonus;
-  if (attacker.type === 'hussars' && isLightInfantry(defender)) {
-    bonus = 2.5 * flankingBonus; // Hussars are devastating against skirmishers in the open
-  } else if (attacker.type === 'chasseurs' && isLightInfantry(defender)) {
-    bonus = 1.5 * flankingBonus;
-  }
+  // Some do more harm to certain arms: hussars are devastating against skirmishers in the open.
+  let bonus = (own.against?.[UNITS[defender.type].arm] ?? 1) * flankingBonus;
   if (isArtillery(attacker)) {
-    if (attacker.type === 'position_battery') {
-      if (dist <= CANISTER.range) bonus *= CANISTER.bonus;
+    if (own.canister) {
+      if (dist <= own.canister.range) bonus *= own.canister.bonus;
     } else if (dist <= 1) bonus = 0.3; // Artillery vs close range penalty
     
     if (defender.isEntrenched && !melee) {
@@ -1026,7 +1023,7 @@ export const calculateDamage = (
 
   // Box formation: horses will not ride into a hedge of bayonets, but only one
   // face of the square can fire at anything that is not cavalry. A lance outreaches the bayonets.
-  if (defender.isBoxFormation && isCavalry(attacker) && attacker.type !== 'lancers') {
+  if (defender.isBoxFormation && isCavalry(attacker) && !own.breaksSquares) {
     bonus *= 0.25;
   }
   if (attacker.isBoxFormation && !isCavalry(defender)) {
@@ -1038,11 +1035,11 @@ export const calculateDamage = (
   if (melee === 'reply') bonus *= BAYONET_REPLY_FACTOR;
   if (aided) bonus *= JAEGER_AID;
 
-  const attack = attacker.type === 'landwehr' && dist <= 1 ? LANDWEHR_MELEE : attacker.attack;
+  const attack = dist <= 1 && own.melee || attacker.attack;
 
   const effectiveDefense = Math.min(baseDefense + terrainBonus + entrenchBonus + palisadeBonus, 0.95);
   const rawDamage = (attacker.men * attack * bonus) * (1 - effectiveDefense);
-  const variance = attacker.type === 'rockets' ? Math.random() * ROCKET_SPREAD : 0.9 + Math.random() * 0.2;
+  const variance = own.spread ? Math.random() * own.spread : 0.9 + Math.random() * 0.2;
   return Math.floor(rawDamage * variance);
 };
 
@@ -1058,7 +1055,7 @@ export const resolveAttack = (attacker: Regiment, defender: Regiment, map: Tile[
     // Hand to hand: the defender always fights back, but a regiment caught in
     // the flank or rear (a square has none) fights back at half strength.
     const caughtInFlank = !defender.isBoxFormation && isFlankAttack(defender, attacker.x, attacker.y);
-    const grenades = attacker.type === 'grenadiers';
+    const grenades = !!UNITS[attacker.type].grenades;
     const damage = Math.min(defender.men, calculateDamage(attacker, defender, map[defender.y][defender.x].terrain, grenades ? 'grenades' : 'charge', attackerAided));
     // Grenades burst before the lines meet, so only the men still standing fight back.
     const standing = grenades ? { ...defender, men: defender.men - damage } : defender;
@@ -1079,8 +1076,8 @@ export const resolveAttack = (attacker: Regiment, defender: Regiment, map: Tile[
 
   // Skirmishers (light infantry, Volunteer Jäger and chasseurs) harass heavy infantry without
   // taking return fire, except that a square always answers cavalry.
-  const squareVsCavalry = defender.isBoxFormation && attacker.type === 'chasseurs';
-  if ((isLightInfantry(attacker) || attacker.type === 'chasseurs') && isHeavyInfantry(defender) && !squareVsCavalry) {
+  const mounted = UNITS[attacker.type].arm === 'mounted', squareVsCavalry = defender.isBoxFormation && mounted;
+  if ((isLightInfantry(attacker) || mounted) && isHeavyInfantry(defender) && !squareVsCavalry) {
     counterDamage = 0;
   }
 

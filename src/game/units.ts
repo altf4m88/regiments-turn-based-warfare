@@ -16,6 +16,9 @@ import { Nation, Tile, UnitType } from './types';
  */
 export type Arm = 'line' | 'assault' | 'light' | 'shock' | 'mounted' | 'gun' | 'rocket';
 
+/** Where some regiments may arrive as reinforcements, besides beside their Command Center (see `ARRIVALS` in the engine). */
+export type ArrivalPlace = 'edges';
+
 export interface UnitSpec {
   arm: Arm;
   /** What its regiments' ids start with after the player: `l` for p1-l7. */
@@ -37,8 +40,24 @@ export interface UnitSpec {
   defense: number;
   mp: number;
   range: number;
+  /** How many times its usual damage it does to regiments of an arm. */
+  against?: Partial<Record<Arm, number>>;
+  /** Its strength hand to hand, at distance 1, where that differs from `attack`. */
+  melee?: number;
+  /** What its men close with, for the logs; the bayonet if not given. */
+  steel?: string;
+  /** Throws hand grenades as it charges, before the lines meet. */
+  grenades?: boolean;
+  /** A square gives no protection from it. */
+  breaksSquares?: boolean;
+  /** Fires canister at anything this close, for this many times its damage. Other artillery is poor at arm's length. */
+  canister?: { range: number; bonus: number };
+  /** Its shot flies where it pleases: each does anything from nothing to this many times its normal damage. */
+  spread?: number;
   /** Ground it knows better than others do: what a tile costs it to enter, and the cover it finds there. */
   ground?: Partial<Record<Tile['terrain'], { mp?: number; cover?: number }>>;
+  /** Where else than beside its Command Center it may arrive. */
+  arrives?: ArrivalPlace;
   /** A colour of its own for its standard. */
   standard?: string;
   /** What sets a special regiment apart: a few words, and the rule. */
@@ -57,7 +76,7 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   },
   grenadiers: {
     arm: 'line', id: 'g', label: 'grenadiers', brief: ['grenadier', 'grenadiers'], aliases: ['grenadier', 'guard', 'guards'],
-    cost: 750, limit: 3, men: 800, attack: 0.24, defense: 0.2, mp: 3, range: 2,
+    cost: 750, limit: 3, men: 800, attack: 0.24, defense: 0.2, mp: 3, range: 2, grenades: true,
     trait: { label: 'Grenades at close quarters', detail: 'Grenadiers attacking an adjacent enemy throw grenades and charge. No cover protects against them, and only the survivors fight back.' },
   },
   light_infantry: {
@@ -70,17 +89,17 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   },
   hussars: {
     arm: 'shock', id: 'h', label: 'hussars', brief: ['hussar', 'hussars'], aliases: ['hussar'],
-    cost: 450, men: 400, attack: 0.35, defense: 0.05, mp: 6, range: 1,
+    cost: 450, men: 400, attack: 0.35, defense: 0.05, mp: 6, range: 1, against: { light: 2.5 },
   },
   chasseurs: {
     arm: 'mounted', id: 'ch', label: 'chasseurs', brief: ['chasseur', 'chasseurs'], aliases: ['chasseur'],
-    cost: 540, men: 400, attack: 0.12, defense: 0.05, mp: 6, range: 3,
+    cost: 540, men: 400, attack: 0.12, defense: 0.05, mp: 6, range: 3, against: { light: 1.5 },
   },
 
   // France
   lancers: {
     arm: 'shock', id: 'la', label: 'Polish Lancers', brief: ['lancers', 'lancers'], aliases: ['lancer', 'polish_lancer', 'polish_lancers'], nation: 'french',
-    cost: 600, limit: 2, men: 400, attack: 0.36, defense: 0.08, mp: 6, range: 1, standard: '#a02045',
+    cost: 600, limit: 2, men: 400, attack: 0.36, defense: 0.08, mp: 6, range: 1, standard: '#a02045', breaksSquares: true,
     trait: { label: 'Lances break squares', detail: 'A square gives no protection against Polish Lancers, but it still answers with its full fire.' },
   },
   young_guard: {
@@ -97,14 +116,14 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   },
   rockets: {
     arm: 'rocket', id: 'r', label: 'Rocket Troop', brief: ['rocket troop', 'rocket troops'], aliases: ['rocket', 'rocket_troop'], nation: 'british',
-    cost: 540, limit: 1, men: 150, attack: 0.4, defense: 0.02, mp: 4, range: 5,
+    cost: 540, limit: 1, men: 150, attack: 0.4, defense: 0.02, mp: 4, range: 5, spread: 2.5,
     trait: { label: 'Wildly unreliable', detail: 'Every rocket salvo does anything from nothing to 2.5 times its normal damage.' },
   },
 
   // Prussia
   landwehr: {
     arm: 'line', id: 'lw', label: 'Landwehr', brief: ['Landwehr', 'Landwehr'], aliases: [], nation: 'prussian',
-    cost: 240, men: 850, attack: 0.12, defense: 0.06, mp: 3, range: 2,
+    cost: 240, men: 850, attack: 0.12, defense: 0.06, mp: 3, range: 2, melee: 0.18, steel: 'clubbed muskets',
     trait: { label: 'Clubbed muskets', detail: 'The Landwehr fires poorly, but hand to hand it strikes as hard as line infantry, man for man.' },
   },
   volunteer_jaeger: {
@@ -117,12 +136,12 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   // Russia
   cossacks: {
     arm: 'shock', id: 'co', label: 'Don Cossacks', brief: ['Cossacks', 'Cossacks'], aliases: ['cossack', 'don_cossack', 'don_cossacks'], nation: 'russian',
-    cost: 330, limit: 4, men: 400, attack: 0.22, defense: 0.03, mp: 7, range: 1, standard: '#33508f',
+    cost: 330, limit: 4, men: 400, attack: 0.22, defense: 0.03, mp: 7, range: 1, standard: '#33508f', arrives: 'edges',
     trait: { label: 'Arrive from the flanks', detail: 'Don Cossacks choose where they arrive as reinforcements. They charge like hussars, but strike more lightly.' },
   },
   position_battery: {
     arm: 'gun', id: 'pb', label: 'Position Battery', brief: ['position battery', 'position batteries'], aliases: ['position_batteries', 'battery', 'unicorn', 'unicorns'], nation: 'russian',
-    cost: 750, limit: 2, men: 240, attack: 0.33, defense: 0.04, mp: 1, range: 8,
+    cost: 750, limit: 2, men: 240, attack: 0.33, defense: 0.04, mp: 1, range: 8, canister: { range: 2, bonus: 2 },
     trait: { label: 'Canister up close', detail: 'A Position Battery deals double damage at 1 or 2 tiles, but it has only 1 MP: it can move, turn or fire, not two of them.' },
   },
 };
