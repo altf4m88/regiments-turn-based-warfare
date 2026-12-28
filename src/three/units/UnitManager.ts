@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { GameAnimation, GameState, Regiment } from '../../game/types';
-import { findPath, isShockCavalry, nationOf } from '../../game/engine';
+import { findPath, nationOf } from '../../game/engine';
+import { isShockCavalry } from '../../game/units';
 import { TILE, tileCenter } from '../core/constants';
 import { BattleAudio } from '../scene/audio';
 import { Effects } from '../scene/effects';
@@ -9,7 +10,7 @@ import { Obstacles } from '../world/obstacles';
 import { TerrainModel } from '../world/TerrainModel';
 import { BatchSet, ModelLibrary, makeFigureMaterial } from './batches';
 import { ContactShadows } from './contactShadows';
-import { RANK_FIGURES } from './formations';
+import { LOOKS } from './looks';
 import { Corpses, RegimentVisual, UnitContext } from './RegimentVisual';
 
 export interface ActionEvent {
@@ -143,7 +144,7 @@ export class UnitManager {
       }
       if (rider) firstHit.set(rider, Math.min(firstHit.get(rider) ?? Infinity, impact));
       // Too few men lost to cost the regiment a figure: still show a rider falling in the gap.
-      const figures = (r: Regiment) => (r.men <= 0 ? 0 : Math.max(1, Math.ceil((r.men / r.maxMen) * RANK_FIGURES[r.type])));
+      const figures = (r: Regiment) => (r.men <= 0 ? 0 : Math.max(1, Math.ceil((r.men / r.maxMen) * LOOKS[r.type].figures)));
       if (rider && record && figures(record) === figures(rider.data)) rider.dropCasualty(impact);
       const label = aim.clone().setY(aim.y + 0.75);
       this.pending.push({ at: impact, fn: () => this.popup(label, `−${a.damage ?? 0}`, 'dmg') });

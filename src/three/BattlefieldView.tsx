@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Crosshair, Eye, Grid3x3, Map as MapIcon, Sparkles, Tag, Video, Volume2, VolumeX } from 'lucide-react';
 import { GameState, Tile } from '../game/types';
-import { NATIONS, getTerrainDefenseBonus, getTerrainMpCost, isArtillery, nationOf } from '../game/engine';
+import { NATIONS, getTerrainDefenseBonus, getTerrainMpCost, nationOf } from '../game/engine';
+import { isArtillery } from '../game/units';
 import { Battlefield, BattlefieldOptions, CameraView } from './scene/Battlefield';
 import { HoverInfo } from './scene/highlights';
 import { MAP_N, TILE } from './core/constants';

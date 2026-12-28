@@ -1,5 +1,6 @@
 import { Regiment, UnitType, Tile, GameState, Facing, Nation, SideTally, TurnSnapshot, ArmyDoctrine } from './types';
 import { DEFAULT_MODELS, DEFAULT_THINKING_LEVEL } from '../ai/models';
+import { UNITS, UNIT_TYPES, charges, isArtillery, isCavalry, isHeavyInfantry, isInfantry, isLightInfantry, isShockCavalry, mayField } from './units';
 
 const MAP_SIZE = 20;
 
@@ -46,54 +47,17 @@ const getOrdinal = (n: number) => {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
 
-/** Id prefixes per unit type, as in the starting regiments (p1-l1, p1-g1, p2-li2, p1-c1, p2-h1, p1-ch1). */
-const ID_PREFIX: Record<UnitType, string> = {
-  line_infantry: 'l', grenadiers: 'g', light_infantry: 'li', cannon: 'c', hussars: 'h', chasseurs: 'ch',
-  lancers: 'la', young_guard: 'yg', marines: 'm', rockets: 'r',
-  landwehr: 'lw', volunteer_jaeger: 'vj', cossacks: 'co', position_battery: 'pb',
-};
-
-/** What a kind of regiment is called in the panels and logs. */
-export const UNIT_LABELS: Record<UnitType, string> = {
-  line_infantry: 'line infantry', grenadiers: 'grenadiers', light_infantry: 'light infantry', cannon: 'cannon', hussars: 'hussars', chasseurs: 'chasseurs',
-  lancers: 'Polish Lancers', young_guard: 'Young Guard', marines: 'Royal Marines', rockets: 'Rocket Troop',
-  landwehr: 'Landwehr', volunteer_jaeger: 'Volunteer Jäger', cossacks: 'Don Cossacks', position_battery: 'Position Battery',
-};
-
 /**
  * A short id for a new regiment in the same style as the starting ones (p1-l7),
  * never reusing one a destroyed regiment had.
  */
 export const nextRegimentId = (state: Pick<GameState, 'regiments' | 'idCounters'>, owner: number, type: UnitType) => {
-  const prefix = `p${owner}-${ID_PREFIX[type]}`;
+  const prefix = `p${owner}-${UNITS[type].id}`;
   const used = Math.max(
     state.idCounters?.[prefix] ?? 0,
     ...state.regiments.map(r => (r.id.startsWith(prefix) ? Number(r.id.slice(prefix.length)) || 0 : 0)),
   );
   return { id: `${prefix}${used + 1}`, idCounters: { ...state.idCounters, [prefix]: used + 1 } };
-};
-
-/** Spawn names the CLI accepts, mapped to unit types. */
-export const parseUnitType = (input: string): UnitType | null => {
-  const t = input.trim().toLowerCase().replace(/ä/g, 'ae').replace(/[\s-]+/g, '_');
-  const aliases: Record<string, UnitType> = {
-    line: 'line_infantry', line_infantry: 'line_infantry',
-    grenadier: 'grenadiers', grenadiers: 'grenadiers', guard: 'grenadiers', guards: 'grenadiers',
-    light: 'light_infantry', light_infantry: 'light_infantry',
-    cannon: 'cannon', cannons: 'cannon', artillery: 'cannon',
-    hussar: 'hussars', hussars: 'hussars',
-    chasseur: 'chasseurs', chasseurs: 'chasseurs',
-    lancer: 'lancers', lancers: 'lancers', polish_lancer: 'lancers', polish_lancers: 'lancers',
-    young_guard: 'young_guard', young_guards: 'young_guard',
-    marine: 'marines', marines: 'marines', royal_marine: 'marines', royal_marines: 'marines',
-    rocket: 'rockets', rockets: 'rockets', rocket_troop: 'rockets',
-    landwehr: 'landwehr',
-    volunteer_jaeger: 'volunteer_jaeger', volunteer_jaegers: 'volunteer_jaeger', volunteer_jager: 'volunteer_jaeger', volunteer_jagers: 'volunteer_jaeger',
-    volunteer: 'volunteer_jaeger', volunteers: 'volunteer_jaeger', jaeger: 'volunteer_jaeger', jaegers: 'volunteer_jaeger', jager: 'volunteer_jaeger', jagers: 'volunteer_jaeger',
-    cossack: 'cossacks', cossacks: 'cossacks', don_cossack: 'cossacks', don_cossacks: 'cossacks',
-    position_battery: 'position_battery', position_batteries: 'position_battery', battery: 'position_battery', unicorn: 'position_battery', unicorns: 'position_battery',
-  };
-  return aliases[t] ?? null;
 };
 
 /** The armies in the order the start screen offers them; `people` is for sentences ("The Prussians march"). */
@@ -185,15 +149,6 @@ export const COMMANDERS: Record<Nation, string[]> = {
     'General Colletta', 'General Lechi', 'General Rosaroll', 'General Manhès',
   ],
 };
-
-/** The regiments only one army may raise. */
-export const NATIONAL_UNITS: { [key in UnitType]?: Nation } = {
-  lancers: 'french', young_guard: 'french', marines: 'british', rockets: 'british',
-  landwehr: 'prussian', volunteer_jaeger: 'prussian', cossacks: 'russian', position_battery: 'russian',
-};
-
-/** Whether an army may raise this kind of regiment. */
-export const mayField = (nation: Nation, type: UnitType) => (NATIONAL_UNITS[type] ?? nation) === nation;
 
 /** Regiments in an army's opening line: the kind, and its tile. */
 type Deployment = [UnitType, number, number][];
@@ -322,17 +277,13 @@ export const isDoctrine = (v: unknown): v is ArmyDoctrine => typeof v === 'strin
 
 export const doctrineOf = (state: Pick<GameState, 'doctrines'>, player: number): ArmyDoctrine => state.doctrines?.[player] ?? 'balanced';
 
-/** "6 line · 2 light · 2 guns · 2 hussars · 1 chasseurs" for a doctrine's starting army. */
+/** "6 line · 2 light · 2 guns · 2 hussars · 1 chasseurs" for a doctrine's starting army: its nation's own regiments first, then grenadiers. */
 export const doctrineSummary = (doctrine: ArmyDoctrine, nation: Nation) => {
   const { deploy } = armyOf(doctrine, nation);
-  const count = (t: UnitType) => deploy.filter(([u]) => u === t).length;
-  const parts: [UnitType, string, string][] = [
-    ['marines', 'marines', 'marines'], ['rockets', 'rocket troop', 'rocket troops'], ['lancers', 'lancers', 'lancers'], ['young_guard', 'Young Guard', 'Young Guard'],
-    ['landwehr', 'Landwehr', 'Landwehr'], ['volunteer_jaeger', 'Volunteer Jäger', 'Volunteer Jäger'], ['cossacks', 'Cossacks', 'Cossacks'], ['position_battery', 'position battery', 'position batteries'],
-    ['grenadiers', 'grenadier', 'grenadiers'], ['line_infantry', 'line', 'line'], ['light_infantry', 'light', 'light'], ['cannon', 'gun', 'guns'],
-    ['hussars', 'hussar', 'hussars'], ['chasseurs', 'chasseur', 'chasseurs'],
-  ];
-  return parts.filter(([t]) => count(t)).map(([t, one, many]) => `${count(t)} ${count(t) === 1 ? one : many}`).join(' · ');
+  const rank = (t: UnitType) => (UNITS[t].nation ? 0 : t === 'grenadiers' ? 1 : 2);
+  return [...UNIT_TYPES].sort((a, b) => rank(a) - rank(b))
+    .map(t => [deploy.filter(([u]) => u === t).length, UNITS[t].brief] as const)
+    .filter(([n]) => n).map(([n, [one, many]]) => `${n} ${n === 1 ? one : many}`).join(' · ');
 };
 
 /** The men a doctrine's army starts with. */
@@ -499,7 +450,7 @@ const REGIMENT_NAMES: Record<Nation, Partial<Record<UnitType, string[]>>> = {
 };
 
 const generateRegimentName = (type: UnitType, nation: Nation, index: number): string => {
-  const names = REGIMENT_NAMES[nation][type] ?? [UNIT_LABELS[type]];
+  const names = REGIMENT_NAMES[nation][type] ?? [UNITS[type].label];
   return `${getOrdinal(index + 1)} ${names[index % names.length]}`;
 };
 
@@ -508,41 +459,9 @@ const generateStandardColor = (rand: () => number = Math.random) => {
   return colors[Math.floor(rand() * colors.length)];
 };
 
-/** Regiments known by a colour of their own: the marines' royal blue, the lancers' crimson, and the Don Cossacks' blue. */
-const STANDARDS: { [key in UnitType]?: string } = { marines: '#2b4a9a', lancers: '#a02045', cossacks: '#33508f' };
-
-/**
- * Supply cost of a reinforcement: deliberately steep, so generals fight with the army they
- * have. On +50 base income a side can afford a new line regiment about every six turns.
- */
-export const UNIT_COSTS: { [key in UnitType]: number } = {
-  line_infantry: 300,
-  grenadiers: 750,
-  light_infantry: 360,
-  cannon: 600,
-  hussars: 450,
-  chasseurs: 540,
-  lancers: 600,
-  young_guard: 480,
-  marines: 360,
-  rockets: 540,
-  landwehr: 240,
-  volunteer_jaeger: 390,
-  cossacks: 330,
-  position_battery: 750,
-};
-
-/** How many regiments of a kind an army may have in the field at once; any number if not listed. */
-export const UNIT_LIMITS: { [key in UnitType]?: number } = {
-  grenadiers: 3, lancers: 2, young_guard: 3, marines: 2, rockets: 1, volunteer_jaeger: 2, cossacks: 4, position_battery: 2,
-};
-
-/** The kinds of regiment an army may raise, in the order the panels list them. */
-export const unitTypesFor = (nation: Nation) => (Object.keys(UNIT_COSTS) as UnitType[]).filter(t => mayField(nation, t));
-
 /** Whether a player already has as many regiments of this kind in the field as an army may. */
 export const atUnitLimit = (regiments: Regiment[], owner: number, type: UnitType) =>
-  regiments.filter(r => r.owner === owner && r.type === type).length >= (UNIT_LIMITS[type] ?? Infinity);
+  regiments.filter(r => r.owner === owner && r.type === type).length >= (UNITS[type].limit ?? Infinity);
 
 export const SUPPLY_PER_TURN = 50;
 export const SUPPLY_NODE_BONUS = 25;
@@ -600,9 +519,9 @@ export const describeArrivals = (state: Pick<GameState, 'map' | 'regiments'>, ow
 
 /** Why a player cannot call up this kind of regiment now, or null if they can. */
 export const reinforcementProblem = (state: Pick<GameState, 'map' | 'regiments' | 'supply' | 'nations'>, owner: number, type: UnitType): string | null => {
-  const label = UNIT_LABELS[type], limit = UNIT_LIMITS[type];
-  if (!mayField(nationOf(state, owner), type)) return `Only the ${NATIONS[NATIONAL_UNITS[type]!].adjective} army can raise ${label}.`;
-  if (state.supply[owner] < UNIT_COSTS[type]) return `Insufficient supply for ${label}. Need ${UNIT_COSTS[type]}, have ${state.supply[owner]}.`;
+  const { label, limit, cost, nation } = UNITS[type];
+  if (!mayField(nationOf(state, owner), type)) return `Only the ${NATIONS[nation!].adjective} army can raise ${label}.`;
+  if (state.supply[owner] < cost) return `Insufficient supply for ${label}. Need ${cost}, have ${state.supply[owner]}.`;
   if (atUnitLimit(state.regiments, owner, type)) return `No more ${label} to call on: an army may field ${limit === 1 ? 'only one' : `at most ${limit}`} at once.`;
   if (!arrivalTiles(state, owner, type).length) return 'No space around the Command Center for reinforcements.';
   return null;
@@ -613,15 +532,14 @@ export const reinforcementProblem = (state: Pick<GameState, 'map' | 'regiments' 
  * `at` for those that choose. Shared by the buttons and the `spawn` command.
  */
 export const raiseRegiment = (state: GameState, type: UnitType, at?: { x: number; y: number }): { error: string } | { state: GameState; regiment: Regiment } => {
-  const owner = state.currentPlayer;
+  const owner = state.currentPlayer, { label, cost } = UNITS[type];
   const problem = reinforcementProblem(state, owner, type);
   if (problem) return { error: problem };
-  if (at && !choosesArrival(type)) return { error: `Only ${UNIT_LABELS.cossacks} choose where they arrive; ${UNIT_LABELS[type]} arrive beside the Command Center.` };
+  if (at && !choosesArrival(type)) return { error: `Only ${UNITS.cossacks.label} choose where they arrive; ${label} arrive beside the Command Center.` };
   const tiles = arrivalTiles(state, owner, type);
   const tile = at ? tiles.find(t => t.x === at.x && t.y === at.y) : tiles[0];
-  if (!tile) return { error: `${UNIT_LABELS[type]} cannot arrive at ${at!.x}:${at!.y}. ${COSSACK_ARRIVAL_RULE}` };
+  if (!tile) return { error: `${label} cannot arrive at ${at!.x}:${at!.y}. ${COSSACK_ARRIVAL_RULE}` };
 
-  const cost = UNIT_COSTS[type];
   const { id, idCounters } = nextRegimentId(state, owner, type);
   const index = state.regiments.filter(r => r.owner === owner && r.type === type).length;
   // Reinforcements cannot move or attack on the turn they arrive.
@@ -648,39 +566,24 @@ export const createInitialRegiment = (
   facing: Facing = owner === 1 ? 'north' : 'south',
   nation: Nation = DEFAULT_NATIONS[owner] ?? 'british'
 ): Regiment => {
-  const stats = {
-    line_infantry: { maxMen: 1000, attack: 0.18, defense: 0.12, maxMp: 3, range: 2 },
-    grenadiers: { maxMen: 800, attack: 0.24, defense: 0.2, maxMp: 3, range: 2 },
-    light_infantry: { maxMen: 600, attack: 0.14, defense: 0.06, maxMp: 4, range: 3 },
-    cannon: { maxMen: 150, attack: 0.35, defense: 0.02, maxMp: 2, range: 8 },
-    hussars: { maxMen: 400, attack: 0.35, defense: 0.05, maxMp: 6, range: 1 },
-    chasseurs: { maxMen: 400, attack: 0.12, defense: 0.05, maxMp: 6, range: 3 },
-    lancers: { maxMen: 400, attack: 0.36, defense: 0.08, maxMp: 6, range: 1 },
-    young_guard: { maxMen: 700, attack: 0.18, defense: 0.1, maxMp: 4, range: 2 },
-    marines: { maxMen: 900, attack: 0.18, defense: 0.12, maxMp: 3, range: 2 },
-    rockets: { maxMen: 150, attack: 0.4, defense: 0.02, maxMp: 4, range: 5 },
-    landwehr: { maxMen: 850, attack: 0.12, defense: 0.06, maxMp: 3, range: 2 },
-    volunteer_jaeger: { maxMen: 500, attack: 0.17, defense: 0.06, maxMp: 4, range: 3 },
-    cossacks: { maxMen: 400, attack: 0.22, defense: 0.03, maxMp: 7, range: 1 },
-    position_battery: { maxMen: 240, attack: 0.33, defense: 0.04, maxMp: 1, range: 8 },
-  }[type];
+  const { men, attack, defense, mp, range, standard } = UNITS[type];
 
   return {
     id,
     name: generateRegimentName(type, nation, index),
     type,
     owner,
-    standardColor: STANDARDS[type] ?? generateStandardColor(),
+    standardColor: standard ?? generateStandardColor(),
     x,
     y,
     facing,
-    men: stats.maxMen,
-    maxMen: stats.maxMen,
-    attack: stats.attack,
-    defense: stats.defense,
-    mp: stats.maxMp,
-    maxMp: stats.maxMp,
-    range: stats.range,
+    men,
+    maxMen: men,
+    attack,
+    defense,
+    mp,
+    maxMp: mp,
+    range,
     isEntrenched: false,
     isBoxFormation: false,
     isPalisaded: false,
@@ -881,12 +784,12 @@ export const getInitialState = (
     return armyOf(doctrines[owner] ?? 'balanced', nations[owner]).deploy.map(([type, x, y]) => {
       const index = counts[type] ?? 0;
       counts[type] = index + 1;
-      return reg(`p${owner}-${ID_PREFIX[type]}${index + 1}`, type, owner, x, owner === 1 ? y : 19 - y, index);
+      return reg(`p${owner}-${UNITS[type].id}${index + 1}`, type, owner, x, owner === 1 ? y : 19 - y, index);
     });
   };
   const regiments: Regiment[] = [...army(2), ...army(1)];
   // The colours come from the map code too, so a rematch looks the same.
-  for (const r of regiments) { const c = generateStandardColor(rand); r.standardColor = STANDARDS[r.type] ?? c; }
+  for (const r of regiments) { const c = generateStandardColor(rand); r.standardColor = UNITS[r.type].standard ?? c; }
 
   return {
     map,
@@ -954,7 +857,7 @@ export const describeIdle = (state: Pick<GameState, 'regiments'>, r: Regiment) =
   const enemies = state.regiments.filter(e => e.owner !== r.owner).sort((a, b) => dist(a) - dist(b));
   const targets = enemies.filter(e => dist(e) <= r.range && isTargetInFiringLine(r, e.x, e.y));
   const nearest = enemies[0];
-  return `${r.id} (${UNIT_LABELS[r.type]}) at ${r.x}:${r.y} facing ${r.facing}, ${r.men} men, ${r.mp} MP` +
+  return `${r.id} (${UNITS[r.type].label}) at ${r.x}:${r.y} facing ${r.facing}, ${r.men} men, ${r.mp} MP` +
     (targets.length ? ` · can engage now: ${targets.slice(0, 4).map(e => e.id).join(', ')}` : ' · no enemy in range and arc') +
     (nearest ? ` · nearest enemy ${nearest.id} at ${nearest.x}:${nearest.y} (${dist(nearest)} away)` : '');
 };
@@ -1035,34 +938,12 @@ export const isFlankAttack = (defender: Pick<Regiment, 'x' | 'y' | 'facing'>, x:
   return !(ahead > 0 && Math.abs(aside) <= ahead);
 };
 
-/** Infantry of the line of battle: it fires only ahead, charges, forms squares and walls off the enemy. */
-export const isHeavyInfantry = (r: Pick<Regiment, 'type'>) =>
-  r.type === 'line_infantry' || r.type === 'grenadiers' || r.type === 'marines' || r.type === 'landwehr';
-
-/** Skirmishers on foot: a formed line cannot hit them back, but horse rides them down. */
-export const isLightInfantry = (r: Pick<Regiment, 'type'>) => r.type === 'light_infantry' || r.type === 'volunteer_jaeger';
-
-/** Any regiment that fights on foot with a musket or rifle. */
-export const isInfantry = (r: Pick<Regiment, 'type'>) => isHeavyInfantry(r) || isLightInfantry(r) || r.type === 'young_guard';
-
-/** Any regiment of horse: it can ride through a gap in a line, and a square is formed against it. */
-export const isCavalry = (r: Pick<Regiment, 'type'>) => isShockCavalry(r) || r.type === 'chasseurs';
-
-/** Horse that charges home with cold steel: devastating on a line's flank, and hard to hit on the way in. */
-export const isShockCavalry = (r: Pick<Regiment, 'type'>) => r.type === 'hussars' || r.type === 'lancers' || r.type === 'cossacks';
-
-/** Regiments of guns, which can stand behind palisades. */
-export const isGuns = (r: Pick<Regiment, 'type'>) => r.type === 'cannon' || r.type === 'position_battery';
-
-/** Guns and rockets: poor against earthworks, deadly to a packed square. */
-export const isArtillery = (r: Pick<Regiment, 'type'>) => isGuns(r) || r.type === 'rockets';
-
 /**
  * Infantry of the line of battle, or the Young Guard, attacking an adjacent enemy close with
  * the bayonet instead of firing a volley. A square holds its ground and fires.
  */
 export const isBayonetCharge = (attacker: Pick<Regiment, 'type' | 'isBoxFormation' | 'x' | 'y'>, defender: Pick<Regiment, 'x' | 'y'>) =>
-  (isHeavyInfantry(attacker) || attacker.type === 'young_guard') && !attacker.isBoxFormation &&
+  charges(attacker) && !attacker.isBoxFormation &&
   Math.max(Math.abs(attacker.x - defender.x), Math.abs(attacker.y - defender.y)) === 1;
 
 /** Shock of a bayonet charge: the charging side hits harder and the side receiving it replies weaker. */

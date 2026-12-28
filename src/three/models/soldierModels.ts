@@ -6,7 +6,7 @@ import {
   swedishCap, swedishCrest, swedishHat, tarleton,
 } from './headgear';
 import { BAVARIAN_BLUE, BLACK, BRASS, GOLD, IRON, LEATHER, SKIN, STEEL, WALNUT, WHITE } from './palette';
-import { FOOT_KIT, FootKind, FootKitStyle, FootUniform, Headgear, footUniform } from './uniforms';
+import { FOOT_KIT, FootKind, FootKitStyle, FootUniform, Headgear, footPart, footUniform } from './uniforms';
 
 export type { FootKind } from './uniforms';
 
@@ -323,7 +323,7 @@ const accoutrements = (b: GeoBuilder, kind: FootKind, u: FootUniform, canteen?: 
     }
     b.surf('fur').ball(1, u.swordKnot, { p: [0.0615, 0.2005, 0.0098], s: [0.0044, 0.0078, 0.0044] }, 1);
   }
-  if (canteen && kind !== 'gunner' && kind !== 'rocketeer') {
+  if (canteen) {
     // White haversack and the wooden canteen.
     b.surf('linen').loft([
       { c: [0.05, 0.176, -0.03], a: 0.011, b: 0.018, n: 3 }, { c: [0.052, 0.19, -0.03], a: 0.013, b: 0.023, n: 3 },
@@ -331,7 +331,7 @@ const accoutrements = (b: GeoBuilder, kind: FootKind, u: FootUniform, canteen?: 
     ], 10, '#ddd5bf', { caps: true });
     b.surf('paint').cyl(0.0175, 0.0175, 0.013, b.seg(14), canteen, { p: [0.066, 0.205, -0.036], r: [0, 0.1, Math.PI / 2 + 0.12] });
     if (b.lod === 0) b.surf('iron').add(new THREE.TorusGeometry(0.0175, 0.0014, 4, 14), IRON, { p: [0.066, 0.205, -0.036], r: [0, Math.PI / 2 + 0.1, 0.12] });
-  } else if (kind === 'line' || kind === 'grenadier' || kind === 'youngGuard' || kind === 'landwehr') {
+  } else if (footPart(kind) === 'ranker') {
     b.surf('linen').loft([
       { c: [0.049, 0.18, -0.032], a: 0.01, b: 0.016, n: 3 }, { c: [0.051, 0.196, -0.032], a: 0.012, b: 0.02, n: 3 }, { c: [0.048, 0.219, -0.028], a: 0.004, b: 0.017, n: 3 },
     ], 9, '#cbbd9c', { caps: true });
@@ -371,8 +371,8 @@ const colourBelt = (b: GeoBuilder, skin: Skin, { cloth, lace }: { cloth: string;
   if (b.lod < 2) for (const d of [-0.0108, 0.0108]) b.surf('linen').strap(skin, path(d), 0.0046, 0.0056, lace, 22);
 };
 
-const isDrummer = (kind: FootKind) => kind === 'drummer' || kind === 'grenadierDrummer';
-const isOfficer = (kind: FootKind) => kind === 'officer' || kind === 'lightOfficer' || kind === 'grenadierOfficer' || kind === 'marineOfficer' || kind === 'landwehrOfficer';
+const isDrummer = (kind: FootKind) => footPart(kind) === 'drummer';
+const isOfficer = (kind: FootKind) => footPart(kind) === 'officer';
 
 /** Trims a regiment's coat: collar, facings, lace, tails and belts. */
 export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
@@ -406,11 +406,8 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
   if (u.waist) waistSash(b, skin, { color: u.waist, stripe: null });
   if (u.girdle) girdle(b, skin, u.girdle);
   if (u.straps) shoulderStraps(b, u.straps, 0, u.strapEdge);
-  switch (kind) {
-    case 'line':
-    case 'grenadier':
-    case 'youngGuard':
-    case 'marine':
+  switch (footPart(kind)) {
+    case 'ranker':
       crossbelt(b, skin, 1, u.belts, undefined, undefined, undefined, u.beltEdge);
       if (!u.oneBelt) {
         crossbelt(b, skin, -1, u.belts, 0.0115, 0, 0.0042, u.beltEdge);
@@ -420,13 +417,7 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
       if (u.pack) knapsack(b, skin, u.pack, kit.pack);
       if (u.greatcoat) coatRoll(b, skin, u.greatcoat);
       break;
-    case 'landwehr':
-      crossbelt(b, skin, 1, u.belts);
-      accoutrements(b, kind, u, kit.canteen);
-      if (u.greatcoat) coatRoll(b, skin, u.greatcoat);
-      break;
-    case 'light':
-    case 'volunteerJaeger':
+    case 'skirmisher':
       crossbelt(b, skin, 1, u.belts, 0.011);
       if (lod < 2 && !u.girdle) b.surf('leather').strap(skin, [[0, 0.233], [0.25, 0.233], [0.5, 0.233], [0.75, 0.233], [1, 0.233]], 0.012, 0.003, u.belts, 18);
       accoutrements(b, kind, u, kit.canteen);
@@ -447,22 +438,16 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
       }
       break;
     case 'gunner':
-    case 'rocketeer':
       crossbelt(b, skin, 1, u.belts);
       accoutrements(b, kind, u);
       break;
     case 'officer':
-    case 'lightOfficer':
-    case 'grenadierOfficer':
-    case 'marineOfficer':
-    case 'landwehrOfficer':
       if (kit.sash) waistSash(b, skin, kit.sash);
       if (u.gorget || !kit.sash) gorget(b, skin, u.gorget ?? GOLD);
       if (!kit.sash) crossbelt(b, skin, -1, WHITE, 0.01);
       scabbard(b);
       break;
-    case 'drummer':
-    case 'grenadierDrummer': {
+    case 'drummer': {
       crossbelt(b, skin, -1, u.belts);
       // A side drum slung at the left thigh: brass or painted shell, hoops and cords.
       const at = b.mark();
@@ -486,9 +471,6 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
       break;
     }
     case 'bearer':
-    case 'grenadierBearer':
-    case 'marineBearer':
-    case 'landwehrBearer':
       if (u.sash && kit.sash) waistSash(b, skin, kit.sash);
       else crossbelt(b, skin, -1, u.belts, 0.01);
       if (u.colourBelt) colourBelt(b, skin, u.colourBelt);

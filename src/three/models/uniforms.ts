@@ -277,6 +277,18 @@ export type NationalFootKind = 'youngGuard' | 'marine' | 'marineOfficer' | 'mari
   | 'landwehr' | 'landwehrOfficer' | 'landwehrBearer' | 'volunteerJaeger' | 'grenadierDrummer';
 export type FootKind = CoreFootKind | NationalFootKind;
 
+/** A man's part in his regiment: it decides his drill, what he carries and how he is loaded. */
+export type FootPart = 'ranker' | 'skirmisher' | 'officer' | 'drummer' | 'bearer' | 'gunner';
+const FOOT_PARTS: Record<FootKind, FootPart> = {
+  line: 'ranker', officer: 'officer', bearer: 'bearer', drummer: 'drummer',
+  light: 'skirmisher', lightOfficer: 'officer', gunner: 'gunner',
+  grenadier: 'ranker', grenadierOfficer: 'officer', grenadierBearer: 'bearer', grenadierDrummer: 'drummer',
+  youngGuard: 'ranker', rocketeer: 'gunner', volunteerJaeger: 'skirmisher',
+  marine: 'ranker', marineOfficer: 'officer', marineBearer: 'bearer',
+  landwehr: 'ranker', landwehrOfficer: 'officer', landwehrBearer: 'bearer',
+};
+export const footPart = (kind: FootKind) => FOOT_PARTS[kind];
+
 const britLine: FootUniform = {
   coat: BRIT_RED, facing: BRIT_BUFF, lapels: null, lace: WHITE, turnbacks: WHITE,
   trousers: BRIT_GREY, belts: WHITE, plume: WHITE, headgear: 'belgic',
@@ -319,7 +331,7 @@ const prJaeger: FootUniform = {
 
 // The Silesian Landwehr: a long blue Litewka with the province's yellow collar, a soft cap and whatever trousers they came in.
 const prLandwehr: FootUniform = {
-  ...prLine, facing: PR_BLUE, collar: SILESIAN, turnbacks: PR_BLUE, longCoat: true, trousers: '#b7b0a0', belts: BLACK, headgear: 'landwehrcap',
+  ...prLine, facing: PR_BLUE, collar: SILESIAN, turnbacks: PR_BLUE, longCoat: true, trousers: '#b7b0a0', belts: BLACK, oneBelt: true, headgear: 'landwehrcap',
   pack: null, straps: SILESIAN, greatcoat: '#8d8a84', cuffFlap: undefined, swordKnot: undefined,
 };
 

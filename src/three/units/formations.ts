@@ -1,4 +1,3 @@
-import { UnitType } from '../../game/types';
 import { hash2 } from '../core/noise';
 
 /** A position in a formation, in the regiment's local frame (forward = +Z). */
@@ -10,43 +9,6 @@ export interface Slot {
 }
 
 export type FormationMode = 'line' | 'column' | 'square' | 'skirmish' | 'battery' | 'twinbattery' | 'squadron' | 'loose';
-
-/** Figures representing a full-strength regiment (rank and file only). */
-export const RANK_FIGURES: Record<UnitType, number> = {
-  line_infantry: 24,
-  grenadiers: 21,
-  light_infantry: 12,
-  cannon: 4,
-  hussars: 6,
-  chasseurs: 6,
-  lancers: 6,
-  young_guard: 18,
-  marines: 21,
-  rockets: 4,
-  landwehr: 21,
-  volunteer_jaeger: 11,
-  cossacks: 6,
-  position_battery: 8,
-};
-
-export const modeFor = (type: UnitType, box: boolean): FormationMode => {
-  switch (type) {
-    case 'line_infantry':
-    case 'grenadiers':
-    case 'marines':
-    case 'landwehr': return box ? 'square' : 'line';
-    case 'young_guard': return 'line';
-    case 'light_infantry':
-    case 'volunteer_jaeger': return 'skirmish';
-    case 'cannon':
-    case 'rockets': return 'battery';
-    case 'position_battery': return 'twinbattery';
-    case 'lancers':
-    case 'hussars': return 'squadron';
-    case 'cossacks':
-    case 'chasseurs': return 'loose';
-  }
-};
 
 /** How far the two pieces of a Position Battery stand to either side of its middle: the 12-pounder on the right. */
 export const TWIN_X = [-0.41, 0.41];

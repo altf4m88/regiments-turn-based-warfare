@@ -55,14 +55,16 @@ import {
   X,
   Box,
   LayoutGrid,
-  Camera
+  Camera,
+  type LucideIcon
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 import { Client } from "langsmith";
 import { Regiment, Tile, GameState, GameMode, UnitType, Facing, GameAnimation, AiConfig, Nation, ThinkingLevelSetting, ArmyDoctrine } from './game/types';
-import { getInitialState, getTerrainMpCost, isTargetInFiringLine, getZoCStatus, getTerrainDefenseBonus, UNIT_COSTS, UNIT_LABELS, UNIT_LIMITS, CANISTER, COSSACK_ARRIVAL_RULE, arrivalTiles, choosesArrival, describeArrivals, hasJaegerAid, isGuns, raiseRegiment, reinforcementProblem, atUnitLimit, mayField, unitTypesFor, isCavalry, isHeavyInfantry, SUPPLY_PER_TURN, SUPPLY_NODE_BONUS, findPath, resolveAttack, parseUnitType, NATIONS, nationOf, DEFAULT_NATIONS, NATION_LIST, chooseNation, doctrinesFor, isNation, isAiPlayer, aiPlayerOf, humanPlayerOf, VERSUS_AI_PLAYER, idleRegiments, describeIdle, COMMANDERS, DEFAULT_COMMANDERS, normalizeCommander, commanderOf, DOCTRINES, doctrineOf, isDoctrine, bumpTally, snapshot, sideStats, victoryReason, randomSeed, normalizeSeed } from './game/engine';
+import { getInitialState, getTerrainMpCost, isTargetInFiringLine, getZoCStatus, getTerrainDefenseBonus, CANISTER, COSSACK_ARRIVAL_RULE, arrivalTiles, choosesArrival, describeArrivals, hasJaegerAid, raiseRegiment, reinforcementProblem, atUnitLimit, SUPPLY_PER_TURN, SUPPLY_NODE_BONUS, findPath, resolveAttack, NATIONS, nationOf, DEFAULT_NATIONS, NATION_LIST, chooseNation, doctrinesFor, isNation, isAiPlayer, aiPlayerOf, humanPlayerOf, VERSUS_AI_PLAYER, idleRegiments, describeIdle, COMMANDERS, DEFAULT_COMMANDERS, normalizeCommander, commanderOf, DOCTRINES, doctrineOf, isDoctrine, bumpTally, snapshot, sideStats, victoryReason, randomSeed, normalizeSeed } from './game/engine';
+import { UNITS, isCavalry, isGuns, isHeavyInfantry, mayField, parseUnitType, unitTypesFor } from './game/units';
 import { AI_MODELS, AI_PROVIDERS, PROVIDERS, THINKING_LEVELS, describeModel, isOpenRouterId, keyPatch, modelPatch, resolveAiModel, thinkingLevelsFor } from './ai/models';
 import { AiSession, startAiSession } from './ai/session';
 import { Markdown, plainText } from './ui/Markdown';
@@ -391,38 +393,32 @@ const GameAnimations = ({ animations, mapRotation }: { animations: GameAnimation
   );
 };
 
-const UnitIcon = ({ type }: { type: UnitType }) => {
-  switch (type) {
-    case 'line_infantry': return <Users size={24} strokeWidth={2.5} />;
-    case 'grenadiers': return <Bomb size={24} strokeWidth={2.5} />;
-    case 'light_infantry': return <Footprints size={22} />;
-    case 'cannon': return <Crosshair size={24} strokeWidth={2.5} />;
-    case 'hussars': return <Sword size={24} />;
-    case 'chasseurs': return <Wind size={22} />;
-    case 'lancers': return <MoveUpRight size={24} strokeWidth={2.5} />;
-    case 'young_guard': return <Star size={22} strokeWidth={2.5} />;
-    case 'marines': return <Anchor size={22} strokeWidth={2.5} />;
-    case 'rockets': return <Rocket size={22} strokeWidth={2.5} />;
-    case 'landwehr': return <Cross size={22} strokeWidth={2.5} />;
-    case 'volunteer_jaeger': return <UserPlus size={22} strokeWidth={2.5} />;
-    case 'cossacks': return <Compass size={22} strokeWidth={2.5} />;
-    case 'position_battery': return <Grip size={22} strokeWidth={3} />;
-    default: return <Users size={20} />;
-  }
+/** An icon for each kind of regiment: the figure, its size on the 2D map and how heavily it is drawn. */
+const UNIT_ICONS: Record<UnitType, [icon: LucideIcon, size?: number, stroke?: number]> = {
+  line_infantry: [Users, 24, 2.5],
+  grenadiers: [Bomb, 24, 2.5],
+  light_infantry: [Footprints],
+  cannon: [Crosshair, 24, 2.5],
+  hussars: [Sword, 24],
+  chasseurs: [Wind],
+  lancers: [MoveUpRight, 24, 2.5],
+  young_guard: [Star, 22, 2.5],
+  marines: [Anchor, 22, 2.5],
+  rockets: [Rocket, 22, 2.5],
+  landwehr: [Cross, 22, 2.5],
+  volunteer_jaeger: [UserPlus, 22, 2.5],
+  cossacks: [Compass, 22, 2.5],
+  position_battery: [Grip, 22, 3],
 };
 
-/** What sets a special regiment apart, for its panel and the reinforcement list. */
-const SPECIAL_TRAITS: { [key in UnitType]?: { icon: React.ReactNode; label: string; detail: string } } = {
-  grenadiers: { icon: <Bomb size={10} />, label: 'Grenades at close quarters', detail: 'Grenadiers attacking an adjacent enemy throw grenades and charge. No cover protects against them, and only the survivors fight back.' },
-  lancers: { icon: <MoveUpRight size={10} />, label: 'Lances break squares', detail: 'A square gives no protection against Polish Lancers, but it still answers with its full fire.' },
-  young_guard: { icon: <Star size={10} />, label: 'Fires any way, and charges', detail: 'The Young Guard fires in any direction and charges adjacent enemies with the bayonet. It cannot form a square or block gaps in a line.' },
-  marines: { icon: <Anchor size={10} />, label: 'At home in rivers', detail: 'Royal Marines cross rivers for 1 MP a tile and fight in them without a penalty.' },
-  rockets: { icon: <Rocket size={10} />, label: 'Wildly unreliable', detail: 'Every rocket salvo does anything from nothing to 2.5 times its normal damage.' },
-  landwehr: { icon: <Cross size={10} />, label: 'Clubbed muskets', detail: 'The Landwehr fires poorly, but hand to hand it strikes as hard as line infantry, man for man.' },
-  volunteer_jaeger: { icon: <UserPlus size={10} />, label: 'Hearten their neighbours', detail: 'Line infantry and Landwehr standing next to Volunteer Jäger deal 15% more damage.' },
-  cossacks: { icon: <Compass size={10} />, label: 'Arrive from the flanks', detail: `Don Cossacks choose where they arrive as reinforcements. ${COSSACK_ARRIVAL_RULE} They charge like hussars, but strike more lightly.` },
-  position_battery: { icon: <Grip size={10} />, label: 'Canister up close', detail: 'A Position Battery deals double damage at 1 or 2 tiles, but it has only 1 MP: it can move, turn or fire, not two of them.' },
+const UnitIcon = ({ type, size }: { type: UnitType; size?: number }) => {
+  const [Icon, full = 22, stroke = 2] = UNIT_ICONS[type];
+  // Small icons keep the ordinary line: a heavy one would close up.
+  return <Icon size={size ?? full} strokeWidth={size ? 2 : stroke} />;
 };
+
+/** What sets a special regiment apart, in full, for its panel and the reinforcement list. */
+const traitDetail = (type: UnitType) => [UNITS[type].trait?.detail, choosesArrival(type) && COSSACK_ARRIVAL_RULE].filter(Boolean).join(' ');
 
 const AiConfigModal = ({ 
   isOpen, 
@@ -906,7 +902,7 @@ export default function App() {
     stateStr += `Armies: Player 1 = ${army(1)}, Player 2 = ${army(2)}\n`;
     stateStr += `Current Player: Player ${state.currentPlayer}\n`;
     stateStr += `Supply: P1: ${state.supply[1]}, P2: ${state.supply[2]}\n`;
-    stateStr += `Reinforcement costs: ${unitTypesFor(nationOf(state, state.currentPlayer)).map(t => `${t} ${UNIT_COSTS[t]}${UNIT_LIMITS[t] ? ` (at most ${UNIT_LIMITS[t]} in the field at once)` : ''}`).join(', ')}\n`;
+    stateStr += `Reinforcement costs: ${unitTypesFor(nationOf(state, state.currentPlayer)).map(t => `${t} ${UNITS[t].cost}${UNITS[t].limit ? ` (at most ${UNITS[t].limit} in the field at once)` : ''}`).join(', ')}\n`;
     if (mayField(nationOf(state, state.currentPlayer), 'cossacks')) stateStr += `Don Cossacks called up now may arrive at (\`spawn cossacks <x>:<y>\`): ${describeArrivals(state, state.currentPlayer, 'cossacks')}\n`;
     stateStr += `Capture Point (10:10): ${state.capturePointOwner ? `Owned by P${state.capturePointOwner} (${state.capturePointTurns}/5 turns)` : 'Uncaptured'}\n`;
     stateStr += `Strength: ${[1, 2].map(p => {
@@ -1527,7 +1523,7 @@ export default function App() {
           const target = currentState.regiments.find(r => r.id.toLowerCase() === targetId);
           if (!target) { error = `Unit "${targetId}" not found.`; break; }
           localAddCliOutput(`--- Unit Info: ${target.id} ---`);
-          localAddCliOutput(`${target.name} (${UNIT_LABELS[target.type]})`);
+          localAddCliOutput(`${target.name} (${UNITS[target.type].label})`);
           localAddCliOutput(`Pos: (${target.x},${target.y}) | Men: ${target.men} | MP: ${target.mp}/${target.maxMp}`);
           localAddCliOutput(`Atk: ${target.attack} | Range: ${target.range} | Facing: ${target.facing}`);
         } else if (sub === 'tile') {
@@ -1541,10 +1537,10 @@ export default function App() {
           if (tile.owner) localAddCliOutput(`Owner: P${tile.owner}`);
         } else if (sub === 'costs') {
           localAddCliOutput("--- Unit Costs ---");
-          unitTypesFor(nationOf(currentState, currentState.currentPlayer)).forEach(type => localAddCliOutput(`${UNIT_LABELS[type]}: ${UNIT_COSTS[type]} supply${UNIT_LIMITS[type] ? ` (at most ${UNIT_LIMITS[type]} in the field at once)` : ''}`));
+          unitTypesFor(nationOf(currentState, currentState.currentPlayer)).forEach(type => localAddCliOutput(`${UNITS[type].label}: ${UNITS[type].cost} supply${UNITS[type].limit ? ` (at most ${UNITS[type].limit} in the field at once)` : ''}`));
         } else {
           localAddCliOutput("--- Your Regiments ---");
-          currentState.regiments.filter(r => r.owner === currentState.currentPlayer).forEach(r => localAddCliOutput(`[${r.id}] ${r.name} (${UNIT_LABELS[r.type]}) at (${r.x},${r.y}) MP:${r.mp}`));
+          currentState.regiments.filter(r => r.owner === currentState.currentPlayer).forEach(r => localAddCliOutput(`[${r.id}] ${r.name} (${UNITS[r.type].label}) at (${r.x},${r.y}) MP:${r.mp}`));
         }
         continue;
       }
@@ -1553,7 +1549,7 @@ export default function App() {
         const words = parts.slice(1).filter(Boolean);
         const spot = words.length > 1 ? words[words.length - 1].match(/^(\d+):(\d+)$/) : null;
         const typeInput = (spot ? words.slice(0, -1) : words).join('_');
-        const type = parseUnitType(typeInput);
+        const type = parseUnitType(typeInput, nationOf(currentState, currentState.currentPlayer));
         if (!type) { error = `Invalid unit type: ${typeInput}. Use: ${unitTypesFor(nationOf(currentState, currentState.currentPlayer)).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`; break; }
         const res = raiseRegiment(currentState, type, spot ? { x: +spot[1], y: +spot[2] } : undefined);
         if ('error' in res) { error = res.error; break; }
@@ -2659,7 +2655,7 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                           <div className="flex justify-between items-start mb-2 relative z-10">
                             <div className="space-y-0.5">
                               <h3 className="text-xl font-bold uppercase tracking-tight leading-none">{selectedUnit.name}</h3>
-                              <p className="text-[10px] uppercase opacity-50 font-mono italic">{UNIT_LABELS[selectedUnit.type]}</p>
+                              <p className="text-[10px] uppercase opacity-50 font-mono italic">{UNITS[selectedUnit.type].label}</p>
                             </div>
                             <span className={cn(
                               "px-2 py-0.5 text-[10px] font-bold uppercase border border-[#141414]",
@@ -2705,9 +2701,9 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
 
                           {/* Buff Indicators */}
                           <div className="flex flex-wrap gap-2">
-                            {SPECIAL_TRAITS[selectedUnit.type] && (
-                              <div className="px-2 py-1 border border-[#141414] text-[9px] uppercase font-bold tracking-tighter flex items-center gap-1" title={SPECIAL_TRAITS[selectedUnit.type]!.detail}>
-                                {SPECIAL_TRAITS[selectedUnit.type]!.icon} {SPECIAL_TRAITS[selectedUnit.type]!.label}
+                            {UNITS[selectedUnit.type].trait && (
+                              <div className="px-2 py-1 border border-[#141414] text-[9px] uppercase font-bold tracking-tighter flex items-center gap-1" title={traitDetail(selectedUnit.type)}>
+                                <UnitIcon type={selectedUnit.type} size={10} /> {UNITS[selectedUnit.type].trait!.label}
                               </div>
                             )}
                             {hasJaegerAid(selectedUnit, gameState.regiments) && (
@@ -2824,13 +2820,13 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
                       <button
                         key={type}
                         onClick={() => handleReinforce(type)}
-                        disabled={!humanTurn || gameState.supply[gameState.currentPlayer] < UNIT_COSTS[type] || atUnitLimit(gameState.regiments, gameState.currentPlayer, type)}
-                        title={[SPECIAL_TRAITS[type]?.detail, UNIT_LIMITS[type] && `At most ${UNIT_LIMITS[type]} in the field at once.`].filter(Boolean).join(' ') || undefined}
+                        disabled={!humanTurn || gameState.supply[gameState.currentPlayer] < UNITS[type].cost || atUnitLimit(gameState.regiments, gameState.currentPlayer, type)}
+                        title={[traitDetail(type), UNITS[type].limit && `At most ${UNITS[type].limit} in the field at once.`].filter(Boolean).join(' ') || undefined}
                         aria-pressed={choosesArrival(type) ? placingType === type : undefined}
                         className={cn("p-2 border border-[#141414] text-[10px] uppercase font-bold flex justify-between items-center hover:bg-[#141414] hover:text-[#E4E3E0] disabled:opacity-30 transition-all", placingType === type && "bg-[#141414] text-[#E4E3E0]")}
                       >
-                        <span className="text-left">{UNIT_LABELS[type]}{UNIT_LIMITS[type] ? <span className="font-mono font-normal opacity-60"> {gameState.regiments.filter(r => r.owner === gameState.currentPlayer && r.type === type).length}/{UNIT_LIMITS[type]}</span> : null}</span>
-                        <span className="font-mono">{UNIT_COSTS[type]} S</span>
+                        <span className="text-left">{UNITS[type].label}{UNITS[type].limit ? <span className="font-mono font-normal opacity-60"> {gameState.regiments.filter(r => r.owner === gameState.currentPlayer && r.type === type).length}/{UNITS[type].limit}</span> : null}</span>
+                        <span className="font-mono">{UNITS[type].cost} S</span>
                       </button>
                     ))}
                   </div>
@@ -3278,9 +3274,9 @@ Reply with a short dispatch (2-5 sentences: your plan for this turn), then ONE c
         <div className="fixed left-1/2 -translate-x-1/2 top-32 z-[70] w-max max-w-[min(26rem,calc(100vw-1rem))] bg-[#E4E3E0] border-2 border-[#141414] shadow-2xl px-3 py-2 flex items-center gap-3" role="status">
           <Compass size={18} className="shrink-0" />
           <div className="min-w-0 text-[11px] leading-snug">
-            <p className="font-bold uppercase tracking-tight">{UNIT_LABELS[placing.type]}: choose where they arrive</p>
+            <p className="font-bold uppercase tracking-tight">{UNITS[placing.type].label}: choose where they arrive</p>
             <p className={placing.refused ? 'text-red-800' : 'opacity-70'}>
-              {placing.refused ? `Not at ${placing.refused.x}:${placing.refused.y}. ${COSSACK_ARRIVAL_RULE}` : `Pick a marked tile on the left or right edge, or beside your Command Center (${UNIT_COSTS[placing.type]} supply).`}
+              {placing.refused ? `Not at ${placing.refused.x}:${placing.refused.y}. ${COSSACK_ARRIVAL_RULE}` : `Pick a marked tile on the left or right edge, or beside your Command Center (${UNITS[placing.type].cost} supply).`}
             </p>
           </div>
           <button onClick={() => setPlacing(null)} className="shrink-0 h-9 px-3 border border-[#141414] bg-white text-[10px] uppercase font-bold hover:bg-[#141414] hover:text-[#E4E3E0]" title="Cancel (Esc)">Cancel</button>
