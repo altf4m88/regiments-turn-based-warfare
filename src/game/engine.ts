@@ -1,6 +1,6 @@
 import { Regiment, UnitType, Tile, GameAnimation, GameState, Facing, Nation, SideTally, TurnSnapshot, ArmyDoctrine } from './types';
 import { DEFAULT_MODELS, DEFAULT_THINKING_LEVEL } from '../ai/models';
-import { ArrivalPlace, UNITS, UNIT_TYPES, charges, isAfloat, isArtillery, isCavalry, isHeavyInfantry, isInfantry, isLightInfantry, isShockCavalry, mayField } from './units';
+import { ArrivalPlace, UNITS, UNIT_TYPES, charges, isAfloat, isArtillery, isCavalry, isHeavyInfantry, isInfantry, isLightInfantry, isShockCavalry, mayField, severalOf } from './units';
 
 const MAP_SIZE = 20;
 
@@ -674,9 +674,9 @@ export const describeArrivals = (state: Pick<GameState, 'map' | 'regiments'>, ow
 /** Why a player cannot call up this kind of regiment now, or null if they can. */
 export const reinforcementProblem = (state: Pick<GameState, 'map' | 'regiments' | 'supply' | 'nations'>, owner: number, type: UnitType): string | null => {
   const { label, limit, cost, nation } = UNITS[type];
-  if (!mayField(nationOf(state, owner), type)) return `Only the ${NATIONS[nation!].adjective} army can raise ${label}.`;
+  if (!mayField(nationOf(state, owner), type)) return `Only the ${NATIONS[nation!].adjective} army can raise the ${label}.`;
   if (state.supply[owner] < cost) return `Insufficient supply for ${label}. Need ${cost}, have ${state.supply[owner]}.`;
-  if (atUnitLimit(state.regiments, owner, type)) return `No more ${label} to call on: an army may field ${limit === 1 ? 'only one' : `at most ${limit}`} at once.`;
+  if (atUnitLimit(state.regiments, owner, type)) return `No more ${severalOf(type)} to call on: an army may field ${limit === 1 ? 'only one' : `at most ${limit}`} at once.`;
   if (!arrivalTiles(state, owner, type).length) return arrivalOf(type)?.only ? `${label} have nowhere to arrive. ${arrivalRule(type)}` : 'No space around the Command Center for reinforcements.';
   return null;
 };
@@ -689,7 +689,7 @@ export const raiseRegiment = (state: GameState, type: UnitType, at?: { x: number
   const owner = state.currentPlayer, { label, cost } = UNITS[type];
   const problem = reinforcementProblem(state, owner, type);
   if (problem) return { error: problem };
-  if (at && !choosesArrival(type)) return { error: `${label} arrive beside the Command Center: you cannot choose the tile.` };
+  if (at && !choosesArrival(type)) return { error: `Reinforcements arrive beside the Command Center: you cannot choose the tile for the ${label}.` };
   const tiles = arrivalTiles(state, owner, type);
   const tile = at ? tiles.find(t => t.x === at.x && t.y === at.y) : tiles[0];
   if (!tile) return { error: `${label} cannot arrive at ${at!.x}:${at!.y}. ${arrivalRule(type)}` };

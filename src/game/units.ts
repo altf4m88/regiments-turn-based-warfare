@@ -323,6 +323,9 @@ export const isArtillery = is('gun', 'rocket', 'boat');
 /** Regiments on the river: they cannot leave it, and nobody can come to blows with them. */
 export const isAfloat = is('boat');
 
+/** What several such regiments are called: "Ski Battalions", "Cavalry Batteries". Most labels are plural already. */
+export const severalOf = (type: UnitType) => UNITS[type].label.replace(/Battery$/, 'Batteries').replace(/(?:Battalion|Troop)$/, '$&s');
+
 /** Whether an army may raise this kind of regiment. */
 export const mayField = (nation: Nation, type: UnitType) => (UNITS[type].nation ?? nation) === nation;
 
