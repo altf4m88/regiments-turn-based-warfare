@@ -43,6 +43,9 @@ export interface Pose {
   head: THREE.Vector3;
   /** 0 standing, 1 down on the right knee. */
   kneel: number;
+  /** 1 seated, his hips at their usual height over his root; and then 1 astride what he sits on, or 0 with his legs together before him. */
+  sit: number;
+  astride: number;
 }
 
 interface PoseSpec {
@@ -58,6 +61,8 @@ interface PoseSpec {
   torso?: V3;
   head?: V3;
   kneel?: number;
+  sit?: number;
+  astride?: number;
 }
 
 const _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3();
@@ -81,16 +86,18 @@ export const pose = (s: PoseSpec): Pose => {
     torso: vec(s.torso ?? [0, 0, 0]),
     head: vec(s.head ?? [0, 0, 0]),
     kneel: s.kneel ?? 0,
+    sit: s.sit ?? 0,
+    astride: s.astride ?? 0,
   };
 };
 
 const copyHand = (a: Hand, b: Hand) => { a.z = b.z; a.on = b.on; a.at.copy(b.at); a.elbow.copy(b.elbow); };
 export const clonePose = (p: Pose): Pose => ({
-  w: p.w.clone(), q: p.q.clone(), torso: p.torso.clone(), head: p.head.clone(), kneel: p.kneel,
+  w: p.w.clone(), q: p.q.clone(), torso: p.torso.clone(), head: p.head.clone(), kneel: p.kneel, sit: p.sit, astride: p.astride,
   l: { ...p.l, at: p.l.at.clone(), elbow: p.l.elbow.clone() }, r: { ...p.r, at: p.r.at.clone(), elbow: p.r.elbow.clone() },
 });
 export const copyPose = (a: Pose, b: Pose) => {
-  a.w.copy(b.w); a.q.copy(b.q); a.torso.copy(b.torso); a.head.copy(b.head); a.kneel = b.kneel;
+  a.w.copy(b.w); a.q.copy(b.q); a.torso.copy(b.torso); a.head.copy(b.head); a.kneel = b.kneel; a.sit = b.sit; a.astride = b.astride;
   copyHand(a.l, b.l); copyHand(a.r, b.r);
 };
 
@@ -109,6 +116,8 @@ export const mixPose = (a: Pose, b: Pose, k: number) => {
   a.torso.lerp(b.torso, k);
   a.head.lerp(b.head, k);
   a.kneel += (b.kneel - a.kneel) * k;
+  a.sit += (b.sit - a.sit) * k;
+  a.astride += (b.astride - a.astride) * k;
   mixHand(a.l, b.l, k);
   mixHand(a.r, b.r, k);
 };
@@ -179,6 +188,9 @@ export const STAFF = {
   // A rocket carried upright by its stick, and laid down in its trough.
   rocket: pose({ w: [-0.086, 0.292, 0.054], dir: [0.06, 1, -0.05], up: [0, 0.05, 1], r: -0.1, l: [0.078, 0.19, 0.012], re: [-0.8, -0.3, -0.5] }),
   rocketLay: pose({ w: [-0.03, 0.262, 0.118], dir: [0.5, 0.22, 0.8], up: [0, 1, 0], r: -0.1, l: 0.03, re: [-1, -0.2, -0.5], le: [0.8, -0.8, 0], torso: [0, 0.26, 0], head: [0, 0.1, 0] }),
+  // Running to the horses with his tools stowed, and astride the trail of a cavalry gun, a hand on the man in front.
+  free: pose({ l: [0.082, 0.232, 0.052], r: [-0.082, 0.232, 0.052], torso: [0, 0.1, 0] }),
+  ride: pose({ l: [0.052, 0.262, 0.088], r: [-0.05, 0.272, 0.094], le: [0.9, -0.5, -0.4], re: [-0.9, -0.5, -0.4], torso: [0, 0.08, 0], head: [0, -0.04, 0], sit: 1, astride: 1 }),
   // Turning from the blast, hands to the ears.
   ears: pose({ w: [-0.1, 0.06, 0.05], dir: [0, 1, 0], up: [0, 0, 1], l: [0.04, 0.408, 0.006], r: [-0.04, 0.408, 0.006], le: [1, 0.1, 0], re: [-1, 0.1, 0], torso: [0.2, 0.2, 0], head: [0.2, 0.2, 0] }),
 } as const;
@@ -202,6 +214,9 @@ export const MOUNTED = {
   lanceBack: pose({ w: [-0.108, 0.53, -0.012], dir: [0.07, -0.075, 1], up: [0, -1, 0], r: 0, l: [0.02, 0.46, 0.12], re: [-0.7, 0.35, -1], le: [0.9, -0.5, -0.3], torso: [-0.3, 0.12, 0], head: [0.28, -0.06, 0] }),
   lanceHome: pose({ w: [-0.052, 0.51, 0.168], dir: [0.03, -0.13, 1], up: [0, -1, 0], r: 0, l: [0.02, 0.46, 0.14], re: [-0.9, 0.1, -0.5], le: [0.9, -0.5, -0.3], torso: [0.34, 0.44, 0], head: [-0.24, -0.3, 0] }),
   guidon: pose({ w: [-0.092, 0.452, 0.07], dir: [0.02, 1, 0.1], up: [0, -0.1, 1], r: 0.02, l: [0.018, 0.455, 0.104], re: [-0.8, -0.4, -0.6], le: [0.9, -0.5, -0.3] }),
+  // The reins in his left hand and the right on his thigh; a driver has the off horse's rein in his right.
+  ride: pose({ w: [-0.088, 0.452, 0.09], l: [0.018, 0.455, 0.104], r: [-0.078, 0.418, 0.07], re: [-0.9, -0.2, -0.6], le: [0.9, -0.5, -0.3], torso: [0, 0.06, 0], head: [0, -0.04, 0] }),
+  drive: pose({ w: [-0.088, 0.452, 0.09], l: [0.018, 0.455, 0.104], r: [-0.098, 0.472, 0.108], re: [-0.8, -0.6, -0.3], le: [0.9, -0.5, -0.3], torso: [-0.1, 0.12, 0], head: [0.05, -0.08, 0] }),
   limp: pose({ w: [-0.2, 0.3, 0.1], dir: [0.3, 0.1, 1], up: [0, 1, 0], l: [0.15, 0.5, 0.06], r: [-0.15, 0.56, 0.05], le: [0.4, 0, -0.8], re: [-0.4, 0, -0.8], torso: [0.1, -0.3, 0.2], head: [0.3, -0.4, 0.3] }),
 } as const;
 
@@ -330,7 +345,7 @@ export const pushFoot = (root: THREE.Matrix4, p: Pose, s: Stride, kit: FootKit, 
   const run = Math.max(0, s.amp - 1);
   const swing = (0.5 + run * 0.35) * Math.min(1, s.amp);
   const bend = (0.75 + run * 0.7) * Math.min(1, s.amp);
-  const K = p.kneel, k1 = 1 - K, sp = s.sprawl;
+  const K = p.kneel, k1 = 1 - K, sp = s.sprawl, S = p.sit, A = p.astride * S;
   const rnd = (n: number) => { const v = Math.sin(s.seed * 317.3 + n * 71.7) * 43758.5; return v - Math.floor(v); };
   let low = 0;
   const legs: [number, number][] = [];
@@ -342,17 +357,19 @@ export const pushFoot = (root: THREE.Matrix4, p: Pose, s: Stride, kit: FootKit, 
     // Kneeling: right knee to the ground, left foot forward.
     a = a * k1 + (side > 0 ? -1.38 : 0.16) * K;
     b = b * k1 + (side > 0 ? 1.4 : 1.42) * K;
+    a = a * (1 - S) + (-1.34 + A * 0.32) * S;
+    b = b * (1 - S) + (1.22 - A * 0.12) * S;
     a = a * (1 - sp) + (-0.55 + rnd(side + 3) * 0.75) * sp;
     b = b * (1 - sp) + rnd(side + 7) * 1.15 * sp;
     legs.push([a, b]);
     low = Math.max(low, Math.cos(a) * MAN.thigh + Math.cos(a + b) * MAN.shin);
   }
   // The hips ride on whichever foot is planted.
-  const drop = (MAN.thigh + MAN.shin - low) * k1 * (1 - sp) + 0.084 * K;
+  const drop = ((MAN.thigh + MAN.shin - low) * k1 * (1 - sp) + 0.084 * K) * (1 - S);
   _pelvis.copy(root).multiply(_a.makeTranslation(0, -drop, 0));
   legs.forEach(([a, b], i) => {
     const side = i === 0 ? 1 : -1;
-    _b.makeRotationFromEuler(_e.set(a, side * (0.1 + sp * 0.35) * (1 - Math.min(1, s.amp) * 0.7), side * (0.015 + sp * 0.16), 'YXZ')).setPosition(side * MAN.legX, MAN.hip, 0);
+    _b.makeRotationFromEuler(_e.set(a, side * ((0.1 + sp * 0.35) * (1 - Math.min(1, s.amp) * 0.7) + A * 0.62), side * (0.015 + sp * 0.16), 'YXZ')).setPosition(side * MAN.legX, MAN.hip, 0);
     _a.multiplyMatrices(_pelvis, _b);
     sink(kit.thigh, _a);
     _b.makeRotationX(b).setPosition(0, -MAN.thigh, 0);
@@ -373,11 +390,17 @@ export interface Gait {
   fold: number;
 }
 
+/** The rise and pitch of a horse's body at the gallop, given its stride (radians) and pace (0–1). */
+export const bound = (phase: number, pace: number) => {
+  const g = clamp((clamp(pace, 0, 1) - 0.3) / 0.4, 0, 1);
+  return { rise: Math.max(0, Math.sin(phase + 0.5)) * 0.04 * g, pitch: Math.sin(phase - 0.4) * 0.075 * g };
+};
+
 /** Footfalls: at the walk one leg at a time, at the gallop hind legs then front. */
 const WALK = [0.25, 0.75, 0, 0.5], GALLOP = [0.52, 0.66, 0, 0.14];
 
-/** A horse and rider. Returns the matrix the rider's pose lives in. */
-export const pushRider = (root: THREE.Matrix4, p: Pose, g: Gait, kit: RiderKit, sink: Sink, o: { weapon?: boolean; seat?: THREE.Matrix4 | null } = {}) => {
+/** A horse and its rider, or the horse alone. Returns the matrix the rider's pose lives in. */
+export const pushRider = (root: THREE.Matrix4, p: Pose, g: Gait, kit: RiderKit, sink: Sink, o: { weapon?: boolean; seat?: THREE.Matrix4 | null; rider?: boolean } = {}) => {
   const pace = clamp(g.pace, 0, 1), go = Math.min(1, pace * 4), gallop = clamp((pace - 0.35) / 0.4, 0, 1);
   const idle = 1 - go;
   sink(kit.trunk, root);
@@ -418,7 +441,7 @@ export const pushRider = (root: THREE.Matrix4, p: Pose, g: Gait, kit: RiderKit, 
   _pelvis.copy(root);
   if (o.seat) _pelvis.multiply(o.seat);
   else _pelvis.multiply(_a.makeTranslation(0, Math.max(0, Math.sin(g.phase * (gallop > 0.5 ? 1 : 2) + 0.6)) * 0.011 * go, 0));
-  pushUpperBody(_pelvis, p, RIDER.hip, RIDER.shoulder, RIDER.neck, kit, sink, o.weapon ?? true);
+  if (o.rider ?? true) pushUpperBody(_pelvis, p, RIDER.hip, RIDER.shoulder, RIDER.neck, kit, sink, o.weapon ?? true);
   return _pelvis;
 };
 

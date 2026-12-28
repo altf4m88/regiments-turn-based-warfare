@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GeoBuilder, Lod, Ring, Skin, V3 } from '../core/GeoBuilder';
 import { Nation } from '../../game/types';
-import { bicorne, brimmedHat, crestedHelmet, cuirassierHelmet, czapka, frenchShako, hussarShako, kiwer, krakuska, oilskinShako, plainShako, raupenhelm, saxonHelmet, swedishCap, tarleton } from './headgear';
+import { bicorne, brimmedHat, crestedHelmet, cuirassierHelmet, czapka, frenchShako, hussarShako, kiwer, krakuska, oilskinShako, plainShako, raupenhelm, saxonHelmet, stovepipe, swedishCap, tarleton } from './headgear';
 import { BLACK, BRASS, GOLD, LEATHER, STEEL, WHITE } from './palette';
 import {
-  TORSO_SEG, buildForearm, buildMusket, buildUpperArm, buttons, closedCoat, collarPiping, crossbelt, drawHead, drawTorso, openJacket, shoulderStraps, torsoRings,
+  TORSO_SEG, buildForearm, buildMusket, buildUpperArm, buttons, closedCoat, collarBars, collarPiping, crossbelt, drawHead, drawTorso, openJacket, shoulderStraps, torsoRings,
 } from './soldierModels';
 import { FOOT_KIT, RiderBody, RiderUniform, riderUniform } from './uniforms';
 
@@ -66,6 +66,34 @@ const horseShade = (b: GeoBuilder) => b.shade((_x, y, z, _nx, ny) => {
   return belly * flank;
 });
 
+/** Draught harness: a light saddle on its blanket, a padded collar round the root of the neck, traces running back to the splinter bar, and a breeching round the haunches. */
+const harness = (b: GeoBuilder, skin: Skin, u: RiderUniform) => {
+  const { lod } = b, hide = '#3d2d21';
+  b.surf('wool', 'z').patch(skin, -0.2, 0.2, -0.088, 0.056, 0.0052, 14, 5, u.cloth);
+  if (lod < 2) for (const s of [-1, 1]) b.surf('linen').strap(skin, [[s * 0.19, -0.085], [s * 0.19, 0.053]], 0.0085, 0.0074, u.clothTrim, 6);
+  b.surf('leather', 'z').patch(skin, -0.135, 0.135, -0.068, 0.046, 0.0102, 8, 5, '#5d4027');
+  for (const s of [-1, 1]) b.ball(1, '#5d4027', { p: [s * 0.03, 0.3935, 0.052], s: [0.015, 0.0125, 0.0125] }, 1);
+  // The collar leans back against the shoulders; its hames stand along the front of it.
+  const ring = (t: number, grow = 0, out = 0): V3 => { const a = t * Math.PI * 2, v = Math.cos(a) * (0.0735 + grow); return [Math.sin(a) * (0.0515 + grow), 0.35 + v * 0.62 + out * 0.786, 0.162 - v * 0.785 + out * 0.618]; };
+  const k = lod === 0 ? 18 : lod === 1 ? 12 : 7;
+  for (let i = 0; i < k; i++) b.surf('leather').rod(ring(i / k), ring((i + 1) / k), 0.0122, hide, lod === 2 ? 5 : 7);
+  if (lod < 2) for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) b.surf('brass').rod(ring(s * (0.035 + i * 0.078), 0.004, 0.0105), ring(s * (0.113 + i * 0.078), 0.004, 0.0105), 0.0036, BRASS, 5);
+    b.ball(0.0055, BRASS, { p: ring(s * 0.03, 0.013, 0.0105) }, 1);
+  }
+  // A band over the back that carries the traces, the girth, the breeching and the crupper.
+  if (lod < 2) {
+    b.surf('leather').strap(skin, [[-0.3, -0.03], [-0.15, -0.026], [0, -0.024], [0.15, -0.026], [0.3, -0.03]], 0.0115, 0.0118, hide, 12).strap(skin, [[0.24, 0.026], [0.35, 0.028], [0.5, 0.03], [0.65, 0.028], [0.76, 0.026]], 0.0135, 0.0025, hide, 14);
+    b.strap(skin, [[0, -0.08], [0, -0.15], [0, -0.2], [0, -0.222]], 0.0085, 0.003, hide, 6).strap(skin, [[0.27, -0.165], [0.13, -0.17], [0, -0.172], [-0.13, -0.17], [-0.27, -0.165]], 0.0075, 0.0032, hide, 12);
+    const back: V3[] = [[0.0805, 0.3, -0.12], [0.076, 0.296, -0.185], [0.05, 0.294, -0.234], [0, 0.293, -0.248], [-0.05, 0.294, -0.234], [-0.076, 0.296, -0.185], [-0.0805, 0.3, -0.12]];
+    for (let i = 0; i < 6; i++) b.limb(back[i], back[i + 1], 0.0042, 0.0125, hide, 0.001);
+  }
+  for (const s of [-1, 1]) {
+    const trace: V3[] = [[s * 0.0535, 0.332, 0.166], [s * 0.086, 0.305, 0.09], [s * 0.0935, 0.292, -0.03], [s * 0.0905, 0.272, -0.17], [s * 0.0795, 0.19, -0.4]];
+    for (let i = 0; i < 4; i++) b.surf('leather').limb(trace[i], trace[i + 1], 0.0038, 0.0088, hide, 0.001);
+  }
+};
+
 export const buildHorseTrunk = (variant: number, n: Nation, body: RiderBody, lod: Lod = 0, saddled = true) => {
   const H = coatOf(variant), u = riderUniform(n, body);
   const b = new GeoBuilder(lod);
@@ -83,6 +111,7 @@ export const buildHorseTrunk = (variant: number, n: Nation, body: RiderBody, lod
   if (!saddled) return b.build();
 
   const skin = b.skin(rings, TRUNK_SEG, { ref: [0, 1, 0], axis: 2 });
+  if (u.harness) { harness(b, skin, u); return b.build(); }
   // Shabraque: hussars' cloths run back to a point; the others are cut square.
   const hussar = u.pointed ?? body === 'hussar', pointed = hussar ? 0.2 : 0.05;
   const z0 = -0.155, z1 = 0.062, reach = 0.245;
@@ -299,6 +328,7 @@ const riderHat = (b: GeoBuilder, u: RiderUniform, n: Nation) => {
     case 'cuirassierhelmet': return cuirassierHelmet(b, { plume: u.plume });
     case 'saxonhelmet': return saxonHelmet(b, { crest: u.hat?.crest ?? '#201d1b', plume: u.plume });
     case 'roundhat': return brimmedHat(b, u.hat!.round!, { plume: u.plume });
+    case 'stovepipe': return stovepipe(b, u.plume, { crowns: u.hat?.crowns });
     case 'oilskin': return oilskinShako(b);
     case 'hussarshako': return hussarShako(b, { plume: u.plume, base: u.plumeBase, cords, body: u.shako, cockade: u.hat?.cockade });
     case 'kiwer': return kiwer(b, { plume: u.plume, tall: true, cords });
@@ -402,6 +432,7 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
   // Collar.
   b.surf('wool').sheet((x, v) => { const t = (0.06 + x * 0.88) * Math.PI * 2, r = 0.0238 - v * 0.0012; return [Math.sin(t) * r, 0.3585 + dy + v * 0.0225, Math.cos(t) * r]; }, 14, 1, u.collar ?? u.facing, '#3a332c');
   if (u.piping) collarPiping(b, u.piping, dy);
+  if (u.litzen) collarBars(b, u.litzen, dy);
   if (u.straps) shoulderStraps(b, u.straps, dy, u.strapEdge);
   if (u.shoulders?.kind === 'scales') shoulderStraps(b, u.shoulders.color, dy + 0.0012, undefined, u.shoulders.color === BRASS ? 'brass' : 'steel');
   if (u.open) {
@@ -473,6 +504,7 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
     // The belt lies over the breastplate, and its pouch behind.
     const back = u.cuirass?.back ? 0.0065 : 0;
     crossbelt(b, skin, 1, u.belts ?? WHITE, 0.0115, dy, u.cuirass ? 0.0148 : 0.0045, u.beltEdge);
+    if (u.crossed) crossbelt(b, skin, -1, u.belts ?? WHITE, 0.0075, dy, 0.0032);
     if (lod < 2) b.surf('leather').box(0.032, 0.021, 0.012, BLACK, { p: [-0.016, 0.272 + dy, -0.0475 - back], r: [0, 0, -0.35] }).surf('brass').ball(0.0045, BRASS, { p: [-0.016, 0.272 + dy, -0.054 - back], s: [1, 1, 0.3] }, 1);
   }
   if (u.tails) for (const s of [-1, 1]) {
@@ -513,7 +545,7 @@ export const buildRiderBody = (body: RiderBody, n: Nation, lod: Lod = 0) => {
   }
   // Scabbard hanging at the left side: steel, or a Cossack's leather.
   if (u.scabbard !== null) {
-    b.surf(u.scabbard ? 'leather' : 'steel');
+    b.surf(u.scabbard === BRASS ? 'brass' : u.scabbard ? 'leather' : 'steel');
     const sc: V3[] = u.longsword ? [[0.072, 0.41, -0.02], [0.0885, 0.35, -0.074], [0.1015, 0.292, -0.127], [0.1135, 0.231, -0.182]] : [[0.071, 0.408, -0.022], [0.099, 0.345, -0.066], [0.114, 0.278, -0.121], [0.1165, 0.226, -0.183]];
     for (let i = 0; i < 3; i++) b.limb(sc[i], sc[i + 1], 0.0062, 0.0115, u.scabbard ?? STEEL, 0.0015);
   }

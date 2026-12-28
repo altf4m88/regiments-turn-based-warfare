@@ -96,6 +96,7 @@ const SW_RED = '#b3302a';
 const SW_BUFF = '#d3b57a';
 const SW_SILVER = '#b9bdc4';
 const SW_BREECHES = '#e0dccf';
+const SW_PALE = '#e3cd8c';
 
 const PT_BLUE = '#2a3560';
 const PT_SKY = '#5b8fcb';
@@ -184,6 +185,8 @@ export interface HatTrim {
   cocked?: Partial<CockedHat>;
   /** A cap or shako with no plume or pompon. */
   bare?: boolean;
+  /** The low brass plate over the peak of the Swedish horse artillery's cap, bearing three crowns. */
+  crowns?: string;
   /** The make of a round hat. */
   round?: RoundHat;
 }
@@ -290,6 +293,8 @@ export interface FootUniform {
   skin?: string;
   /** The lace along cuffs cut to a point. */
   pointedCuffs?: string;
+  /** Cords hanging from the point of the right shoulder, plaited of two colours. */
+  shoulderCords?: [string, string];
   /** Gloves or gauntlets of another colour than white, or for men who had none in other regiments. */
   gloves?: string;
   /** A stripe down the outside of the trousers. */
@@ -324,7 +329,8 @@ export type NationalFootKind = 'youngGuard' | 'marine' | 'marineOfficer' | 'mari
   | 'guerrillero' | 'guerrilleroBlue' | 'guerrilleroShirt' | 'guerrilleroChief'
   | 'levyman' | 'levymanCap' | 'levymanFleece'
   | 'mountainVolunteer' | 'mountaineer' | 'mountaineerGrey' | 'mountainOfficer'
-  | 'skier' | 'skiOfficer';
+  | 'skier' | 'skiOfficer'
+  | 'horseGunner';
 export type FootKind = CoreFootKind | NationalFootKind;
 
 /** A man's part in his regiment: it decides his drill, what he carries and how he is loaded. Irregulars carry only what their dress names. */
@@ -344,6 +350,7 @@ const FOOT_PARTS: Record<FootKind, FootPart> = {
   levyman: 'ranker', levymanCap: 'irregular', levymanFleece: 'irregular',
   mountainVolunteer: 'skirmisher', mountaineer: 'irregular', mountaineerGrey: 'irregular', mountainOfficer: 'officer',
   skier: 'skirmisher', skiOfficer: 'officer',
+  horseGunner: 'gunner',
 };
 export const footPart = (kind: FootKind) => FOOT_PARTS[kind];
 
@@ -917,6 +924,11 @@ const FOOT_UNIFORMS: Record<Nation, Record<CoreFootKind, FootUniform> & Partial<
     lightOfficer: { ...swLight, ...swOfficer },
     // The Göta Artillery: blue to the knee with a yellow collar, broad buff belts, and a paler brush on the hat.
     gunner: { ...swLine, facing: SW_BLUE, collar: SW_YELLOW, turnbacks: SW_BLUE, corners: SW_BLUE, trousers: SW_BLUE, belts: SW_BUFF, plume: '#e8dcae', pack: null, girdle: { cloth: SW_BUFF } },
+    // The horse artillery of the Wendes Regiment: a white collar barred in yellow, yellow belts, cords plaited of yellow and black, pale breeches in high boots, and a feather over three crowns.
+    horseGunner: {
+      ...swLine, facing: SW_BLUE, collar: '#efece4', litzen: SW_CORD, turnbacks: SW_BLUE, corners: SW_BLUE, trousers: SW_PALE, belts: '#dba93a', oneBelt: false, plume: '#e9e6dc',
+      headgear: 'stovepipe', hat: { crowns: '#cf9c34' }, cords: undefined, pack: null, strapEdge: undefined, girdle: { cloth: '#dba93a' }, shoulderCords: [SW_CORD, '#2f2a24'],
+    },
     officer: { ...swLine, ...swOfficer },
     drummer: { ...swLine, ...SW_COCKED, shoulders: { kind: 'nest', color: SW_YELLOW }, straps: undefined },
     finn: swFinn,
@@ -1093,7 +1105,9 @@ export const FOOT_KIT: Record<Nation, FootKitStyle> = {
 
 type CoreRiderBody = 'hussar' | 'chasseur';
 /** Horse only one army has. */
-type NationalRiderBody = 'lancer' | 'cossack' | 'krakus' | 'cuirassier' | 'garrochista' | 'dragoon' | 'gardeDuCorps' | 'zastrow' | 'guardOfHonour';
+type NationalRiderBody = 'lancer' | 'cossack' | 'krakus' | 'cuirassier' | 'garrochista' | 'dragoon' | 'gardeDuCorps' | 'zastrow' | 'guardOfHonour'
+  /** The gunners of horse artillery in the saddle, and the drivers of its teams. */
+  | 'horseGunner' | 'driver';
 export type RiderBody = CoreRiderBody | NationalRiderBody;
 
 export interface RiderUniform {
@@ -1105,7 +1119,7 @@ export interface RiderUniform {
   pelisse: { cloth: string; fur: string } | null;
   breeches: string;
   sash: string;
-  headgear: 'busby' | 'colpack' | 'shako' | 'hussarshako' | 'oilskin' | 'kiwer' | 'papakha' | 'czapka' | 'crested' | 'raupenhelm' | 'bicorne' | 'swedishcap' | 'plainshako' | 'tarleton' | 'krakuska' | 'cuirassierhelmet' | 'saxonhelmet' | 'roundhat';
+  headgear: 'busby' | 'colpack' | 'shako' | 'hussarshako' | 'oilskin' | 'kiwer' | 'papakha' | 'czapka' | 'crested' | 'raupenhelm' | 'bicorne' | 'swedishcap' | 'plainshako' | 'tarleton' | 'krakuska' | 'cuirassierhelmet' | 'saxonhelmet' | 'roundhat' | 'stovepipe';
   hat?: HatTrim;
   /** The cords of the shako, where they are not white. */
   cords?: string;
@@ -1186,6 +1200,11 @@ export interface RiderUniform {
   emblem?: { kind: 'grenade' | 'cypher'; color: string };
   holsters?: string;
   valise?: [string, string];
+  /** Two bars of lace at each side of the collar, and a second belt crossing the first. */
+  litzen?: string;
+  crossed?: boolean;
+  /** His horse is in draught harness, with a collar and traces, and only a light saddle. */
+  harness?: boolean;
   /** A herdsman's saddle, high before and behind with box stirrups, on a striped blanket; and the fringe that keeps the flies from his horse's eyes. */
   blanket?: string[];
   browband?: string[];
@@ -1197,6 +1216,14 @@ const saxonHeavy = {
   headgear: 'saxonhelmet', bag: BLACK, plume: WHITE, sheepskin: BLACK, sheepskinEdge: null,
   shoulders: { kind: 'scales', color: BRASS },
 } as const;
+
+/** The horse artillery of the Wendes Regiment, and the drivers of its teams. */
+const swHorseGunner: RiderUniform = {
+  coat: SW_BLUE, facing: SW_BLUE, collar: '#efece4', litzen: SW_CORD, braid: null, pelisse: null, buttons: '#d2a947', singleBreasted: true,
+  breeches: SW_PALE, boots: true, sash: '#dba93a', buckle: BRASS, belts: '#dba93a', crossed: true, scabbard: BRASS, gloves: null,
+  headgear: 'stovepipe', hat: { crowns: '#cf9c34' }, bag: BLACK, plume: '#e9e6dc',
+  shoulders: { kind: 'strap', color: SW_BLUE }, straps: SW_BLUE, aiguillette: SW_CORD, cloth: SW_BLUE, clothTrim: SW_CORD, sheepskin: null,
+};
 
 const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Partial<Record<NationalRiderBody, RiderUniform>>> = {
   british: {
@@ -1288,6 +1315,13 @@ const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Parti
       breeches: '#8b8e94', sash: '#f4f1e9', headgear: 'crested', hat: { crest: AT_YELLOW }, bag: BLACK, plume: AT_YELLOW,
       cloth: AT_RED, clothTrim: AT_YELLOW, sheepskin: WHITE,
       buttons: '#d2a947', singleBreasted: true, overalls: AT_RED, shoulders: { kind: 'strap', color: AT_WHITE }, straps: AT_RED,
+    },
+    // The drivers of the transport corps, who took the guns into action: grey faced in yellow, and a plain shako.
+    driver: {
+      coat: '#96968f', facing: AT_YELLOW, braid: null, pelisse: null, buttons: '#d2a947', singleBreasted: true,
+      breeches: AT_WHITE, boots: true, sash: '#e9e6dc', buckle: BRASS, belts: null, scabbard: null, gloves: null,
+      headgear: 'plainshako', hat: { cockade: [BLACK, AT_YELLOW], base: BLACK }, bag: BLACK, plume: AT_YELLOW,
+      shoulders: { kind: 'strap', color: '#96968f' }, straps: AT_YELLOW, harness: true, cloth: '#8b7f68', clothTrim: AT_YELLOW, sheepskin: null,
     },
   },
   polish: {
@@ -1403,6 +1437,8 @@ const RIDER_UNIFORMS: Record<Nation, Record<CoreRiderBody, RiderUniform> & Parti
       breeches: '#d9bf7c', sash: '#c9b474', barrels: '#7f86a0', headgear: 'swedishcap', hat: { shield: '#b3242c' }, cords: SW_CORD, bag: BLACK, plume: '#dcd9d0',
       cloth: SW_BLUE, clothTrim: SW_CORD, sheepskin: null, boots: true, belts: '#dcb65a', shoulders: { kind: 'strap', color: SW_BLUE }, straps: SW_BLUE, strapEdge: SW_CORD,
     },
+    horseGunner: swHorseGunner,
+    driver: { ...swHorseGunner, crossed: undefined, aiguillette: undefined, scabbard: null, harness: true },
   },
   portuguese: {
     // The horse of the Legion of Light Troops: sky blue with black collars and cuffs, braided in yellow, under a green plume.

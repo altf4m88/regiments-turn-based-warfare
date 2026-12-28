@@ -133,11 +133,20 @@ export const belgicShako = (b: GeoBuilder, plumeColor: string, cords = WHITE) =>
   plume(b, [0.0358, y + 0.084, 0.0165], 0.05, plumeColor, '#b3261e', 0.002);
 };
 
-/** The rifles' stovepipe shako with its green tuft and silver bugle horn; the Lusitanian Legion's had an oval plate, a lettered band and a cockade instead. */
-export const stovepipe = (b: GeoBuilder, plumeColor: string, o: { plate?: string | null; cockade?: string[]; tip?: string } = {}) => {
+/** The rifles' stovepipe shako with its green tuft and silver bugle horn; the Lusitanian Legion's had an oval plate, a lettered band and a cockade instead, and the Swedish horse artillery's three crowns on a low plate and a feather at the left. */
+export const stovepipe = (b: GeoBuilder, plumeColor: string, o: { plate?: string | null; cockade?: string[]; tip?: string; crowns?: string } = {}) => {
   const y = BROW;
   b.surf('wool').lathe([[0.0348, y - 0.001], [0.0352, y + 0.007, BLACK, 'leather'], [0.0355, y + 0.0072, BLACK, 'wool'], [0.0362, y + 0.086], [0.035, y + 0.088], [0.001, y + 0.087]], 18, BLACK, { p: [0, 0, -0.0015], caps: false });
   hatPeak(b);
+  if (o.crowns) {
+    // The plate rises to a point in the middle.
+    const at = (u: number, v: number, out = 0): V3 => { const a = (u - 0.5) * 2, r = 0.0372 + out, k = Math.abs(u - 0.5) * 2; return [Math.sin(a) * r, y + 0.0065 + v * (0.0075 + 0.0225 * Math.pow(1 - k, 1.25)), Math.cos(a) * r - 0.0015]; };
+    if (b.lod === 2) b.surf('brass').box(0.038, 0.0205, 0.006, o.crowns, { p: [0, y + 0.0165, 0.0345] });
+    else b.surf('brass').sheet((u, v) => at(u, v), 10, 2, o.crowns);
+    if (b.lod === 0) for (const [u, v] of [[0.5, 0.68], [0.4, 0.42], [0.6, 0.42]]) b.surf('iron').ball(1, '#6b4d1c', { p: at(u, v, 0.0004), s: [0.0024, 0.002, 0.0012] }, 1);
+    if (b.lod < 2) b.surf('linen').ball(1, '#b3242c', { p: [0.0352, y + 0.081, 0.004], s: [0.0034, 0.005, 0.0044] }, 1);
+    return plume(b, [0.0335, y + 0.081, 0.004], 0.07, plumeColor, plumeColor, 0.002, 1.15);
+  }
   if (o.plate) {
     if (b.lod < 2) {
       b.surf('brass').lathe([[0.0362, y + 0.0085], [0.0366, y + 0.0095], [0.0367, y + 0.0165], [0.0363, y + 0.0175]], 18, o.plate, { p: [0, 0, -0.0015], caps: false });

@@ -402,11 +402,11 @@ export class BattleAudio {
   }
 
   /** Field gun manhandled across the ground: wheel rumble, creaking axle, crew footsteps. */
-  wheels(pos: THREE.Vector3, duration: number) {
+  wheels(pos: THREE.Vector3, duration: number, delay = 0) {
     if (!this.ready) return;
-    const t0 = this.ctx!.currentTime;
+    const t0 = this.ctx!.currentTime + delay;
     const dur = Math.min(8, Math.max(0.8, duration));
-    const bus = this.bus(pos, 1.3, dur + 2);
+    const bus = this.bus(pos, 1.3, delay + dur + 2);
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;

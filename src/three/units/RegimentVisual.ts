@@ -5,9 +5,9 @@ import { UNITS, isArtillery, isCavalry, isGuns, isHeavyInfantry, isLightInfantry
 import { TEAM } from '../../ui/teamColors';
 import { TILE, WATER_LEVEL, angleDelta, clamp, facingToHeading, smoothstep } from '../core/constants';
 import { hashString } from '../core/noise';
-import { FootKind, FootWeapon, COLOUR_HANG, MUSKET, PIKE_TIP, ROCKET_TAIL, buildRocket, isClubbed, isPole, muzzleReach } from '../models/soldierModels';
+import { FootKind, FootWeapon, COLOUR_HANG, MAN, MUSKET, PIKE_TIP, ROCKET_TAIL, buildRocket, isClubbed, isPole, muzzleReach } from '../models/soldierModels';
 import { GUIDON_HANG, HORSE_VARIANTS, LANCE_TIP, RiderBody, RiderWeapon, bladeOf } from '../models/horseModels';
-import { GUNS, GunPiece, RACK, WHEEL_R, WHEEL_X, buildBatteryKit, buildGun, buildRocketCar, buildRocketKit, buildWheel } from '../models/gunModels';
+import { GUNS, GunPiece, LIMBER, RACK, SEATS, WHEEL_R, WHEEL_X, buildBatteryKit, buildGun, buildRocketCar, buildRocketKit, buildWheel } from '../models/gunModels';
 import { footPart, footUniform, hasOwnUniform } from '../models/uniforms';
 import { buildEarthworks, buildPalisade } from '../models/fieldworks';
 import { disposeFlagMesh, isSquare, makeFlagMesh, makeFlagTexture } from '../models/flags';
@@ -18,11 +18,14 @@ import { TerrainModel } from '../world/TerrainModel';
 import { Lod } from '../core/GeoBuilder';
 import { BatchSet } from './batches';
 import { ContactShadows } from './contactShadows';
-import { FormationMode, RAMMING, Slot, TWIN_X, isFront, rankSlots, specialSlot } from './formations';
+import { FormationMode, RAMMING, Slot, isFront, mountSlot, pieceSpot, rankSlots, specialSlot } from './formations';
+import { hitch, horseSpot, pinOf, pushTeam } from './horseTeam';
 import { LOOKS, Look, RIDER_ARMS, footWeapon } from './looks';
 import { FOOT, FootKit, MOUNTED, Pose, RiderKit, SHORT_CLUB, STAFF, Sink, clonePose, footKit, lieFlat, mixPose, onWeapon, pushDropped, pushFoot, pushRider, riderKit, weaponPoint } from './rig';
 
-type Role = 'rank' | 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon';
+type Role = 'rank' | 'bearer' | 'officer' | 'drummer' | 'gun' | 'gun2' | 'guidon'
+  /** Horse artillery: the limber with its pair of horses, and a gunner's own horse. */
+  | 'team' | 'mount';
 
 export interface Figure {
   role: Role;
@@ -61,14 +64,27 @@ export interface Figure {
   /** Which way he goes down: −1 backwards, 1 forwards (a horse: which side). */
   fall: number;
   twist: number;
-  /** Flung by a grenade: how far, and how high. */
-  blast: { x: number; z: number; h: number } | null;
+  /** Flung by a grenade, or fallen from his seat: how far, how high, and from what height. */
+  blast: { x: number; z: number; h: number; from?: number } | null;
   /** The musket or sabre that left his hands: from where, to where. */
   dropped: { p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion } | null;
   recoil: number;
   wheel: number;
   /** The gun's shot pile and chest, set down once it is in action (0–1). */
   kit: number;
+  /** Horse artillery: which seat on the gun or which horse is his (or which this horse is). */
+  seat: number;
+  /** How far he is up in it: 0 on foot, 1 riding. He gets up and down at its left (1) or right (−1). */
+  up: number;
+  side: 1 | -1;
+  /** How far his feet are off the ground meanwhile. */
+  raise: number;
+  /** He has put his tools away, to ride. */
+  stowed: boolean;
+  /** This horse has its rider up. */
+  ridden: boolean;
+  /** How far a gun's trail is lifted to its limber (radians). */
+  trail: number;
 }
 
 /** Shared services every regiment needs. */
@@ -148,6 +164,7 @@ const _m3 = new THREE.Matrix4();
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _dir = new THREE.Vector3();
+const _v2d = new THREE.Vector2();
 const _p = { x: 0, z: 0 };
 const ease = (t: number) => t * t * (3 - 2 * t);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -157,6 +174,9 @@ const KNEEL = { ready: kneeling(FOOT.ready), present: kneeling(FOOT.present), re
 
 /** The rockets on their rack, fired one after another this far apart (seconds). */
 const SALVO = 0.17;
+
+/** How long horse artillery takes to limber up and be off, and to come into action again, in seconds. */
+const LIMBER_UP = 1.1, UNLIMBER = { seated: 1.15, mounted: 1.6 };
 
 /** A sabre cut from first lift to recovery, in seconds. */
 const CUT = { swing: 0.17, bite: 0.27, end: 0.44, next: 0.52 };
@@ -201,6 +221,10 @@ export class RegimentVisual {
   private aimHeading: number | null = null;
   private aimUntil = 0;
   private charge: Charge | null = null;
+  /** Horse artillery: when its team may start, when it last halted, and whether the gun hangs from the limber. */
+  private rollAt = 0;
+  private haltedAt = -99;
+  private hooked = false;
   /** The latest rocket salvo: when each trough's rocket went, and when the rack is full again. */
   private salvo: { fires: number[]; until: number } = { fires: [], until: -99 };
   /** Bayonets levelled, to make or receive a charge, while now is in [from, to]. */
@@ -250,6 +274,12 @@ export class RegimentVisual {
     const n = this.targetRankCount();
     for (let i = 0; i < n; i++) this.figures.push(this.makeFigure('rank'));
     for (const role of this.specialRoles()) this.figures.push(this.makeFigure(role));
+    // The team leads, its gun follows, and whoever rides goes with them: they are moved in that order.
+    if (this.look.gunners) {
+      if (this.look.gunners === 'mounted') for (const f of this.rankFigures()) this.figures.push({ ...this.makeFigure('mount'), seat: f.seat, horse: this.look.horses![1 + f.seat] });
+      const order: Role[] = ['team', 'gun', 'mount', 'rank'];
+      this.figures.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+    }
     this.refreshSlots(true);
     // Place figures: directly in formation, or streaming out of the command centre.
     for (const f of this.figures) {
@@ -263,6 +293,7 @@ export class RegimentVisual {
       }
       f.heading = this.heading + this.slotOf(f).h;
     }
+    if (opts.spawnFrom && this.look.gunners) this.driveUp(opts.spawnFrom);
 
     this.labelEl = document.createElement('div');
     this.labelEl.className = 'rg-label';
@@ -289,18 +320,21 @@ export class RegimentVisual {
 
   private specialRoles(): Role[] {
     if (this.mounted) return this.look.standard === 'none' ? [] : ['guidon'];
+    if (this.look.gunners) return ['team', 'gun'];
     if (isArtillery(this.data)) return this.look.pieces?.[1] ? ['gun', 'gun2'] : ['gun'];
     return (['bearer', 'officer', 'drummer'] as const).filter(r => this.look[r]);
   }
 
   private makeFigure(role: Role): Figure {
     const { mounted, look } = this, gun = role === 'gun' || role === 'gun2';
-    const rider = mounted ? (look.rank as RiderBody) : null;
+    const rider = mounted ? (look.rank as RiderBody) : role === 'team' ? 'driver' : role === 'mount' ? 'horseGunner' : null;
     const turn = <T,>(o: T | T[]) => (Array.isArray(o) ? o[this.made % o.length] : o);
-    let foot = mounted || gun ? null : (role === 'rank' ? turn(look.rank) : look[role as 'bearer']!) as FootKind;
+    let foot = rider || gun ? null : (role === 'rank' ? turn(look.rank) : look[role as 'bearer']!) as FootKind;
     // Most armies dressed their grenadiers' drummers like the line's.
     if (foot === 'grenadierDrummer' && !hasOwnUniform(this.nation, foot)) foot = 'drummer';
     const arm = !foot ? null : role === 'rank' && look.arms ? turn(look.arms) : footWeapon(foot);
+    // Each gunner's horse or seat is the one nearest to his place at the gun.
+    const seat = look.gunners === 'mounted' ? [0, 3, 2, 1][this.made % 4] : this.made % 4;
     if (role === 'rank') this.made++;
     return {
       role,
@@ -314,10 +348,11 @@ export class RegimentVisual {
       speed: 0,
       rnd: Math.random(),
       seed: 0.05 + Math.random() * 0.94,
-      pose: clonePose(rider ? (role === 'guidon' ? MOUNTED.guidon : { sabre: MOUNTED.carry, broadsword: MOUNTED.carry, lance: MOUNTED.lance, carbine: MOUNTED.carbine }[RIDER_ARMS[rider]]) : FOOT.shoulder),
+      pose: clonePose(role === 'team' ? MOUNTED.drive : role === 'mount' ? MOUNTED.ride : rider ? (role === 'guidon' ? MOUNTED.guidon : { sabre: MOUNTED.carry, broadsword: MOUNTED.carry, lance: MOUNTED.lance, carbine: MOUNTED.carbine }[RIDER_ARMS[rider]]) : FOOT.shoulder),
       aimFrom: -1, aimTo: -1, fireAt: -1, firedAt: -9, loadTo: -1, poseUntil: -1, throwAt: -1, throwTo: null, cuts: [],
       doomed: false, dying: false, deathStart: 0, fall: 1, twist: 0, blast: null, dropped: null,
       recoil: 0, wheel: 0, kit: 1,
+      seat, up: 0, side: 1, raise: 0, stowed: false, ridden: false, trail: 0,
     };
   }
 
@@ -333,9 +368,13 @@ export class RegimentVisual {
 
   private slotOf(f: Figure): Slot {
     if (f.role === 'rank') {
-      if (isGuns(this.data) && f.slot % 4 === 0 && this.ramming(f)) return this.mode === 'battery' ? RAMMING : { ...RAMMING, x: RAMMING.x + TWIN_X[this.pieceOf(f)] };
+      if (isGuns(this.data) && f.slot % 4 === 0 && this.ramming(f)) {
+        const at = pieceSpot(this.mode, this.pieceOf(f));
+        return { x: RAMMING.x + at.x, z: RAMMING.z + at.z, h: RAMMING.h };
+      }
       return this.slots[f.slot] ?? { x: 0, z: 0, h: 0 };
     }
+    if (f.role === 'mount') return mountSlot(this.mode, f.seat);
     return specialSlot(this.mode, f.role as 'bearer', this.rankFigures().length);
   }
 
@@ -355,10 +394,12 @@ export class RegimentVisual {
   /** Re-assigns rank figures to slots when the formation or its size changes. */
   private refreshSlots(initial = false) {
     const ranks = this.rankFigures();
-    const sig = `${this.mode}:${ranks.length}`;
+    // Gunners keep their places at the gun while they ride.
+    const mode = this.mode === 'limbered' ? this.look.mode : this.mode;
+    const sig = `${mode}:${ranks.length}`;
     if (sig === this.slotSig) return;
     this.slotSig = sig;
-    this.slots = rankSlots(this.mode, ranks.length, this.seed);
+    this.slots = rankSlots(mode, ranks.length, this.seed);
     if (initial) {
       ranks.forEach((f, i) => (f.slot = i));
       return;
@@ -388,6 +429,7 @@ export class RegimentVisual {
     if (old.x !== r.x || old.y !== r.y) {
       const steps = path && path.length ? path : [{ x: r.x, y: r.y }];
       for (const s of steps) this.path.push(new THREE.Vector2((s.x + 0.5) * TILE, (s.y + 0.5) * TILE));
+      if (this.look.gunners && this.mode !== 'limbered') this.rollAt = this.now + LIMBER_UP;
       this.marchSound();
     }
     const n = this.targetRankCount();
@@ -409,7 +451,7 @@ export class RegimentVisual {
    */
   etaTo(steps: { x: number; y: number }[], tx: number, ty: number): number | null {
     const route = [...this.path.map(p => ({ x: Math.floor(p.x / TILE), y: Math.floor(p.y / TILE) })), ...steps];
-    let t = 0, px = this.anchor.x, pz = this.anchor.y;
+    let t = Math.max(0, this.rollAt - this.now), px = this.anchor.x, pz = this.anchor.y;
     for (const s of route) {
       const cx = (s.x + 0.5) * TILE, cz = (s.y + 0.5) * TILE;
       t += Math.hypot(cx - px, cz - pz) / (this.look.speed * this.terrainFactorAt(s.x, s.y));
@@ -437,7 +479,11 @@ export class RegimentVisual {
     const pos = new THREE.Vector3(mx, this.ctx.model.ground(mx, mz), mz);
     const dur = dist / this.look.speed + 0.4;
     const audio = this.ctx.audio;
-    if (this.mounted) audio.hooves(pos, dur, 0, dist > TILE * 1.5);
+    if (this.look.gunners) {
+      const wait = Math.max(0, this.rollAt - this.now);
+      audio.hooves(pos, dur, wait, dist > TILE * 1.5);
+      audio.wheels(pos, dur + 0.4, Math.max(0, wait - 0.4));
+    } else if (this.mounted) audio.hooves(pos, dur, 0, dist > TILE * 1.5);
     else if (isArtillery(this.data)) audio.wheels(pos, dur);
     else audio.march(pos, dur, this.heavy ? 'line' : 'light');
   }
@@ -512,13 +558,33 @@ export class RegimentVisual {
     f.twist = rand(-0.9, 0.9);
     f.aimFrom = f.aimTo = f.fireAt = f.throwAt = -1;
     f.cuts.length = 0;
-    if (f.gun || f.role === 'bearer' || f.role === 'guidon' || f.role === 'drummer') return;
+    if (f.role === 'mount') {
+      // Horse and rider go down together.
+      const man = this.figures.find(g => g.role === 'rank' && !g.dying && g.seat === f.seat && g.up > 0.5);
+      f.ridden = !!man;
+      if (man) this.drop(man);
+      return;
+    }
+    if (f.up > 0.5) {
+      const horse = this.figures.find(g => g.role === 'mount' && !g.dying && g.seat === f.seat);
+      if (horse) { horse.ridden = true; horse.fall = f.fall; horse.dying = horse.doomed = true; horse.deathStart = this.now; return this.drop(f); }
+      // Shot from the trail of the gun, he falls beside it.
+      const h = f.heading, out = f.side * 0.2;
+      f.blast = { x: Math.cos(h) * out, z: -Math.sin(h) * out, h: 0.03, from: f.raise };
+    }
+    if (f.gun || f.stowed || f.role === 'team' || f.role === 'bearer' || f.role === 'guidon' || f.role === 'drummer') return;
     // His weapon flies from his hands and lies where it lands.
     const root = this.figureMatrix(f, new THREE.Matrix4(), this.now - 1);
     const p0 = f.pose.w.clone().applyMatrix4(root), q0 = new THREE.Quaternion().setFromRotationMatrix(root).multiply(f.pose.q);
     const a = Math.random() * Math.PI * 2, d = rand(0.08, 0.2);
     const x = p0.x + Math.cos(a) * d, z = p0.z + Math.sin(a) * d;
     f.dropped = { p0, q0, p1: new THREE.Vector3(x, this.ctx.model.ground(x, z) + 0.012, z), q1: lieFlat(Math.random() * 6.28, Math.PI / 2) };
+  }
+
+  /** Takes a man out of the ranks who is drawn no longer on his own: he lies with his horse. */
+  private drop(f: Figure) {
+    f.dying = f.doomed = true;
+    f.deathStart = -99;
   }
 
   /** Regiment wiped out: everybody left falls, the colours go down. */
@@ -548,9 +614,11 @@ export class RegimentVisual {
    * which the damage lands (so casualties drop when the shot arrives).
    */
   attack(target: THREE.Vector3, now: number, delay = 0, opts: { intoSquare?: boolean; wheel?: boolean; bayonet?: boolean; grenades?: boolean; damage?: number; onBurst?: (p: THREE.Vector3) => void } = {}): number {
-    const t0 = now + delay;
+    // Horse artillery first ends its ride and unlimbers.
+    const t0 = Math.max(now + delay, this.unlimberedBy(now)), end = this.look.gunners && this.path[this.path.length - 1];
     this.busyAt = t0 + 4;
     const me = this.pos3();
+    if (end) me.set(end.x, this.ctx.model.ground(end.x, end.y), end.y);
     const dx = target.x - me.x, dz = target.z - me.z;
     const dist = Math.hypot(dx, dz);
     const toward = Math.atan2(dx, dz);
@@ -709,6 +777,134 @@ export class RegimentVisual {
       const x = target.x + rand(-1.05, 1.05), z = target.z + rand(-1.05, 1.05);
       this.timeline.push({ at: this.now + flight * rand(0.75, 1.2), fn: () => this.ctx.effects.dustKick(_v.set(x, this.ctx.model.ground(x, z), z)) });
     }
+  }
+
+  // -- horse artillery -----------------------------------------------------------
+
+  private one(role: Role) {
+    return this.figures.find(f => f.role === role && !f.dying);
+  }
+
+  /** When its gun will stand ready, once the rest of the ride is done. */
+  private unlimberedBy(now: number) {
+    const { gunners } = this.look;
+    if (!gunners) return now;
+    if (!this.path.length) return (this.mode === 'limbered' ? now : this.haltedAt) + UNLIMBER[gunners];
+    const { x, y } = this.path[this.path.length - 1];
+    return now + (this.etaTo([], Math.floor(x / TILE), Math.floor(y / TILE)) ?? 0) + UNLIMBER[gunners];
+  }
+
+  /** A new battery drives up from `from` with everybody in his place. */
+  private driveUp(from: { x: number; z: number }) {
+    const to = this.anchor.clone();
+    if (to.distanceTo(_v2d.set(from.x, from.z)) < 0.3) return;
+    this.path.push(to);
+    this.anchor.set(from.x, from.z);
+    this.prevAnchor.copy(this.anchor);
+    this.heading = Math.atan2(to.x - from.x, to.y - from.z);
+    this.mode = 'limbered';
+    this.hooked = true;
+    for (const f of this.figures) {
+      const t = this.slotWorld(f);
+      f.x = t.x;
+      f.z = t.z;
+      f.heading = this.heading + this.slotOf(f).h;
+      f.kit = 0;
+      if (f.role === 'gun') this.tow(f, 1);
+      if (f.role === 'rank') { f.up = 1; this.board(f, 0); }
+    }
+  }
+
+  private ground = (x: number, z: number) => this.ctx.model.ground(x, z);
+
+  /** Runs the gun up to its limber and hangs the trail on the pin; from then on it rolls wherever the limber leads. Returns how far it rolled. */
+  private tow(g: Figure, dt: number) {
+    const team = this.one('team');
+    if (!team) return 0;
+    const { lift, reach } = hitch(this.pieceKind('gun')), pin = pinOf(team, this.ground, _v);
+    let dx = pin.x - g.x, dz = pin.z - g.z;
+    const d = Math.hypot(dx, dz) || 1e-4;
+    dx /= d; dz /= d;
+    const gap = d - reach, most = Math.max(2.2, team.speed + 1.4) * dt, pull = this.hooked ? gap : clamp(gap, -most, most);
+    const roll = (dx * Math.sin(g.heading) + dz * Math.cos(g.heading)) * pull;
+    g.x += dx * pull;
+    g.z += dz * pull;
+    const want = Math.atan2(dx, dz) + Math.PI, turn = angleDelta(g.heading, want);
+    const up = lift + Math.asin(clamp((pin.y - this.ground(g.x, g.z) - WHEEL_R) / reach, -0.6, 0.6));
+    if (this.hooked) {
+      g.heading = want;
+      g.trail = up;
+    } else {
+      g.heading += clamp(turn, -6.5 * dt, 6.5 * dt);
+      if (Math.abs(gap) < 0.04 && Math.abs(turn) < 0.12) g.trail += clamp(up - g.trail, -3.5 * dt, 3.5 * dt);
+      this.hooked = Math.abs(gap) < 0.04 && Math.abs(turn) < 0.12 && Math.abs(up - g.trail) < 0.02;
+    }
+    return roll;
+  }
+
+  /** Where a gunner sits: astride the padded trail of his gun, or in his own horse's saddle. Null when it is lost. */
+  private seatOf(f: Figure, out: THREE.Vector3): number | null {
+    if (this.look.gunners === 'seated') {
+      const g = this.one('gun');
+      if (!g) return null;
+      out.set(...SEATS[f.seat]).applyMatrix4(this.pieceMatrix(g, _m, this.now));
+      out.y += 0.02 - MAN.hip;
+      return g.heading + Math.PI;
+    }
+    const horse = this.figures.find(g => g.role === 'mount' && !g.dying && g.seat === f.seat);
+    if (!horse) return null;
+    out.set(horse.x, this.ground(horse.x, horse.z) + 0.203, horse.z);
+    return horse.heading;
+  }
+
+  /** Where he stands to get up: beside his seat, on the side he comes from, or at his horse's left. */
+  private boardingPlace(f: Figure): { x: number; z: number } | null {
+    const h = this.seatOf(f, _v);
+    if (h === null) return null;
+    const c = Math.cos(h), s = Math.sin(h);
+    if (f.up <= 0 && this.look.gunners === 'seated') f.side = (f.x - _v.x) * c - (f.z - _v.z) * s >= 0 ? 1 : -1;
+    const out = f.side * (this.look.gunners === 'seated' ? 0.15 : 0.14);
+    return { x: _v.x + c * out, z: _v.z - s * out };
+  }
+
+  /** Mounted gunners ride on either side of the team, the rear pair hanging back while the gun still swings in behind it. */
+  private escort(f: Figure) {
+    const team = this.one('team'), gun = this.one('gun');
+    if (!team) return this.slotWorld(f);
+    const at = mountSlot('limbered', f.seat), z = at.z - (f.seat % 2 || !gun ? 0 : 0.45 * (1 + Math.cos(gun.heading - team.heading)));
+    const c = Math.cos(team.heading), s = Math.sin(team.heading);
+    return { x: team.x + at.x * c + z * s, z: team.z - at.x * s + z * c };
+  }
+
+  /** Brings a gunner up to his seat or down from it. True while he is off his feet, and so goes where it goes. */
+  private board(f: Figure, dt: number): boolean {
+    const place = this.boardingPlace(f), h = place && this.seatOf(f, _v);
+    if (!place || h === null) { f.up = f.raise = 0; return false; }
+    const horse = this.look.gunners === 'mounted' ? this.figures.find(g => g.role === 'mount' && !g.dying && g.seat === f.seat)! : null;
+    let up = this.mode === 'limbered';
+    if (!up && horse && f.up >= 1) {
+      // He rides back to where the horses are held before he gets down.
+      const t = this.slotWorld(horse);
+      up = Math.hypot(t.x - horse.x, t.z - horse.z) > 0.1;
+    }
+    // On foot, he gets up once he is beside it, and the gun only when it hangs from its limber.
+    if (f.up <= 0 && !(up && (horse || this.hooked) && Math.hypot(place.x - f.x, place.z - f.z) < 0.11)) return false;
+    if (!up && f.up >= 1 && !horse) {
+      // Off the gun on the side where he serves it.
+      const t = this.slotWorld(f);
+      f.side = (t.x - _v.x) * Math.cos(h) - (t.z - _v.z) * Math.sin(h) >= 0 ? 1 : -1;
+    }
+    f.up = clamp(f.up + (up ? dt : -dt) * 3.4, 0, 1);
+    if (horse) horse.ridden = f.up >= 1;
+    const k = ease(f.up), out = f.side * (horse ? 0.14 : 0.15) * (1 - k);
+    f.x = _v.x + Math.cos(h) * out;
+    f.z = _v.z - Math.sin(h) * out;
+    const gy = this.ground(f.x, f.z);
+    f.raise = Math.max(0, (_v.y - gy) * k + Math.sin(f.up * Math.PI) * 0.05);
+    f.heading = h;
+    f.speed = 0;
+    f.stowed = true;
+    return f.up > 0;
   }
 
   /** Which of a regiment's pieces a gunner serves, where it has two. */
@@ -893,7 +1089,7 @@ export class RegimentVisual {
       } else {
         travelHeading = Math.atan2(dx, dz);
         const terrain = this.terrainFactor();
-        const turnLag = Math.abs(angleDelta(this.heading, travelHeading)) > 1.2 ? 0.35 : 1;
+        const turnLag = now < this.rollAt ? 0 : Math.abs(angleDelta(this.heading, travelHeading)) > 1.2 ? 0.35 : 1;
         const step = Math.min(dist, this.look.speed * terrain * turnLag * dt);
         this.anchor.x += (dx / dist) * step;
         this.anchor.y += (dz / dist) * step;
@@ -903,8 +1099,12 @@ export class RegimentVisual {
 
     // Formation & heading
     const moving = this.path.length > 0;
-    const wantMode: FormationMode = this.formed && moving ? 'column' : this.data.isBoxFormation ? 'square' : this.look.mode;
-    if (wantMode !== this.mode) this.mode = wantMode;
+    const wantMode: FormationMode = this.formed && moving ? 'column' : this.data.isBoxFormation ? 'square' : this.look.gunners && (moving || this.destroyed && this.mode === 'limbered') ? 'limbered' : this.look.mode;
+    if (wantMode !== this.mode) {
+      if (this.mode === 'limbered') this.haltedAt = now;
+      this.hooked = false;
+      this.mode = wantMode;
+    }
     this.refreshSlots();
     this.rankTotal = this.rankFigures().length;
 
@@ -927,6 +1127,8 @@ export class RegimentVisual {
     const alive: Figure[] = [];
     for (const f of this.figures) {
       if (f.dying) {
+        if (f.deathStart < -90) continue;
+        if (f.trail) f.trail = Math.max(0, f.trail - dt * 0.8);
         if (now - f.deathStart > 1.05) {
           this.toCorpse(f);
           continue;
@@ -935,7 +1137,22 @@ export class RegimentVisual {
         alive.push(f);
         continue;
       }
+      const drawn = !!this.look.gunners;
+      if (drawn && f.role === 'rank') {
+        if (this.board(f, dt)) {
+          this.emit(f, now, dt);
+          alive.push(f);
+          continue;
+        }
+      }
       const t = this.slotWorld(f);
+      if (drawn && this.mode === 'limbered') {
+        // Everyone runs to his seat or his horse; the team turns where it stands while the gun is brought to it, and nobody's horse leaves without him.
+        const waits = f.role !== 'rank' && (now < this.rollAt || f.role === 'mount' && !f.ridden && this.figures.some(g => g.role === 'rank' && !g.dying && g.seat === f.seat));
+        if (waits) { t.x = f.x; t.z = f.z; }
+        else if (f.role === 'rank') Object.assign(t, this.boardingPlace(f));
+        else if (f.role === 'mount') Object.assign(t, this.escort(f));
+      }
       // In the thick of it horses jostle and turn rather than stand in ranks.
       if (this.charge && f.rider && now > this.charge.contact && now < this.charge.contact + this.charge.hold) {
         t.x += Math.sin(now * 2.6 + f.seed * 40) * 0.07;
@@ -946,8 +1163,12 @@ export class RegimentVisual {
       const dx = _p.x - f.x, dz = _p.z - f.z;
       const dist = Math.hypot(dx, dz);
       let step = 0;
-      if (dist > 0.004) {
-        step = Math.min(dist, (limit + dist * 0.8) * dt);
+      if (f.gun && this.mode === 'limbered') {
+        const x = f.x, z = f.z;
+        f.wheel += this.tow(f, dt) / WHEEL_R;
+        step = Math.hypot(f.x - x, f.z - z);
+      } else if (dist > 0.004) {
+        step = Math.min(dist, ((drawn ? this.batteryPace(f, moving) : limit) + dist * 0.8) * dt);
         f.x += (dx / dist) * step;
         f.z += (dz / dist) * step;
       }
@@ -955,17 +1176,25 @@ export class RegimentVisual {
       f.speed += (spd - f.speed) * Math.min(1, dt * 8);
       // Longer strides the faster they go.
       f.phase += step * (f.rider ? 15 - 8.5 * clamp((f.speed - 1.2) / 1.6, 0, 1) : f.gun ? 0 : 15.5 / (1 + clamp((f.speed - 2) / 2, 0, 1) * 0.6));
-      if (f.gun) f.wheel += step / WHEEL_R;
+      if (f.gun && this.mode !== 'limbered') f.wheel += step / WHEEL_R;
+      if (f.role === 'team') f.wheel += step / (WHEEL_R * LIMBER.wheel);
 
       const slotH = this.heading + this.slotOf(f).h;
       let wantH = dist > 0.12 ? Math.atan2(dx, dz) : slotH;
       if (moving && dist < 0.4) wantH = this.heading;
+      if (drawn && f.gun) {
+        // Its trail comes down and the muzzle is swung round to the front.
+        wantH = this.mode === 'limbered' ? f.heading : slotH;
+        if (this.mode !== 'limbered') f.trail = Math.max(0, f.trail - dt * 2.6);
+      } else if (f.role === 'mount' && now < this.rollAt) wantH = f.heading;
+      if (f.stowed && this.mode !== 'limbered' && dist < 0.12) f.stowed = false;
+      if (drawn && f.role === 'rank' && this.mode === 'limbered') f.stowed = true;
       // Infantry fall back from a charge facing the enemy, not turning their backs.
       if (this.charge && !f.rider && now >= this.charge.contact) wantH = slotH;
       if (f.aimFrom >= 0 && now >= f.aimFrom && now <= f.aimTo && this.aimHeading !== null) wantH = this.aimHeading + this.slotOf(f).h * 0.3;
-      if (!moving && dist <= 0.12) wantH += Math.sin(now * 0.4 + f.rnd * 20) * 0.06;
-      const fh = angleDelta(f.heading, wantH);
-      f.heading += clamp(fh, -5 * dt, 5 * dt);
+      if (!moving && dist <= 0.12 && f.role !== 'team') wantH += Math.sin(now * 0.4 + f.rnd * 20) * 0.06;
+      const fh = angleDelta(f.heading, wantH), turn = (f.role === 'team' ? 3.4 : 5) * dt;
+      f.heading += clamp(fh, -turn, turn);
 
       if (f.recoil > 0) f.recoil = Math.max(0, f.recoil - dt * 0.9);
 
@@ -985,9 +1214,18 @@ export class RegimentVisual {
     this.updateFlag(now);
     this.updateWorks(dt);
     const gy = ctx.model.ground(this.anchor.x, this.anchor.y);
-    const lift = this.mounted ? 1.12 : isArtillery(this.data) ? 0.78 : 1.02;
+    const lift = this.mounted || this.look.gunners ? 1.12 : isArtillery(this.data) ? 0.78 : 1.02;
     this.label.position.set(this.anchor.x, gy + lift, this.anchor.y);
     this.label.visible = !this.destroyed || now < this.destroyedAt + 1.2;
+  }
+
+  /** How fast each part of a battery of horse artillery gets to its place. */
+  private batteryPace(f: Figure, moving: boolean) {
+    const { speed } = this.look;
+    if (f.role === 'team') return moving ? speed * 1.2 + 0.15 : 1.7;
+    if (f.gun) return 1.2;
+    if (f.role === 'mount') return moving ? speed * 1.35 + 0.35 : 2.4;
+    return moving && this.now >= this.rollAt ? speed * 1.35 + 0.35 : 1.8;
   }
 
   private terrainFactor() {
@@ -1028,7 +1266,13 @@ export class RegimentVisual {
       z -= Math.cos(f.heading) * 0.24 * k;
       y += f.recoil > 0.88 ? Math.sin(k * Math.PI) * 0.012 : 0;
     }
+    if (f.gun && f.trail && !f.dying) {
+      // Lifted by the trail, it turns about its axle.
+      const c = Math.cos(f.trail), s = Math.sin(f.trail);
+      return out.makeRotationY(f.heading).multiply(_m2.makeRotationX(f.trail)).setPosition(x + Math.sin(f.heading) * WHEEL_R * -s, y + WHEEL_R * (1 - c), z + Math.cos(f.heading) * WHEEL_R * -s);
+    }
     if (!f.dying) {
+      y += f.raise;
       out.makeRotationY(f.heading);
       if (f.rider) {
         const pace = clamp(f.speed / 3.6, 0, 1), g = clamp((pace - 0.3) / 0.4, 0, 1);
@@ -1044,7 +1288,7 @@ export class RegimentVisual {
       const u = clamp((now - f.deathStart) / 0.55, 0, 1), go = 1 - (1 - u) * (1 - u);
       x += f.blast.x * go;
       z += f.blast.z * go;
-      y = this.ctx.model.ground(x, z) + Math.sin(u * Math.PI) * f.blast.h;
+      y = this.ctx.model.ground(x, z) + Math.sin(u * Math.PI) * f.blast.h + (f.blast.from ?? 0) * (1 - u * u);
     }
     out.makeRotationY(f.heading + (f.rider ? 0 : f.twist * k));
     if (f.rider) {
@@ -1052,7 +1296,7 @@ export class RegimentVisual {
       out.multiply(_m2.makeRotationZ(k * (Math.PI / 2 - 0.16) * f.fall));
       y += k * 0.062;
     } else if (f.gun) {
-      out.multiply(_m2.makeRotationZ(k * 0.3 * f.fall));
+      out.multiply(_m2.makeRotationZ(k * 0.3 * f.fall)).multiply(_m2.makeRotationX(f.trail));
       y -= 0.045 * k;
     } else {
       // Knees give way first, then he pitches over.
@@ -1066,6 +1310,9 @@ export class RegimentVisual {
   private drill(f: Figure, now: number): [Pose, number] {
     if (f.dying) return [f.rider ? MOUNTED.limp : FOOT.limp, 7];
     const marching = f.speed > 0.25 || this.path.length > 0;
+    if (f.role === 'team') return [MOUNTED.drive, 6];
+    if (f.role === 'mount') return [MOUNTED.ride, 6];
+    if (f.stowed) return f.up > 0.3 ? [STAFF.ride, 11] : [STAFF.free, 8];
     if (f.rider) {
       if (f.role === 'guidon') return [MOUNTED.guidon, 8];
       const arm = RIDER_ARMS[f.rider];
@@ -1234,6 +1481,13 @@ export class RegimentVisual {
     this.seed_ = f.seed;
     const sl = lod < 2 ? this.slope(f.x, f.z, 0.09, { x: 0, z: 0 }) : this.tilt;
     const gy = ctx.model.ground(f.x, f.z);
+    if (f.role === 'team') {
+      ctx.contact.push(f.x, gy, f.z, f.heading, 0.4, 0.4, sl.x, sl.z);
+      if (!f.dying) for (const side of [1, -1] as const) { const p = horseSpot(f, side); ctx.contact.push(p.x, this.ground(p.x, p.z), p.z, f.heading, 0.34, 0.78, sl.x, sl.z); }
+      mixPose(f.pose, this.drill(f, now)[0], 1 - Math.exp(-6 * dt));
+      this.emitTeam(f, ctx.batches, lod, this.sink, f.dying ? Math.pow(smoothstep(0.08, 1, clamp((now - f.deathStart) / 0.95, 0, 1)), 1.5) : 0);
+      return;
+    }
     if (f.gun) {
       ctx.contact.push(f.x, gy, f.z, f.heading, 0.5, 0.95, sl.x, sl.z);
       this.emitGun(f, root, ctx.batches, lod, this.sink);
@@ -1247,8 +1501,8 @@ export class RegimentVisual {
 
     if (f.rider) {
       ctx.contact.push(f.x, gy, f.z, f.heading, 0.34, 0.78, sl.x, sl.z);
-      const w = this.riderWeapon(f);
-      const space = pushRider(root, p, { phase: f.phase, pace: f.dying ? 0 : f.speed / 3.6, time: now, seed: f.seed, fold: smoothstep(0, 0.7, fell) }, this.riderKitFor(ctx.batches, f, w, lod), this.sink, { weapon: !f.dropped });
+      const w = this.riderWeapon(f), led = f.role === 'mount';
+      const space = pushRider(root, p, { phase: f.phase, pace: f.dying ? 0 : f.speed / 3.6, time: now, seed: f.seed, fold: smoothstep(0, 0.7, fell) }, this.riderKitFor(ctx.batches, f, w, lod), this.sink, { weapon: !f.dropped && !led, rider: !led || f.ridden });
       if (w === 'guidon' && this.flag && !f.dying) onWeapon(space, p, [0, 0, GUIDON_HANG], this.flag.position);
       if (f.fireAt >= 0 && now >= f.fireAt && !f.dying) this.discharge(f, space, 0.62, 0.92);
       const c = f.cuts[0];
@@ -1269,7 +1523,9 @@ export class RegimentVisual {
         }
       }
     } else {
-      ctx.contact.push(f.x, gy, f.z, f.heading, 0.2, 0.2 + p.kneel * 0.12, sl.x, sl.z);
+      // In the saddle he is drawn with his horse.
+      if (f.up >= 1 && this.look.gunners === 'mounted') return;
+      if (f.raise < 0.1) ctx.contact.push(f.x, gy, f.z, f.heading, 0.2, 0.2 + p.kneel * 0.12, sl.x, sl.z);
       const w = this.weaponOf(f);
       const amp = f.dying ? 0 : clamp(f.speed / 0.45, 0, 1) + clamp((f.speed - 2.1) / 1.4, 0, 1);
       if (f.role === 'drummer' && !f.dying) {
@@ -1282,7 +1538,7 @@ export class RegimentVisual {
       const lz = p.l.at.z, rz = p.r.at.z, sw = Math.sin(f.phase) * 0.052 * Math.min(1.4, amp);
       if (p.r.on < 0.5 && f.role !== 'drummer') p.r.at.z += sw;
       if (p.l.on < 0.5 && f.role !== 'drummer') p.l.at.z -= sw;
-      const space = pushFoot(root, p, { phase: f.phase, amp, sprawl: smoothstep(0, 0.8, fell), seed: f.seed }, this.footKitFor(ctx.batches, f, w, lod), this.sink, !f.dropped);
+      const space = pushFoot(root, p, { phase: f.phase, amp, sprawl: smoothstep(0, 0.8, fell), seed: f.seed }, this.footKitFor(ctx.batches, f, w, lod), this.sink, !f.dropped && !f.stowed);
       p.l.at.z = lz; p.r.at.z = rz;
       if (f.role === 'bearer' && this.flag && !f.dying) onWeapon(space, p, [0, 0, COLOUR_HANG], this.flag.position);
       if (f.fireAt >= 0 && now >= f.fireAt && !f.dying) {
@@ -1319,6 +1575,10 @@ export class RegimentVisual {
     this.ctx.effects.musket(muzzle, pan, _dir, scale);
   }
 
+  private emitTeam(f: Figure, B: BatchSet, lod: Lod, sink: Sink, fallen: number) {
+    pushTeam(f, this.ground, B, this.nation, lod, this.riderKitFor(B, f, 'sabre', lod), sink, this.now, fallen);
+  }
+
   private emitDropped(f: Figure, B: BatchSet, lod: Lod, t: number, sink: Sink) {
     const d = f.dropped!;
     const kit = f.rider ? this.riderKitFor(B, f, this.riderWeapon(f), lod) : this.footKitFor(B, f, this.weaponOf(f), lod);
@@ -1330,13 +1590,14 @@ export class RegimentVisual {
 
   private toCorpse(f: Figure) {
     const root = this.figureMatrix(f, new THREE.Matrix4(), f.deathStart + 5);
-    f.kit = 0;
+    f.kit = f.trail = 0;
     this.ctx.corpses.add({
       x: f.x, y: this.ctx.model.ground(f.x, f.z), z: f.z, seed: f.seed,
       emit: (B, lod, sink) => {
-        if (f.gun) this.emitGun(f, root, B, lod, sink);
-        else if (f.rider) pushRider(root, f.pose, { phase: 0, pace: 0, time: 0, seed: f.seed, fold: 1 }, this.riderKitFor(B, f, this.riderWeapon(f), lod), sink, { weapon: !f.dropped });
-        else pushFoot(root, f.pose, { phase: 0, amp: 0, sprawl: 1, seed: f.seed }, this.footKitFor(B, f, this.weaponOf(f), lod), sink, !f.dropped);
+        if (f.role === 'team') this.emitTeam(f, B, lod, sink, 1);
+        else if (f.gun) this.emitGun(f, root, B, lod, sink);
+        else if (f.rider) pushRider(root, f.pose, { phase: 0, pace: 0, time: 0, seed: f.seed, fold: 1 }, this.riderKitFor(B, f, this.riderWeapon(f), lod), sink, { weapon: !f.dropped && f.role !== 'mount', rider: f.role !== 'mount' || f.ridden });
+        else pushFoot(root, f.pose, { phase: 0, amp: 0, sprawl: 1, seed: f.seed }, this.footKitFor(B, f, this.weaponOf(f), lod), sink, !f.dropped && !f.stowed);
         if (f.dropped) this.emitDropped(f, B, lod, 1, sink);
       },
     });
@@ -1367,8 +1628,9 @@ export class RegimentVisual {
       this.worksT = clamp(this.worksT + (wantWorks ? dt * 0.8 : -dt * 1.2), 0, 1);
       const h = this.heading;
       // A battery needs room for its crew behind the bank.
-      const out = isArtillery(d) ? 0.24 : 0, sx = Math.sin(h), cz = Math.cos(h);
-      this.works.position.set(this.anchor.x + sx * out, this.ctx.model.ground(this.anchor.x + sx * (0.36 + out), this.anchor.y + cz * (0.36 + out)) - 0.03, this.anchor.y + cz * out);
+      const out = isArtillery(d) ? 0.24 : 0, sx = Math.sin(h), cz = Math.cos(h), left = isGuns(d) ? pieceSpot(this.look.mode).x : 0;
+      const wx = this.anchor.x + cz * left, wz = this.anchor.y - sx * left;
+      this.works.position.set(wx + sx * out, this.ctx.model.ground(wx + sx * (0.36 + out), wz + cz * (0.36 + out)) - 0.03, wz + cz * out);
       this.works.rotation.y = h;
       this.works.scale.set(1, Math.max(0.001, ease(this.worksT)), 1);
       if (!wantWorks && this.worksT <= 0) {
@@ -1386,7 +1648,7 @@ export class RegimentVisual {
     }
     if (this.pal) {
       this.palT = clamp(this.palT + (wantPal ? dt * 0.9 : -dt * 1.2), 0, 1);
-      const gun = this.mode === 'battery' ? this.figures.find(f => f.gun) : null;
+      const gun = this.mode === 'battery' || this.mode === 'horsebattery' ? this.figures.find(f => f.gun) : null;
       const cx = gun ? gun.x : this.anchor.x, cz = gun ? gun.z : this.anchor.y;
       this.pal.position.set(cx, this.ctx.model.ground(cx, cz) - 0.02, cz);
       this.pal.rotation.y = facingToHeading(d.facing);

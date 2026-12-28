@@ -399,12 +399,12 @@ const skiPack = (b: GeoBuilder, skin: Skin) => {
 };
 
 /** Guards' lace: two short bars at each side of the collar's opening. */
-const collarBars = (b: GeoBuilder, color: string) => {
+export const collarBars = (b: GeoBuilder, color: string, dy = 0) => {
   if (b.lod > 1) return;
   b.surf('linen');
   for (const s of [-1, 1]) for (const y of [0.3648, 0.3722]) b.sheet((u, v) => {
     const t = s * (0.078 + (s > 0 ? u : 1 - u) * 0.1) * Math.PI * 2, r = 0.0246;
-    return [Math.sin(t) * r, y + v * 0.0042, Math.cos(t) * r * 0.98 + 0.0005];
+    return [Math.sin(t) * r, y + dy + v * 0.0042, Math.cos(t) * r * 0.98 + 0.0005];
   }, 4, 1, color);
 };
 
@@ -506,6 +506,7 @@ export const buildFootBody = (kind: FootKind, n: Nation, lod: Lod = 0) => {
       break;
     case 'gunner':
       crossbelt(b, skin, 1, u.belts);
+      if (u.oneBelt === false) crossbelt(b, skin, -1, u.belts, 0.0075, 0, 0.0024);
       accoutrements(b, kind, u);
       break;
     case 'officer':
@@ -606,7 +607,7 @@ export const buildFootHead = (kind: FootKind, n: Nation, lod: Lod = 0) => {
     case 'plainshako': plainShako(b, { ...trim.shako, plume: trim.bare ? undefined : u.plume, base: trim.base, tip: trim.tip, height: tall ? (trim.short ? 0.045 : 0.07) : 0, cords: u.cords, twist: trim.twist, cockade: trim.cockade }); break;
     case 'bicorne': if (cockedHat) bicorne(b, { ...cockedHat, ...trim.cocked }, trim.lace ?? (isOfficer(kind) ? GOLD : null)); break;
     case 'belgic': belgicShako(b, u.plume, cords); break;
-    case 'stovepipe': stovepipe(b, u.plume, { plate: trim.plate, cockade: trim.cockade, tip: trim.tip }); break;
+    case 'stovepipe': stovepipe(b, u.plume, { plate: trim.plate, cockade: trim.cockade, tip: trim.tip, crowns: trim.crowns }); break;
     case 'french': frenchShako(b, u.plume, tall, { cords, eagle: trim.eagle }); break;
     case 'oilskin': oilskinShako(b); break;
     case 'guardshako': guardShako(b, { plume: u.plume, tall, cords }); break;
@@ -632,7 +633,7 @@ export const buildFootHead = (kind: FootKind, n: Nation, lod: Lod = 0) => {
 // ---------------------------------------------------------------------------
 // Limbs. Each hangs down -Y from its joint.
 
-export const buildUpperArm = (coat: string, shoulders: FootUniform['shoulders'], lod: Lod = 0, chevrons?: string, o: { livery?: FootUniform['livery']; band?: string } = {}) => {
+export const buildUpperArm = (coat: string, shoulders: FootUniform['shoulders'], lod: Lod = 0, chevrons?: string, o: { livery?: FootUniform['livery']; band?: string; cords?: [string, string] } = {}) => {
   const b = new GeoBuilder(lod);
   b.surf('wool').loft([
     { c: [0, 0.0145, 0], a: 0.006, b: 0.0065 }, { c: [0, 0.0095, 0], a: 0.0145, b: 0.0155, fine: true }, { c: [0, 0, 0], a: 0.0188, b: 0.0198 },
@@ -659,6 +660,15 @@ export const buildUpperArm = (coat: string, shoulders: FootUniform['shoulders'],
       if (o.livery) b.surf('linen').loft([{ c: [0, -0.0174, 0], a: 0.0231, b: 0.0231 }, { c: [0, -0.0112, 0], a: 0.0231, b: 0.0231 }], 16, lace[0], { ringColors: x => lace[Math.floor(x * 16) % 2] });
       else b.surf('linen').lathe([[0.0229, -0.0172], [0.0229, -0.0132]], 14, WHITE, { caps: false });
       for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a); b.limb([x * 0.0224, -0.014, z * 0.0224], [x * 0.0212, 0.0075, z * 0.0212], 0.0034, 0.0034, lace[i % 2]); }
+    }
+  }
+  if (o.cords && lod < 2) {
+    // Cords gathered at the point of the shoulder and falling in loops down the outside of the sleeve.
+    const [one, two] = o.cords;
+    b.surf('linen').ball(0.0052, one, { p: [-0.0135, 0.0125, 0.002] }, 1);
+    for (const [z, drop, out] of [[0.0085, 0.062, 0.0205], [0.001, 0.071, 0.0232], [-0.0065, 0.064, 0.0212]]) {
+      const pt = (t: number): V3 => [-0.0135 - (out - 0.0135) * Math.sin(Math.min(1, t * 1.6) * Math.PI / 2), 0.0115 - drop * t, z * (0.35 + t * 0.9)];
+      for (let i = 0; i < 6; i++) b.rod(pt(i / 6), pt((i + 1) / 6), 0.0024, i % 2 ? two : one, 5);
     }
   }
   if (o.livery?.seams && lod < 2) {
@@ -811,10 +821,10 @@ export const buildFootShin = (kind: FootKind, n: Nation, lod: Lod) => {
 };
 export const buildFootUpperArm = (kind: FootKind, n: Nation, lod: Lod, left = false) => {
   const u = footUniform(n, kind);
-  return buildUpperArm(u.sleeves ?? u.coat, u.shoulders, lod, u.chevrons, { livery: u.livery, band: left ? u.armband : undefined });
+  return buildUpperArm(u.sleeves ?? u.coat, u.shoulders, lod, u.chevrons, { livery: u.livery, band: left ? u.armband : undefined, cords: left ? undefined : u.shoulderCords });
 };
-/** Whether his left sleeve bears something that his right does not. */
-export const hasArmband = (kind: FootKind, n: Nation) => !!footUniform(n, kind).armband;
+/** Whether one of his sleeves bears something that the other does not. */
+export const hasArmband = (kind: FootKind, n: Nation) => !!footUniform(n, kind).armband || !!footUniform(n, kind).shoulderCords;
 export const buildFootForearm = (kind: FootKind, n: Nation, lod: Lod) => {
   const u = footUniform(n, kind);
   return buildForearm(u.sleeves ?? u.coat, u.facing, u.lace && (!u.threeRows || isOfficer(kind)) ? u.lace : u.lapelLace ?? u.piping ?? null, lod, u.gloves ?? (isOfficer(kind) || u.colourBelt ? WHITE : null), isDrummer(kind) ? b => {
