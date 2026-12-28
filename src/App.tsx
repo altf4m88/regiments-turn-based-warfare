@@ -1440,7 +1440,8 @@ export default function App() {
       }
 
       if (action === 'help') {
-        localAddCliOutput("Commands: ls [all|idle|types|map|supply|info <id>|tile <x>:<y>|costs], whoami, status, mv <id> <x>:<y>, eg <id> <targetId>, ent <id>, rtr <id>, rtl <id>, rlt <id>, box <id>, pal <id>, hold <id>, sel <id>, spawn <type> [<x>:<y> for Don Cossacks], end, clear, help, export");
+        const choosy = unitTypesFor(nationOf(currentState, currentState.currentPlayer)).filter(choosesArrival).map(t => UNITS[t].label);
+        localAddCliOutput(`Commands: ls [all|idle|types|map|supply|info <id>|tile <x>:<y>|costs], whoami, status, mv <id> <x>:<y>, eg <id> <targetId>, ent <id>, rtr <id>, rtl <id>, rlt <id>, box <id>, pal <id>, hold <id>, sel <id>, spawn <type>${choosy.length ? ` [<x>:<y> for ${choosy.join(' and ')}]` : ''}, end, clear, help, export`);
         continue;
       }
 
