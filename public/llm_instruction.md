@@ -34,25 +34,31 @@ The Capture Point tile itself gives its occupant −30% defense, so do not leave
 
 ## 3. Regiments
 
-Regiment IDs look like `p1-l3`: the player, then the type (`l` line infantry, `li` light infantry, `c` cannon, `h` hussars, `ch` chasseurs), then a number. Reinforcements get the next free number, for example `p1-l7`.
+Regiment IDs look like `p1-l3`: the player, then the type (`l` line infantry, `g` grenadiers, `li` light infantry, `c` cannon, `h` hussars, `ch` chasseurs), then a number. Reinforcements get the next free number, for example `p1-l7`. Each army's own two kinds of regiment have letters of their own, listed at the end of this manual.
 
 | Type | Men | MP | Range | Can fire at |
 | :--- | :---: | :---: | :---: | :--- |
 | Line infantry | 1000 | 3 | 2 | Only ahead: the 3-tile-wide lane in front. Facing north, a target must have a smaller y and be at most 1 column to either side. At distance 1 it charges with the bayonet instead of firing. |
+| Grenadiers | 800 | 3 | 2 | Only ahead, in the same lane as line infantry. At distance 1 they throw grenades and charge. Elite: they hit harder and are harder to hurt than line infantry. |
 | Light infantry | 600 | 4 | 3 | Any direction |
 | Cannon | 150 | 2 | 8 | Any direction (a 90° cone ahead when palisaded). Only 30% damage at distance 1. |
 | Hussars | 400 | 6 | 1 | Any direction (sabre charge, adjacent targets only) |
 | Chasseurs | 400 | 6 | 3 | Any direction (carbines) |
 
-**Facing.** A regiment that marches ends up facing the direction of its last step. Line infantry usually needs a rotation (1 MP) after a march to face the enemy, so leave MP for it.
+**Facing.** A regiment that marches ends up facing the direction of its last step. Line infantry and grenadiers usually need a rotation (1 MP) after a march to face the enemy, so leave MP for it.
+
+**Grenadiers fight as line infantry** in every rule below that names line infantry (firing lane, bayonet, squares, Zone of Control, hussars in the flank, skirmishers taking no return fire), except that they also have grenades.
+
+**The national regiments.** Each army has two kinds of regiment that no other army can raise. Those of the two armies in this battle are described at the end of this manual. Each of them fights as one of the kinds above, line infantry or hussars for example: a rule that names that kind covers them too, except where their own entry says otherwise.
 
 **Damage.** A regiment's damage grows with its remaining men, so a battered regiment hits softer. The target's defense is its base defense plus terrain, +60% if entrenched and +70% if palisaded (95% at most). Modifiers:
 
 - **Flank attacks.** A regiment's front is the 90° cone ahead of its facing. For a north-facing regiment at 10:10, that means attackers with a smaller y and no more columns to the side than rows ahead: 10:8 and 11:8 are in front, but 12:9, 11:10 and 10:11 are not. An attack from anywhere outside the front, the side or the rear, deals +50%. Hussars hitting line infantry in the flank deal ×2. Squares cannot be flanked. Return fire follows the same rule, so a regiment that attacks something on its own flank takes +50% return fire: face your target.
 - **Cavalry vs skirmishers.** Hussars deal ×2.5 against light infantry; chasseurs deal ×1.5.
 - **Cannon.** Deals ×0.5 against entrenched regiments, ×2 against squares (Box Formation), and only 30% at distance 1.
-- **Squares.** Cavalry deal only 25% to a square. A square deals only 50% against infantry and cannon.
+- **Squares.** Hussars and chasseurs deal only 25% to a square. A square deals only 50% against infantry and cannon.
 - **Bayonet charge.** Line infantry that is not in a square and attacks an enemy at distance 1 (the target must still be in its firing lane) charges with the bayonet instead of firing. Entrenchment and palisades protect neither side in the melee; terrain still counts. The charge deals +20%, with any flank bonus on top. The defender always fights back, whatever its facing, at −10%, or at half that if charged outside its front. Line against line in the open, a charge deals about 190 and takes about 140, where a volley trades about 160 each way; against an entrenched line, a volley deals about 50 and a charge about 190.
+- **Grenades.** Grenadiers that charge throw hand grenades first. The charge then deals double damage instead of +20%, with any flank bonus on top, and no cover protects the target: not earthworks, forest, hills, village nor Command Center. Only the men left standing fight back. Against line infantry it deals about 340 from the front, or about 500 from the flank, and takes about 85. Grenades are thrown only when grenadiers attack an adjacent enemy: not at range 2, not from a square, and not when they are the ones attacked.
 
 **Return fire.** The target fires back if the attacker is within its range and firing arc. There are exceptions:
 - A bayonet charge is always answered in the melee, as above.
@@ -68,18 +74,18 @@ Each unit command names a regiment by ID, and its cost comes out of that regimen
 | Command | What it does | Cost |
 | :--- | :--- | :--- |
 | `mv <id> <x>:<y>` | March to a tile along the cheapest path; one command can cover several tiles. It fails if the path costs more MP than the regiment has left, or if the regiment is entrenched, in a square or palisaded. | The path's MP |
-| `eg <id> <targetId>` | Attack an enemy regiment that is in range and in the firing arc. Each regiment can attack once per turn, after or before moving. | 1 MP if it has any left |
+| `eg <id> <targetId>` | Attack an enemy regiment that is in range and in the firing arc. Each regiment can attack once per turn, before or after moving, so keep 1 MP back for it. | 1 MP (it needs at least 1 left) |
 | `rtn <id>` · `rte <id>` · `rts <id>` · `rtw <id>` | Face north, east, south or west | 1 MP |
 | `rtr <id>` · `rtl <id>` | Turn 90° right or left | 1 MP |
 | `ent <id>` | Dig in: +60% defense, and cannon deal half damage to it. An entrenched regiment cannot move. Not allowed on the Capture Point. `ent <id>` again leaves the earthworks. | Digging in: all remaining MP (at least 1). Leaving: 1 MP |
-| `box <id>` | Line infantry only: form or disband a square (see Box Formation) | 1 MP |
+| `box <id>` | Line infantry and grenadiers only: form or disband a square (see Box Formation) | 1 MP |
 | `pal <id>` | Cannon only: put up or take down palisades. Palisades give +70% defense; a palisaded gun can only fire in a 90° cone ahead and cannot move or rotate. | All remaining MP (at least 1) |
-| `spawn <type>` | Call up a reinforcement: `line_infantry`, `light_infantry`, `cannon`, `hussars` or `chasseurs`. It appears on an empty tile next to your Command Center (not river or hills) with no MP, and cannot act until your next turn. | Supply: line infantry 300, light infantry 360, hussars 450, chasseurs 540, cannon 600 (also listed in each turn's state) |
+| `spawn <type>` | Call up a reinforcement: `line_infantry`, `grenadiers` (at most 3 in the field at once), `light_infantry`, `cannon`, `hussars`, `chasseurs` or one of your army's own two kinds, whose names and prices are at the end of this manual. It appears on an empty tile next to your Command Center (not river or hills) with no MP, and cannot act until your next turn. | Supply: line infantry 300, light infantry 360, hussars 450, chasseurs 540, cannon 600, grenadiers 750 (all prices are also listed in each turn's state) |
 | `end` | End your turn | |
 
 You also have free information commands: `status`, `whoami`, `ls` (your regiments), `ls all`, `ls map`, `ls tile <x>:<y>`, `ls info <id>` and `ls costs`. You rarely need them, because the state you receive already shows everything.
 
-**Box Formation.** Use it when enemy cavalry is close. A square fires in every direction, cannot be flanked, and takes only 25% damage from cavalry, which also take its full return fire. But it cannot move, deals only half damage to infantry and cannon, and takes **double damage from cannon**. Disband it once the cavalry threat has passed.
+**Box Formation.** Use it when enemy cavalry is close. A square fires in every direction, cannot be flanked, and takes only 25% damage from hussars and chasseurs, which also take its full return fire. A square cannot move, deals only half damage to infantry and cannon, and takes **double damage from cannon and all other artillery**. Disband it once the cavalry threat has passed.
 
 **Supply.** You gain +50 supply at the start of each of your turns while you hold your Command Center, plus +25 for each supply node you own. Capture a node by moving any regiment onto it; it stays yours until an enemy steps on it. Keep the tiles around your Command Center clear, or reinforcements will have nowhere to appear.
 
@@ -96,7 +102,8 @@ You also have free information commands: `status`, `whoami`, `ls` (your regiment
 - **Tempo wins; waiting loses.** Nothing scores while armies trade cannon fire at long range. The side that owns the center wins in 5 turns, so the side that does not own it must attack. Within the first few turns, bring your line infantry to musket range (2) of the enemy and fire every turn. Cannon soften a line before the assault; they are not a substitute for it.
 - **Entrench only where you mean to hold** (the approaches to the center, your Command Center). An entrenched regiment out of range of the enemy does nothing, and it cannot advance.
 - **Storm earthworks with the bayonet.** Volleys and cannon barely hurt an entrenched line, but a bayonet charge ignores its earthworks. March line infantry adjacent to it, face it, and charge, from its flank if you can. Equally, an enemy line next to yours can charge you whether or not you are dug in.
-- **Line infantry is the anvil.** Lines two tiles apart wall off enemy infantry. Face them toward the enemy and fire every turn; a regiment that marched still has its attack.
+- **Line infantry is the anvil.** Lines two tiles apart wall off enemy infantry. Face them toward the enemy and fire every turn; a regiment that marched can still attack if it kept 1 MP back.
+- **Grenadiers are for the assault.** Get them adjacent to the regiment that matters most, facing it, and charge; nothing breaks a dug-in line faster. They are only ordinary shots at range 2, so do not waste them in a firefight. Against enemy grenadiers, fire on them all the way in, with cannon, light infantry and chasseurs first, and do not let them stand adjacent to you unharmed.
 - **Hussars are the hammer.** Use roads to get around the flanks. Hit light infantry, the flanks of line infantry, and cannon. Never charge the front of line infantry or a square.
 - **Chasseurs and light infantry skirmish.** Line infantry cannot shoot back at them, and forests and villages protect them.
 - **Cannon have range 8.** Keep them a few tiles behind your line, out of cavalry reach, and pound enemy squares and lines. Palisade guns that will hold a position.
@@ -109,7 +116,7 @@ Write a short dispatch to your officers: 2 to 5 sentences saying what you are do
 
 Example (Player 1, first iteration of a turn):
 
-The French hussars at 8:12 are behind my 3rd Line. **p1-l3** turns west to face them while **p1-ch1** fires from 10:13, and the 7th Line marches on the center.
+The enemy hussars at 8:12 are behind my 3rd Line. **p1-l3** turns west to face them while **p1-ch1** fires from 10:13, and the 7th Line marches on the center.
 
 ```bash
 # Face the cavalry and fire

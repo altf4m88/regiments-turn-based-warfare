@@ -1,17 +1,19 @@
 import * as THREE from 'three';
 import { MAP_N, TILE, WATER_LEVEL, WORLD_MIN, WORLD_SIZE, smoothstep } from '../core/constants';
 import { hash2 } from '../core/noise';
+import { groundTexture, rippleTexture } from '../materials/groundTextures';
+import { CLOUD_SHADOW_GLSL, cloudUniforms } from './environment';
 import { TerrainModel } from './TerrainModel';
 
 const col = (hex: string) => new THREE.Color(hex);
 
 const C = {
-  grassA: col('#6f8f3b'),
-  grassB: col('#93a84f'),
-  grassDry: col('#a9a25a'),
-  forest: col('#4a6529'),
-  hill: col('#8a8a4c'),
-  rock: col('#8b8272'),
+  grassA: col('#617b3a'),
+  grassB: col('#83954c'),
+  grassDry: col('#a1975a'),
+  forest: col('#4b5a2c'),
+  hill: col('#858449'),
+  rock: col('#8d8577'),
   mud: col('#5a4b34'),
   sand: col('#b0a073'),
   road: col('#a58d63'),
@@ -22,6 +24,13 @@ const C = {
   plough: col('#7a5f40'),
   crop: col('#86a548'),
   trampled: col('#9a9064'),
+};
+
+/** The colour of open grassland at a point, which the grass growing there takes too. */
+export const grassColor = (model: TerrainModel, x: number, z: number, out: THREE.Color) => {
+  const a = model.noise.fbm(x * 0.12, z * 0.12, 3) * 0.5 + 0.5;
+  const b = model.noise2.fbm(x * 0.05 + 9, z * 0.05 - 4, 2) * 0.5 + 0.5;
+  return out.copy(C.grassA).lerp(C.grassB, a).lerp(C.grassDry, smoothstep(0.55, 0.85, b) * 0.45);
 };
 
 /** Shared uniforms for the tile overlay (selection, move range, targets...). */
@@ -72,7 +81,7 @@ const OVERLAY_GLSL = /* glsl */ `
       float edge = min(e2.x, e2.y);
       if (withGrid) {
         float grid = 1.0 - smoothstep(0.0, 0.01 + aaw * 0.9, edge);
-        base = mix(base, base * 0.42, grid * uGrid);
+        base = mix(base, base * 0.5, grid * uGrid);
       }
       vec2 cell = floor(tc);
       vec4 ov = texture2D(uOverlay, (cell + 0.5) / MAP_TILES);
@@ -133,6 +142,8 @@ export const buildTerrainMesh = (model: TerrainModel, overlay: OverlayUniforms) 
 
   const normals = geo.getAttribute('normal') as THREE.BufferAttribute;
   const colors = new Float32Array(count * 3);
+  // What the ground is made of: bare soil, rock, and furrows (positive along Z, negative along X).
+  const kinds = new Float32Array(count * 3);
   const c = new THREE.Color();
   const tmp = new THREE.Color();
   const n = model.noise, n2 = model.noise2;
@@ -147,6 +158,7 @@ export const buildTerrainMesh = (model: TerrainModel, overlay: OverlayUniforms) 
 
       c.copy(C.grassA).lerp(C.grassB, nA);
       c.lerp(C.grassDry, smoothstep(0.55, 0.85, nB) * 0.45);
+      let soil = 0, furrow = 0;
       c.lerp(C.forest, model.forest[i] * 0.85);
       c.lerp(C.hill, smoothstep(0.15, 0.75, model.hill[i]) * 0.8);
       const rockAmt = Math.max(smoothstep(0.86, 0.7, ny), smoothstep(0.55, 1.0, model.hill[i]) * smoothstep(0.1, 0.6, nFine) * 0.7);
@@ -156,10 +168,9 @@ export const buildTerrainMesh = (model: TerrainModel, overlay: OverlayUniforms) 
         const tx = Math.floor(x / TILE / 2), tz = Math.floor(z / TILE / 2);
         const pick = hash2(tx, tz, model.seed);
         const fieldCol = pick < 0.4 ? C.wheat : pick < 0.7 ? C.plough : C.crop;
-        const ang = hash2(tx, tz, 7) > 0.5 ? x : z;
-        const stripe = Math.sin(ang * 9.0) * 0.5 + 0.5;
-        tmp.copy(fieldCol).multiplyScalar(0.85 + stripe * 0.25);
-        c.lerp(tmp, model.field[i] * 0.9);
+        c.lerp(fieldCol, model.field[i] * 0.9);
+        furrow = model.field[i] * (hash2(tx, tz, 7) > 0.5 ? 1 : -1);
+        if (fieldCol === C.plough) soil = Math.max(soil, model.field[i]);
       }
 
       c.lerp(C.village, model.village[i] * 0.75);
@@ -172,6 +183,7 @@ export const buildTerrainMesh = (model: TerrainModel, overlay: OverlayUniforms) 
         c.lerp(tmp, smoothstep(0.0, 0.6, model.road[i]) * 0.95);
       }
 
+      soil = Math.max(soil, model.village[i] * 0.9, model.camp[i] * smoothstep(-0.2, 0.6, nFine) * 0.75, smoothstep(0.05, 0.6, model.road[i]), model.plaza[i] * 0.8, model.forest[i] * smoothstep(-0.1, 0.5, nFine) * 0.45);
       const bank = smoothstep(WATER_LEVEL + 0.14, WATER_LEVEL + 0.01, h);
       c.lerp(C.sand, bank * 0.55 * (1 - model.road[i]));
       c.lerp(C.mud, smoothstep(WATER_LEVEL + 0.02, WATER_LEVEL - 0.1, h));
@@ -179,23 +191,85 @@ export const buildTerrainMesh = (model: TerrainModel, overlay: OverlayUniforms) 
       // Gentle large-scale tonal variation and darkening in hollows.
       const shade = 0.92 + nB * 0.12 - smoothstep(0.0, -0.3, h) * 0.08;
       c.multiplyScalar(shade);
+      kinds[i * 3] = Math.max(soil, smoothstep(WATER_LEVEL + 0.1, WATER_LEVEL, h));
+      kinds[i * 3 + 1] = rockAmt;
+      kinds[i * 3 + 2] = furrow;
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
     }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('aKind', new THREE.BufferAttribute(kinds, 3));
   geo.computeBoundingSphere();
 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0 });
   mat.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, overlay);
+    Object.assign(shader.uniforms, overlay, cloudUniforms, { uGround: { value: groundTexture() } });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aKind;\nvarying vec3 vKind;\nvarying vec3 vWorldP;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvKind = aKind;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorldP;\n${OVERLAY_GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 ovBase = diffuseColor.rgb;\nvec3 ovGlow = applyOverlay(ovBase, vWorldP, true);\ndiffuseColor.rgb = ovBase;')
+      .replace('#include <common>', /* glsl */ `#include <common>
+        precision highp sampler2DArray;
+        varying vec3 vKind;
+        varying vec3 vWorldP;
+        uniform sampler2DArray uGround;
+        ${CLOUD_SHADOW_GLSL}
+        ${OVERLAY_GLSL}
+        // The same ground at two scales, so its pattern never lines up with itself.
+        vec4 groundAt(vec2 p, vec2 dx, vec2 dy, float layer) {
+          vec4 near = textureGrad(uGround, vec3(p, layer), dx, dy);
+          #ifdef PLAIN
+            return near;
+          #else
+            vec4 far = textureGrad(uGround, vec3(vec2(p.y, -p.x) * 0.23 + 0.31, layer), vec2(dx.y, -dx.x) * 0.23, vec2(dy.y, -dy.x) * 0.23);
+            return vec4(near.rgb * 0.62 + far.rgb * 0.38, near.a);
+          #endif
+        }
+        vec3 groundN;`)
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        {
+          vec2 gp = vWorldP.xz;
+          vec2 gx = dFdx(gp), gy = dFdy(gp);
+          // Rock is mapped down the slope too, so cliffs do not smear.
+          vec2 rp = vec2(gp.x + gp.y * 0.35, vWorldP.y * 1.5 + gp.y * 0.6) * 0.34, rx = dFdx(rp), ry = dFdy(rp);
+          float s = 0.0, r = 0.0;
+          vec4 g = groundAt(gp * 0.62, gx * 0.62, gy * 0.62, 0.0);
+          // Most of the field is plain turf, and only pays for turf.
+          if (vKind.x > 0.02) {
+            vec4 soil = groundAt(gp * 0.7, gx * 0.7, gy * 0.7, 1.0);
+            s = clamp((vKind.x * 1.7 - 0.35) + (soil.a - g.a) * 0.9, 0.0, 1.0);
+            g = mix(g, soil, s);
+          }
+          if (vKind.y > 0.02) {
+            vec4 rock = groundAt(rp, rx, ry, 2.0);
+            r = clamp(vKind.y * 1.9 - 0.45 + (rock.a - 0.5) * 0.7, 0.0, 1.0);
+            g = mix(g, rock, r);
+          }
+          vec3 slope = vec3(g.rg - 0.5, 0.0);
+          float shade = g.b * 2.0;
+          // Ploughland and crops stand in rows.
+          float row = abs(vKind.z);
+          if (row > 0.02) {
+            float along = (vKind.z > 0.0 ? gp.x : gp.y) * 26.0;
+            float aa = 1.0 - smoothstep(0.6, 2.2, fwidth(along));
+            float w = sin(along + sin((vKind.z > 0.0 ? gp.y : gp.x) * 1.7) * 0.25);
+            shade *= 1.0 + w * 0.2 * row * aa;
+            slope.xy += (vKind.z > 0.0 ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * cos(along) * 0.3 * row * aa;
+          }
+          // Straw and moss through the green, so no two yards of turf are the same colour.
+          float tone = texture2D(uClouds, gp * 0.11).g - 0.5;
+          vec3 tint = mix(vec3(1.0), mix(vec3(0.82, 0.96, 0.78), vec3(1.2, 1.1, 0.86), clamp(tone * 2.2 + 0.5, 0.0, 1.0)), (1.0 - s) * (1.0 - r));
+          diffuseColor.rgb *= shade * tint;
+          groundN = vec3(-slope.x, 1.0, -slope.y);
+        }
+        float cloudLight = cloudShadow(vWorldP.xz);
+        vec3 ovBase = diffuseColor.rgb;
+        vec3 ovGlow = applyOverlay(ovBase, vWorldP, true);
+        diffuseColor.rgb = ovBase * cloudLight;`)
+      .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
+        normal = normalize(normal + (viewMatrix * vec4(groundN.x, 0.0, groundN.z, 0.0)).xyz * 1.05);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += ovGlow * 0.45;');
   };
   mat.customProgramCacheKey = () => 'terrain-overlay';
@@ -240,8 +314,9 @@ export const buildWater = (model: TerrainModel, overlay: OverlayUniforms, sunDir
         uSunDir: { value: sunDir.clone().normalize() },
         uSunColor: { value: new THREE.Color('#fff1d6') },
         uSky: { value: new THREE.Color('#a9c3dc') },
-        uDeep: { value: new THREE.Color('#1f4a52') },
-        uShallow: { value: new THREE.Color('#4f8a7e') },
+        uDeep: { value: new THREE.Color('#173f49') },
+        uShallow: { value: new THREE.Color('#5c8a72') },
+        uRipple: { value: null },
       },
     ]),
     vertexShader: /* glsl */ `
@@ -266,21 +341,13 @@ export const buildWater = (model: TerrainModel, overlay: OverlayUniforms, sunDir
       uniform vec3 uSky;
       uniform vec3 uDeep;
       uniform vec3 uShallow;
+      uniform sampler2D uRipple;
       varying vec3 vWorld;
       varying vec2 vHUv;
       #include <common>
       #include <fog_pars_fragment>
+      ${CLOUD_SHADOW_GLSL}
       ${OVERLAY_GLSL}
-
-      float waves(vec2 p) {
-        float t = uTime;
-        float w = 0.0;
-        w += sin(p.x * 2.7 + t * 1.1 + sin(p.y * 1.3 + t * 0.3)) * 0.010;
-        w += sin(p.y * 3.9 - t * 1.9 + p.x * 0.8) * 0.009;
-        w += sin((p.x + p.y) * 7.3 + t * 3.1) * 0.0035;
-        w += sin((p.x - p.y * 1.3) * 11.1 - t * 2.6) * 0.0025;
-        return w;
-      }
 
       void main() {
         float ground = texture2D(uHeight, vHUv).r;
@@ -288,24 +355,30 @@ export const buildWater = (model: TerrainModel, overlay: OverlayUniforms, sunDir
         if (depth < 0.0) discard;
 
         vec2 p = vWorld.xz;
-        float e = 0.04;
-        float h0 = waves(p);
-        float hx = waves(p + vec2(e, 0.0));
-        float hz = waves(p + vec2(0.0, e));
-        vec3 n = normalize(vec3(-(hx - h0) / e, 1.0, -(hz - h0) / e));
+        // Two trains of ripples running with the wind and a slow swell beneath, calmer at the edges.
+        vec2 r1 = texture2D(uRipple, p * 0.31 + uTime * vec2(-0.021, 0.013)).rg - 0.5;
+        vec2 r2 = texture2D(uRipple, p.yx * 0.83 + uTime * vec2(0.031, -0.026)).rg - 0.5;
+        vec2 r3 = texture2D(uRipple, p * 0.09 + uTime * vec2(0.006, 0.009)).rg - 0.5;
+        vec2 rip = (r1 * 0.62 + r2 * 0.4 + r3 * 0.5) * mix(0.25, 1.0, smoothstep(0.0, 0.14, depth));
+        vec3 n = normalize(vec3(rip.x, 1.35, rip.y));
         vec3 V = normalize(cameraPosition - vWorld);
         float fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
 
         vec3 water = mix(uShallow, uDeep, smoothstep(0.0, 0.24, depth));
-        water *= 0.55 + 0.45 * max(dot(n, uSunDir), 0.0);
-        vec3 col = mix(water, uSky, fres * 0.85);
+        float sun = cloudShadow(p);
+        water *= (0.5 + 0.5 * max(dot(n, uSunDir), 0.0)) * mix(0.75, 1.0, sun);
+        // The sky in it: pale towards the horizon, bluer overhead.
+        vec3 E = reflect(-V, n);
+        vec3 sky = mix(vec3(0.7, 0.78, 0.82), uSky * 0.72, smoothstep(0.0, 0.7, E.y));
+        vec3 col = mix(water, sky, clamp(fres * 1.15 + 0.06, 0.0, 0.92));
         vec3 R = reflect(-uSunDir, n);
-        col += uSunColor * pow(max(dot(R, V), 0.0), 140.0) * 1.6;
+        float glint = max(dot(R, V), 0.0);
+        col += uSunColor * (pow(glint, 420.0) * 7.0 + pow(glint, 40.0) * 0.16) * sun;
 
         float shore = 1.0 - smoothstep(0.0, 0.035, depth);
-        float foamN = sin(p.x * 13.0 + uTime * 1.7) * sin(p.y * 11.0 - uTime * 1.3) * 0.5 + 0.5;
-        float foam = shore * (0.45 + 0.55 * foamN);
-        col = mix(col, vec3(0.92, 0.95, 0.93), foam * 0.75);
+        float foamN = texture2D(uRipple, p * 0.9 + uTime * vec2(0.02, -0.015)).b;
+        float foam = shore * smoothstep(0.3, 0.75, foamN + shore * 0.25);
+        col = mix(col, vec3(0.86, 0.9, 0.86), foam * 0.7);
 
         vec3 tint = col;
         vec3 glow = applyOverlay(tint, vWorld, false);
@@ -320,8 +393,9 @@ export const buildWater = (model: TerrainModel, overlay: OverlayUniforms, sunDir
     `,
   });
   mat.uniforms.uHeight.value = heightTex;
+  mat.uniforms.uRipple.value = rippleTexture();
   // Share the overlay uniform objects so updates propagate to the water too.
-  Object.assign(mat.uniforms, overlay);
+  Object.assign(mat.uniforms, overlay, cloudUniforms);
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.renderOrder = 2;

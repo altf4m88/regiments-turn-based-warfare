@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GameState, Regiment } from '../../game/types';
-import { getTerrainMpCost, getZoCStatus, isAiPlayer, isTargetInFiringLine } from '../../game/engine';
+import { canStrike, getZoCStatus, isAiPlayer, isTargetInFiringLine, rangeAt, stepCost, stepsFrom } from '../../game/engine';
 import { MAP_N } from '../core/constants';
 
 export interface Reach {
@@ -12,7 +12,7 @@ const key = (x: number, y: number) => y * MAP_N + x;
 
 /**
  * Tiles a unit can reach this turn with `mv`, using the same rules as the
- * engine's findPath: 4-way steps, terrain MP costs, occupied tiles blocked,
+ * engine's findPath: the steps open to it and what they cost, occupied tiles blocked,
  * and infantry unable to slip through gaps in an enemy line (ZoC).
  */
 export const computeReach = (unit: Regiment, state: GameState): Reach => {
@@ -27,13 +27,11 @@ export const computeReach = (unit: Regiment, state: GameState): Reach => {
     const cur = open.shift()!;
     const cx = cur % MAP_N, cy = Math.floor(cur / MAP_N);
     const c0 = cost.get(cur)!;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = cx + dx, ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= MAP_N || ny >= MAP_N) continue;
+    for (const { x: nx, y: ny, mp } of stepsFrom(cx, cy, unit, state.map)) {
       const k = key(nx, ny);
       if (occupied.has(k)) continue;
       if (!getZoCStatus(nx, ny, unit, state.regiments).canPass) continue;
-      const nc = c0 + getTerrainMpCost(state.map[ny][nx].terrain);
+      const nc = c0 + mp;
       if (nc > unit.mp) continue;
       if (!cost.has(k) || cost.get(k)! > nc) {
         cost.set(k, nc);
@@ -64,6 +62,7 @@ const COLORS = {
   range: new THREE.Color('#f87171'),
   path: new THREE.Color('#e0ecff'),
   friendly: new THREE.Color('#fde68a'),
+  arrival: new THREE.Color('#ffc53d'),
 };
 
 export interface HoverInfo {
@@ -77,18 +76,20 @@ export interface HoverInfo {
 /**
  * Paints the per-tile overlay texture: movement range, dangerous gaps, firing
  * arcs and attackable targets for the selected regiment, plus a path preview
- * to the hovered tile.
+ * to the hovered tile. Or, while the player chooses where reinforcements arrive,
+ * the tiles open to them.
  */
 export const paintOverlay = (
   data: Uint8Array,
   state: GameState,
   hover: { x: number; y: number } | null,
   reachCache: { id: string; sig: string; reach: Reach } | null,
+  arrivals: { x: number; y: number }[] | null = null,
 ): { hover: HoverInfo | null; reachCache: { id: string; sig: string; reach: Reach } | null } => {
   data.fill(0);
   const sel = state.regiments.find(r => r.id === state.selectedUnitId);
   let hoverInfo: HoverInfo | null = hover ? { x: hover.x, y: hover.y, path: null, cost: null, attack: false } : null;
-  if (!sel) return { hover: hoverInfo, reachCache: null };
+  if (!sel && !arrivals) return { hover: hoverInfo, reachCache: null };
 
   const set = (x: number, y: number, c: THREE.Color, a: number) => {
     const i = (y * MAP_N + x) * 4;
@@ -100,16 +101,20 @@ export const paintOverlay = (
     data[i + 3] = Math.round(a * 255);
   };
 
+  if (arrivals) for (const t of arrivals) set(t.x, t.y, COLORS.arrival, hover?.x === t.x && hover?.y === t.y ? 0.92 : 0.66);
+  if (!sel) return { hover: hoverInfo, reachCache: null };
+
   const mine = sel.owner === state.currentPlayer && !state.winner && !isAiPlayer(state, state.currentPlayer);
   const occupiedBy = new Map(state.regiments.map(r => [key(r.x, r.y), r]));
 
   // Firing arc (shown for any selected unit so you can read enemy threats too).
-  for (let y = Math.max(0, sel.y - sel.range); y <= Math.min(MAP_N - 1, sel.y + sel.range); y++) {
-    for (let x = Math.max(0, sel.x - sel.range); x <= Math.min(MAP_N - 1, sel.x + sel.range); x++) {
+  const range = rangeAt(sel, state.map);
+  for (let y = Math.max(0, sel.y - range); y <= Math.min(MAP_N - 1, sel.y + range); y++) {
+    for (let x = Math.max(0, sel.x - range); x <= Math.min(MAP_N - 1, sel.x + range); x++) {
       if (x === sel.x && y === sel.y) continue;
       if (!isTargetInFiringLine(sel, x, y)) continue;
       const u = occupiedBy.get(key(x, y));
-      if (u && u.owner !== sel.owner && mine && !sel.hasAttacked) set(x, y, COLORS.attack, 0.78);
+      if (u && u.owner !== sel.owner && mine && !sel.hasAttacked && canStrike(sel, u)) set(x, y, COLORS.attack, 0.78);
       else set(x, y, COLORS.range, mine ? 0.16 : 0.12);
     }
   }
@@ -135,7 +140,8 @@ export const paintOverlay = (
         const x = sel.x + dx, y = sel.y + dy;
         if ((dx === 0 && dy === 0) || x < 0 || y < 0 || x >= MAP_N || y >= MAP_N) continue;
         if (occupiedBy.has(key(x, y))) continue;
-        if (sel.mp < getTerrainMpCost(state.map[y][x].terrain)) continue;
+        const cost = stepCost(sel, x, y, state.map);
+        if (cost == null || sel.mp < cost) continue;
         const z = getZoCStatus(x, y, sel, state.regiments);
         if (!z.canPass) continue;
         set(x, y, z.takesDamage ? COLORS.danger : COLORS.move, z.takesDamage ? 0.6 : 0.46);
@@ -147,7 +153,7 @@ export const paintOverlay = (
     const u = occupiedBy.get(key(hover.x, hover.y));
     if (u && mine && u.owner !== sel.owner) {
       const dist = Math.max(Math.abs(sel.x - hover.x), Math.abs(sel.y - hover.y));
-      hoverInfo.attack = dist <= sel.range && !sel.hasAttacked && sel.mp >= 1 && isTargetInFiringLine(sel, hover.x, hover.y);
+      hoverInfo.attack = dist <= range && canStrike(sel, u) && !sel.hasAttacked && sel.mp >= 1 && isTargetInFiringLine(sel, hover.x, hover.y);
     } else if (!u && reach) {
       const path = pathTo(reach, hover.x, hover.y);
       if (path && path.length) {

@@ -10,10 +10,12 @@ import { Obstacles } from '../world/obstacles';
 import { Scenery } from '../world/scenery';
 import { TerrainModel } from '../world/TerrainModel';
 import { buildTerrainMesh, buildWater, createOverlay } from '../world/terrainMesh';
+import { setGroundSharpness } from '../materials/groundTextures';
 import { BattleAudio } from './audio';
 import { CameraRig } from './CameraRig';
 import { Effects } from './effects';
 import { HoverInfo, Reach, paintOverlay } from './highlights';
+import { PostFx } from './postfx';
 
 export interface BattlefieldOptions {
   labels: boolean;
@@ -62,9 +64,12 @@ export class Battlefield {
   private hover: { x: number; y: number } | null = null;
   private mouse: { x: number; y: number } | null = null;
   private mouseDirty = false;
+  private arrivals: { x: number; y: number }[] | null = null;
   private overlayDirty = true;
   private reachCache: { id: string; sig: string; reach: Reach } | null = null;
-  private down: { x: number; y: number; button: number; t: number } | null = null;
+  private down: { x: number; y: number; button: number; t: number; clicks?: number } | null = null;
+  /** The last click on a card, and the tile of its regiment. */
+  private card: { x: number; y: number; e: MouseEvent } | null = null;
   private raf = 0;
   private last = performance.now();
   private time = 0;
@@ -76,6 +81,10 @@ export class Battlefield {
   private resizeObs: ResizeObserver;
   private disposed = false;
   private opts: BattlefieldOptions;
+  private post: PostFx | null = null;
+  /** How far the picture has been simplified to keep up: 0 is everything, 3 the least. */
+  private strain = 0;
+  private slow = { time: 0, frames: 0, spells: 0 };
 
   constructor(private container: HTMLElement, private cb: BattlefieldCallbacks, opts: BattlefieldOptions) {
     this.opts = { ...opts };
@@ -95,12 +104,13 @@ export class Battlefield {
 
     this.rig = new CameraRig(this.renderer.domElement);
     this.audio = new BattleAudio(this.rig.camera);
-    this.env = new Environment(this.scene, 2048);
-    this.effects = new Effects(this.scene, (x, z) => (this.model ? this.model.ground(x, z) : 0));
+    this.env = new Environment(this.scene, 2048, this.renderer);
+    this.effects = new Effects(this.scene, (x, z) => (this.model ? this.model.surface(x, z) : 0));
     this.applyQuality();
 
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', this.onPointerDown);
+    el.addEventListener('mousedown', this.onMouseDown);
     el.addEventListener('pointermove', this.onPointerMove);
     el.addEventListener('pointerup', this.onPointerUp);
     el.addEventListener('pointerleave', this.onPointerLeave);
@@ -158,6 +168,15 @@ export class Battlefield {
     if (state.winner && !prev.winner) this.audio.bugle(null, 'victory', 0.4);
   }
 
+  /** Marks the tiles where reinforcements may arrive, drawing back until both edges of the field are in view as the choice opens. */
+  setArrivals(tiles: { x: number; y: number }[] | null) {
+    if (tiles && !this.arrivals) {
+      this.rig.showField(((this.rotationDeg ?? 0) * Math.PI) / 180);
+    }
+    this.arrivals = tiles;
+    this.overlayDirty = true;
+  }
+
   setOptions(opts: Partial<BattlefieldOptions>) {
     const prevQuality = this.opts.quality;
     this.opts = { ...this.opts, ...opts };
@@ -165,7 +184,10 @@ export class Battlefield {
     this.units?.setLabelsVisible(this.opts.labels);
     this.labels.domElement.style.display = this.opts.labels ? '' : 'none';
     this.audio.setEnabled(this.opts.sound);
-    if (prevQuality !== this.opts.quality) this.applyQuality();
+    if (prevQuality !== this.opts.quality) {
+      this.strain = 0;
+      this.applyQuality();
+    }
   }
 
   /**
@@ -226,12 +248,14 @@ export class Battlefield {
     this.resizeObs.disconnect();
     const el = this.renderer.domElement;
     el.removeEventListener('pointerdown', this.onPointerDown);
+    el.removeEventListener('mousedown', this.onMouseDown);
     el.removeEventListener('pointermove', this.onPointerMove);
     el.removeEventListener('pointerup', this.onPointerUp);
     el.removeEventListener('pointerleave', this.onPointerLeave);
     el.removeEventListener('dblclick', this.onDblClick);
     window.removeEventListener('keydown', this.onKey);
     this.disposeWorld();
+    this.post?.dispose();
     this.effects.dispose();
     this.env.dispose();
     this.audio.dispose();
@@ -283,13 +307,14 @@ export class Battlefield {
       this.effects,
       this.audio,
       e => this.onAction(e),
-      (x, y) => this.cb.onTileClick(x, y),
+      (x, y, e) => this.onCardClick(x, y, e),
       (pos, amount) => {
         const d = this.rig.camera.position.distanceTo(pos);
         this.rig.addShake(amount * Math.max(0, 1 - d / 40));
       },
     );
     this.units.setLabelsVisible(this.opts.labels);
+    this.applyQuality();
     this.reachCache = null;
     this.cb.onReady?.();
   }
@@ -314,11 +339,43 @@ export class Battlefield {
   }
 
   private applyQuality() {
-    const high = this.opts.quality === 'high';
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2 : 1));
-    this.env.sun.castShadow = high;
-    this.effects.density = high ? 1 : 0.5;
+    const high = this.opts.quality === 'high', k = this.strain;
+    const dpr = window.devicePixelRatio || 1;
+    this.renderer.setPixelRatio(high ? Math.max(0.65, Math.min(dpr, 2) * [1, 0.78, 0.65, 0.5][k]) : Math.min(dpr, 1) * [1, 0.85, 0.75, 0.65][k]);
+    const post = high && k < 2;
+    if (post && !this.post) this.post = new PostFx(this.renderer, this.scene, this.rig.camera);
+    else if (!post && this.post) { this.post.dispose(); this.post = null; }
+    const shadows = high && k < 3;
+    this.env.sun.castShadow = shadows;
+    this.effects.density = high && k < 3 ? 1 : 0.5;
+    this.units?.setLodBias(high ? [1, 1.15, 1.45, 1.9][k] : 1.9, shadows);
+    if (this.terrain) {
+      const ground = this.terrain.material as THREE.Material, plain = !high || k > 1;
+      setGroundSharpness(plain ? 1 : 4);
+      if (plain !== 'PLAIN' in (ground.defines ?? {})) {
+        ground.defines = plain ? { STANDARD: '', PLAIN: '' } : { STANDARD: '' };
+        ground.needsUpdate = true;
+      }
+    }
     this.resize();
+  }
+
+  /** On a machine that cannot keep up, gives up sharpness first, then the glow, then detail. */
+  private watchPace(ms: number) {
+    if (document.hidden) return;
+    // One long gap is a world being built or a tab coming back; it must not count for more than a slow frame.
+    this.slow.time += Math.min(ms, 400);
+    this.slow.frames++;
+    if (this.slow.time < 2500) return;
+    const mean = this.slow.time / this.slow.frames;
+    this.slow.time = this.slow.frames = 0;
+    // Twice running, so that shaders being compiled do not pass for a slow machine.
+    this.slow.spells = mean > 36 ? this.slow.spells + 1 : 0;
+    if (this.slow.spells >= 2 && this.strain < 3) {
+      this.slow.spells = 0;
+      this.strain++;
+      this.applyQuality();
+    }
   }
 
   private resize() {
@@ -327,6 +384,7 @@ export class Battlefield {
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = `${w}px`;
     this.renderer.domElement.style.height = `${h}px`;
+    this.post?.setSize(w, h, this.renderer.getPixelRatio());
     this.labels.setSize(w, h);
     this.rig.resize(w, h);
   }
@@ -336,6 +394,11 @@ export class Battlefield {
   private onPointerDown = (e: PointerEvent) => {
     this.audio.unlock();
     this.down = { x: e.clientX, y: e.clientY, button: e.button, t: performance.now() };
+  };
+
+  /** Follows a mouse's `pointerdown` and says which click of a double click this is. */
+  private onMouseDown = (e: MouseEvent) => {
+    if (this.down) this.down.clicks = e.detail;
   };
 
   private onPointerMove = (e: PointerEvent) => {
@@ -350,19 +413,34 @@ export class Battlefield {
   };
 
   private onPointerUp = (e: PointerEvent) => {
-    const d = this.down;
+    const d = this.down, second = this.doubleClicked(e);
     this.down = null;
     if (!d || d.button !== e.button) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
-    if (e.button !== 0 && e.button !== 2) return;
+    if (e.button !== 0 && e.button !== 2 || second) return;
     const r = this.renderer.domElement.getBoundingClientRect();
     const tile = this.pickTile(e.clientX - r.left, e.clientY - r.top);
     if (tile && inMap(tile.x, tile.y)) this.cb.onTileClick(tile.x, tile.y);
   };
 
+  private onCardClick(x: number, y: number, e: MouseEvent) {
+    this.card = { x, y, e };
+    this.cb.onTileClick(x, y);
+  }
+
+  /**
+   * The tile of the regiment whose card a double click began on. The first click selects the
+   * regiment, and its card then lets the second one through, which must not send it marching.
+   */
+  private doubleClicked(e: MouseEvent) {
+    const c = this.card, clicks = this.down?.clicks ?? e.detail;
+    if (!c || Math.hypot(e.clientX - c.e.clientX, e.clientY - c.e.clientY) > 6) return null;
+    return clicks > 1 || e.timeStamp - c.e.timeStamp < 500 ? c : null;
+  }
+
   private onDblClick = (e: MouseEvent) => {
     const r = this.renderer.domElement.getBoundingClientRect();
-    const tile = this.pickTile(e.clientX - r.left, e.clientY - r.top);
+    const tile = this.doubleClicked(e) ?? this.pickTile(e.clientX - r.left, e.clientY - r.top);
     if (tile) this.focusTile(tile.x, tile.y);
   };
 
@@ -388,7 +466,7 @@ export class Battlefield {
     return { x: Math.floor(p.x / TILE), y: Math.floor(p.z / TILE) };
   }
 
-  /** Ray-marches the height field (much cheaper than triangle raycasts). */
+  /** Ray-marches the ground and the water's surface (much cheaper than triangle raycasts). */
   private rayGround(ray: THREE.Ray) {
     if (!this.model) return null;
     const o = ray.origin, d = ray.direction;
@@ -398,12 +476,12 @@ export class Battlefield {
     let prev = t;
     for (let i = 0; i < 1500; i++) {
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
-      if (y <= this.model.ground(x, z)) {
+      if (y <= this.model.surface(x, z)) {
         let lo = prev, hi = t;
         for (let k = 0; k < 8; k++) {
           const m = (lo + hi) / 2;
           const yy = o.y + d.y * m;
-          if (yy <= this.model.ground(o.x + d.x * m, o.z + d.z * m)) hi = m; else lo = m;
+          if (yy <= this.model.surface(o.x + d.x * m, o.z + d.z * m)) hi = m; else lo = m;
         }
         return new THREE.Vector3(o.x + d.x * hi, o.y + d.y * hi, o.z + d.z * hi);
       }
@@ -420,8 +498,10 @@ export class Battlefield {
     this.raf = requestAnimationFrame(this.loop);
     const nowMs = performance.now();
     const dt = Math.min(0.05, (nowMs - this.last) / 1000);
+    const gap = nowMs - this.last;
     this.last = nowMs;
     if (this.paused) return;
+    this.watchPace(gap);
     this.simulate(dt);
     this.render();
   };
@@ -436,7 +516,8 @@ export class Battlefield {
   }
 
   private render() {
-    this.renderer.render(this.scene, this.rig.camera);
+    if (this.post) this.post.render();
+    else this.renderer.render(this.scene, this.rig.camera);
     if (this.opts.labels && this.model) this.labels.render(this.scene, this.rig.camera);
   }
 
@@ -462,7 +543,7 @@ export class Battlefield {
     }
     if (this.overlayDirty) {
       this.overlayDirty = false;
-      const res = paintOverlay(this.overlay.data, this.state, this.hover, this.reachCache);
+      const res = paintOverlay(this.overlay.data, this.state, this.hover, this.reachCache, this.arrivals);
       this.reachCache = res.reachCache;
       this.overlay.tex.needsUpdate = true;
       const sel = this.state.regiments.find(r => r.id === this.state!.selectedUnitId);
@@ -473,7 +554,7 @@ export class Battlefield {
 
     this.overlay.uniforms.uTime.value = t;
     flagUniforms.uTime.value = t;
-    this.scenery.update(dt, t);
+    this.scenery.update(dt, t, this.rig.camera.position);
 
     // Capture point braziers: one lit per turn held.
     const held = this.state.capturePointOwner ? this.state.capturePointTurns : 0;
@@ -482,8 +563,8 @@ export class Battlefield {
     });
     this.effects.campfires(this.scenery.campfires, dt);
 
-    this.units.update(dt);
-    this.effects.update(dt);
+    this.units.update(dt, this.rig.camera.position);
+    this.effects.update(dt, this.rig.camera.position);
 
     this.cameraTick += dt;
     if (this.cameraTick > 0.12 && this.cb.onCamera) {

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isNation } from '../game/engine';
 import { Nation } from '../game/types';
 
 /** A portrait a player made for a general, kept in this browser under the general's name. */
@@ -16,7 +17,7 @@ const KEY = 'regiments.portraits';
 export const PORTRAIT_LIMIT = 24;
 
 const valid = (p: any): p is CustomPortrait =>
-  !!p && typeof p.name === 'string' && p.name.length <= 40 && (p.nation === 'british' || p.nation === 'french') &&
+  !!p && typeof p.name === 'string' && p.name.length <= 40 && isNation(p.nation) &&
   typeof p.image === 'string' && p.image.length < 400_000 && /^data:image\/(jpeg|png|webp);base64,/.test(p.image);
 
 let cache: CustomPortrait[] | null = null;

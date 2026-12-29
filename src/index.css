@@ -36,16 +36,21 @@
   cursor: default;
 }
 
+/* A layer of its own: each card gets a z-index by its distance, which must not lift it over the minimap or the toolbar. */
 .bf-labels {
   position: absolute !important;
   inset: 0;
+  isolation: isolate;
   pointer-events: none;
   overflow: hidden;
 }
 
 .rg-label {
   --team: #2563eb;
+  /* the same colour, dark enough for this pale label */
+  --team-pale: #2563eb;
   pointer-events: auto;
+  touch-action: manipulation;
   cursor: pointer;
   min-width: 44px;
   padding: 1px 3px 2px;
@@ -78,7 +83,9 @@
   z-index: 2;
 }
 
+/* The selected regiment's card hangs over the tile right behind it: clicks go through to that tile and whoever stands there. */
 .rg-label.sel {
+  pointer-events: none;
   background: #141414;
   color: #e4e3e0;
   border-color: #facc15;
@@ -129,7 +136,7 @@
 }
 
 .rg-ico {
-  color: var(--team);
+  color: var(--team-pale);
   font-size: 9px;
 }
 
@@ -148,10 +155,16 @@
   background: rgba(20, 20, 20, 0.18);
 }
 
+/* Edged in light on the dark label of a selected regiment, where a dark team colour would be lost. */
+.rg-label.sel .rg-bar {
+  background: rgba(228, 227, 224, 0.3);
+  outline: 1px solid rgba(228, 227, 224, 0.5);
+}
+
 .rg-bar i {
   display: block;
   height: 100%;
-  background: var(--team);
+  background: linear-gradient(to top, var(--team-pale) 1px, var(--team) 0);
 }
 
 .rg-sub {
@@ -178,6 +191,13 @@
   font-size: 18px;
   color: #141414;
   letter-spacing: 0.06em;
+}
+
+.rg-pop.note {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 16px;
+  color: #141414;
 }
 
 @keyframes rg-rise {
